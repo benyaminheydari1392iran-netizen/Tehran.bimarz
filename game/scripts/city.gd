@@ -1281,6 +1281,13 @@ func _street_furniture() -> void:
 	props.append(Prop.create("kiosk", self, Vector3(-16.0, SLAB, -10.3), 0.0))
 	props.append(Prop.create("atm", self, Vector3(-40.0, SLAB, 10.0), PI))
 	props.append(Prop.create("atm", self, Vector3(16.0, SLAB, -9.8), 0.0))
+	# v0.4 pacing: something usable roughly every 50-60 m, not just around the centre
+	for d in [["kiosk", Vector3(-62.0, SLAB, -51.7), PI], ["atm", Vector3(62.0, SLAB, -51.7), PI],
+			["kiosk", Vector3(62.0, SLAB, 51.7), 0.0], ["atm", Vector3(-62.0, SLAB, 51.7), 0.0],
+			["kiosk", Vector3(78.0, SLAB, -10.3), 0.0], ["atm", Vector3(-84.0, SLAB, 10.0), PI]]:
+		var spot: Vector3 = d[1]
+		if not _is_reserved(Rect2(spot.x - 1.5, spot.z - 1.5, 3.0, 3.0)):
+			props.append(Prop.create(d[0], self, spot, d[2]))
 	var plate := Mat.col(Color(0.06, 0.25, 0.6), 0.4, 0.1)
 	var pole := Mat.col(Color(0.35, 0.36, 0.38), 0.4, 0.7)
 	for zr in ZROADS:
