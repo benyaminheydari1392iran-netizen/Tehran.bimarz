@@ -1090,6 +1090,9 @@ func shots_v4(g: String) -> void:
 	GameState.tips_seen = {"all": true}
 	m.hud._tip_queue.clear()
 	m.hud.tip_panel.visible = false
+	if g == "v4ui":
+		await _v4_ui()
+		return
 	# 1. HUD on the street
 	m.player.teleport(Vector3(-30.0, City.SLAB + 0.1, 9.0), 0)
 	m.player.yaw = PI * 0.55
@@ -1105,6 +1108,8 @@ func shots_v4(g: String) -> void:
 	await wait(1.0)
 	await _snap("02_hud_shop_prompt")
 	if m.player.has_method("set_sprint"): m.player.set_sprint(false)
+	m.player.teleport(Vector3(-30.0, City.SLAB + 0.1, 9.0), 0)
+	await wait(0.3)
 	m.player.model.visible = false
 	# 3. mosque
 	var mq: Node3D = m.city.get_node_or_null("Mosque")
@@ -1194,6 +1199,10 @@ func shots_v4(g: String) -> void:
 	await _snap("17_clothing_lineup")
 	for h in line:
 		h.queue_free()
+	await _v4_ui()
+	print("v4 shots done -> ", shot_dir)
+
+func _v4_ui() -> void:
 	# 9. UI sheets: shop menu, phone home, bag
 	m.player.teleport(Vector3(-30.0, City.SLAB + 0.1, 9.0), 0)
 	await wait(0.6)
@@ -1211,4 +1220,3 @@ func shots_v4(g: String) -> void:
 	await wait(0.5)
 	await _snap("16_ui_bag")
 	m.hud.close_menu()
-	print("v4 shots done -> ", shot_dir)

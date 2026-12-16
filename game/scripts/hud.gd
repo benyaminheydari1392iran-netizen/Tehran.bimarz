@@ -922,10 +922,41 @@ func _open_closet() -> void:
 
 func open_bag() -> void:
 	var body := _open_sheet("کیف", "bag")
-	body.add_child(_row("کارت بانکی", GameState.fa_money(GameState.money)))
-	body.add_child(_row("پول نقد", GameState.fa_money(GameState.cash)))
-	body.add_child(_row("گوشی", "هوشمند (نقشه کوچک فعال)" if GameState.phone_model == "smart" else "ساده"))
-	body.add_child(_row("گواهینامه رانندگی", "دارد" if GameState.has_license else "ندارد"))
+	# v0.4: four stat cards (icon tile + label + value) instead of plain text rows
+	var vs := get_viewport().get_visible_rect().size
+	var cw: float = (min(880.0, vs.x - 60) - 44.0 - 28.0 - 16.0 - 12.0) / 2.0
+	var sg := GridContainer.new()
+	sg.columns = 2
+	sg.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	sg.add_theme_constant_override("h_separation", 12)
+	sg.add_theme_constant_override("v_separation", 12)
+	body.add_child(sg)
+	var stats := [["cash", Color("#2F5FB3"), "کارت بانکی", GameState.fa_money(GameState.money)],
+		["cash", Color("#2E9D5B"), "پول نقد", GameState.fa_money(GameState.cash)],
+		["phone", Color("#5B6EE1"), "گوشی", "هوشمند" if GameState.phone_model == "smart" else "ساده"],
+		["car", Color("#D07B22"), "گواهینامه", "دارد" if GameState.has_license else "ندارد"]]
+	for st in stats:
+		var c := PanelContainer.new()
+		c.add_theme_stylebox_override("panel", UiKit.sb(Color(0.21, 0.16, 0.135, 0.97), 20, 12, UiKit.LINE, 1))
+		c.custom_minimum_size = Vector2(cw, 78)
+		sg.add_child(c)
+		var hr := UiKit.hrow(10)
+		hr.layout_direction = Control.LAYOUT_DIRECTION_RTL
+		c.add_child(hr)
+		var t := UiIcon.new(st[0], Color.WHITE)
+		t.bg = st[1]
+		t.bg_radius = 14
+		t.custom_minimum_size = Vector2(52, 52)
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hr.add_child(t)
+		var vc := UiKit.vcol(0)
+		hr.add_child(vc)
+		var l1 := UiKit.lbl(st[2], 16, UiKit.CREAM_DIM)
+		l1.custom_minimum_size = Vector2(cw - 100, 0)
+		vc.add_child(l1)
+		var l2 := UiKit.lbl(st[3], 21, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true)
+		l2.custom_minimum_size = Vector2(cw - 100, 0)
+		vc.add_child(l2)
 	body.add_child(UiKit.lbl("وسایل توی کیف", 22, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
 	_bag_items_into(body)
 	body.add_child(UiKit.lbl("لباس‌هایی که داری", 22, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
@@ -1016,6 +1047,10 @@ static func item_icon(id: String) -> Array:
 
 func open_menu(title: String, subtitle: String, items: Array, on_buy: Callable) -> void:
 	var body := _open_sheet(title, "cart")
+	var vs := get_viewport().get_visible_rect().size
+	var sheet_w: float = min(880.0, vs.x - 60) - 44.0 - 28.0 - 16.0     # panel padding + margins + scrollbar
+	var two_cols: bool = sheet_w > 700.0
+	var card_w: float = (sheet_w - 12.0) / 2.0 if two_cols else sheet_w
 	var top := UiKit.hrow(10)
 	top.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	body.add_child(top)
@@ -1023,7 +1058,10 @@ func open_menu(title: String, subtitle: String, items: Array, on_buy: Callable) 
 		var bub := PanelContainer.new()
 		bub.add_theme_stylebox_override("panel", UiKit.sb(Color(0.24, 0.18, 0.15, 1), 18, 14, UiKit.LINE, 1))
 		bub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bub.add_child(UiKit.lbl(subtitle, 19, UiKit.CREAM_DIM))
+		var sl := UiKit.lbl(subtitle, 19, UiKit.CREAM_DIM)
+		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sl.custom_minimum_size = Vector2(sheet_w - 300.0, 0)
+		bub.add_child(sl)
 		top.add_child(bub)
 	else:
 		var sp := Control.new()
@@ -1037,11 +1075,14 @@ func open_menu(title: String, subtitle: String, items: Array, on_buy: Callable) 
 	wic.custom_minimum_size = Vector2(30, 30)
 	wr.add_child(wic)
 	var cash_only: bool = items.size() > 0 and str(items[0].get("button", "")) == "خرید نقدی"
-	wr.add_child(UiKit.lbl(GameState.fa_money(GameState.cash if cash_only else GameState.money), 20, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true))
+	var wl := UiKit.lbl(GameState.fa_money(GameState.cash if cash_only else GameState.money), 20, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true)
+	wl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	wr.add_child(wl)
 	wal.add_child(wr)
+	wal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(wal)
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 2 if two_cols else 1
 	grid.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	grid.add_theme_constant_override("h_separation", 12)
 	grid.add_theme_constant_override("v_separation", 12)
@@ -1051,7 +1092,7 @@ func open_menu(title: String, subtitle: String, items: Array, on_buy: Callable) 
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", UiKit.sb(Color(0.21, 0.16, 0.135, 0.97), 22, 14, UiKit.LINE, 1))
 		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		p.custom_minimum_size = Vector2(0, 118)
+		p.custom_minimum_size = Vector2(card_w, 118)     # explicit width: autowrap labels need it
 		grid.add_child(p)
 		var row := UiKit.hrow(12)
 		row.layout_direction = Control.LAYOUT_DIRECTION_RTL
@@ -1068,16 +1109,23 @@ func open_menu(title: String, subtitle: String, items: Array, on_buy: Callable) 
 		var col := UiKit.vcol(4)
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(col)
-		col.add_child(UiKit.lbl(it.name, 21, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+		var txt_w: float = card_w - 72.0 - 12.0 - 28.0
+		var nl := UiKit.lbl(it.name, 21, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true)
+		nl.custom_minimum_size = Vector2(txt_w, 0)
+		col.add_child(nl)
 		if it.has("desc"):
-			col.add_child(UiKit.lbl(it.desc, 16, UiKit.CREAM_DIM))
+			var dl := UiKit.lbl(it.desc, 16, UiKit.CREAM_DIM)
+			dl.custom_minimum_size = Vector2(txt_w, 0)
+			col.add_child(dl)
 		var brow := UiKit.hrow(8)
 		brow.layout_direction = Control.LAYOUT_DIRECTION_RTL
 		col.add_child(brow)
 		if int(it.price) > 0:
 			var pp := PanelContainer.new()
 			pp.add_theme_stylebox_override("panel", UiKit.sb(Color(0.95, 0.72, 0.25, 0.16), 14, 10, UiKit.GOLD.darkened(0.2), 1))
-			pp.add_child(UiKit.lbl(GameState.fa_money(int(it.price)), 17, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true))
+			var pl := UiKit.lbl(GameState.fa_money(int(it.price)), 17, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true)
+			pl.autowrap_mode = TextServer.AUTOWRAP_OFF
+			pp.add_child(pl)
 			pp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			brow.add_child(pp)
 		var spc := Control.new()
