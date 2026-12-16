@@ -729,11 +729,52 @@ func _app_settings() -> void:
 	_settings_into(phone_content)
 
 func _settings_into(box: VBoxContainer) -> void:
-	box.add_child(UiKit.btn("ذخیره بازی", func(): main.save_now(), 22))
-	box.add_child(UiKit.btn("تغییر دوربین (اول‌شخص/سوم‌شخص)", func(): main.player.toggle_camera(), 20))
-	box.add_child(UiKit.btn("گرافیک بالا/پایین (برای گوشی‌های ضعیف)", func(): main.toggle_gfx(), 20))
-	box.add_child(UiKit.btn("آنلاین (آزمایشی)", open_online, 20, "gold"))
-	box.add_child(UiKit.btn("بازی جدید (پاک کردن ذخیره)", func(): main.new_game_confirm(), 20))
+	box.add_child(_menu_row("star", Color("#3FA66B"), "ذخیره بازی", "پیشرفتت روی گوشی ذخیره می‌شود", func(): main.save_now()))
+	box.add_child(_menu_row("camera", Color("#5B6EE1"), "دوربین", "اول‌شخص یا سوم‌شخص", func(): main.player.toggle_camera()))
+	box.add_child(_menu_row("gear", Color("#6B7280"), "کیفیت گرافیک", "بالا یا پایین، برای گوشی‌های ضعیف", func(): main.toggle_gfx()))
+	box.add_child(_menu_row("chat", Color("#E9A93A"), "آنلاین (آزمایشی)", "با دوستانت در یک شهر بازی کن", open_online))
+	box.add_child(_menu_row("close", Color("#D9483B"), "بازی جدید", "ذخیرهٔ فعلی پاک می‌شود", func(): main.new_game_confirm()))
+
+## A tappable settings/menu row: coloured icon tile, title + hint, chevron (RTL).
+func _menu_row(icon: String, col: Color, title: String, hint: String, cb: Callable) -> Control:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(0, 76)
+	b.add_theme_stylebox_override("normal", UiKit.sb(Color(0.2, 0.15, 0.13, 0.92), 22, 12, UiKit.LINE, 1))
+	b.add_theme_stylebox_override("hover", UiKit.sb(Color(0.26, 0.2, 0.17, 0.95), 22, 12, UiKit.LINE, 1))
+	b.add_theme_stylebox_override("pressed", UiKit.sb(col.darkened(0.3), 22, 12, col, 1))
+	b.pressed.connect(cb)
+	var h := UiKit.hrow(14)
+	h.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 14
+	h.offset_right = -14
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	var ic := UiIcon.new(icon, Color.WHITE)
+	ic.bg = col
+	ic.bg_radius = 14
+	ic.custom_minimum_size = Vector2(52, 52)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(ic)
+	var v := UiKit.vcol(0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	var t := UiKit.lbl(title, 21, UiKit.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true)
+	t.autowrap_mode = TextServer.AUTOWRAP_OFF
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(t)
+	var hl := UiKit.lbl(hint, 16, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	hl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(hl)
+	var chev := UiKit.lbl("‹", 30, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
+	chev.autowrap_mode = TextServer.AUTOWRAP_OFF
+	chev.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(chev)
+	return b
 
 func _net_status(t: String) -> void:
 	show_toast(t)
@@ -816,10 +857,10 @@ func _row(label: String, value: String, hot := false, cb = null) -> Control:
 	var h := UiKit.hrow(10)
 	h.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	p.add_child(h)
-	var a := UiKit.lbl(label, 22, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true)
+	var a := UiKit.lbl(label, 21, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_LEFT, false)
 	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(a)
-	var b := UiKit.lbl(value, 22, UiKit.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true)
+	var b := UiKit.lbl(value, 22, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(b)
 	if cb != null:
@@ -850,11 +891,14 @@ func open_status(tab := "info") -> void:
 	for c in [("گواهینامه دارد" if GameState.has_license else "بدون گواهینامه"), ("گوشی هوشمند" if GameState.phone_model == "smart" else "گوشی ساده")]:
 		var pc := PanelContainer.new()
 		pc.add_theme_stylebox_override("panel", UiKit.sb(Color(1, 1, 1, 0.16), 20, 12))
-		pc.add_child(UiKit.lbl(c, 17, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true))
+		var cl := UiKit.lbl(c, 17, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
+		cl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		pc.add_child(cl)
 		chips.add_child(pc)
 	match tab:
 		"info":
-			body.add_child(_row("پول نقد", GameState.fa_money(GameState.money)))
+			body.add_child(_row("موجودی کارت", GameState.fa_money(GameState.money)))
+			body.add_child(_row("پول نقد", GameState.fa_money(GameState.cash)))
 			var job := "راننده اسنپ" if GameState.has_license else "بیکار"
 			body.add_child(_row("شغل", job + " — انتخاب شغل", true, func(): open_jobs()))
 			body.add_child(_row("سفرهای اسنپ", GameState.fa_num(GameState.snap_rides)))
@@ -980,17 +1024,39 @@ func open_map() -> void:
 	var body := _open_sheet("نقشهٔ محلهٔ چنار", "map")
 	var mv := MapView.new()
 	mv.main = main
-	mv.custom_minimum_size = Vector2(0, get_viewport().get_visible_rect().size.y - 230)
+	mv.custom_minimum_size = Vector2(0, get_viewport().get_visible_rect().size.y - 300)
 	mv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(mv)
-	body.add_child(UiKit.lbl("زرد: تو  |  آبی: مغازه‌ها  |  سبز: هدف", 18, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_CENTER))
+	# tap a place to route there (green ring on the map + target beam in the world)
+	body.add_child(UiKit.lbl("مسیریابی: روی یک مکان بزن", 18, UiKit.CREAM_DIM))
+	var fl := HFlowContainer.new()
+	fl.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	fl.add_theme_constant_override("h_separation", 8)
+	fl.add_theme_constant_override("v_separation", 8)
+	body.add_child(fl)
+	for k in main.map_markers:
+		var d: Array = MapView.MARK.get(k, [k, "star", UiKit.LINE])
+		var chipb := Button.new()
+		chipb.text = "  " + d[0]
+		chipb.add_theme_font_override("font", Mat.font_bold)
+		chipb.add_theme_font_size_override("font_size", 18)
+		chipb.add_theme_stylebox_override("normal", UiKit.sb((d[2] as Color).darkened(0.35), 24, 14, (d[2] as Color), 1))
+		chipb.add_theme_stylebox_override("hover", UiKit.sb((d[2] as Color).darkened(0.2), 24, 14, (d[2] as Color), 1))
+		chipb.add_theme_stylebox_override("pressed", UiKit.sb((d[2] as Color), 24, 14))
+		chipb.custom_minimum_size = Vector2(0, 50)
+		var key: String = k
+		chipb.pressed.connect(func():
+			main.set_target(main.map_markers[key])
+			close_menu()
+			show_toast("مسیر " + d[0] + " روی نقشه سبز شد"))
+		fl.add_child(chipb)
 
 func open_game_menu() -> void:
 	if GameState.ui_blocking and menu_panel == null:
 		return
 	var body := _open_sheet("منو", "menu")
 	_settings_into(body)
-	body.add_child(UiKit.btn("کنسول توسعه‌دهنده (رمز)", _console_pin, 20, "outline"))
+	body.add_child(_menu_row("dice", Color("#3a2f2a"), "کنسول توسعه‌دهنده", "نیاز به رمز دارد", _console_pin))
 
 var _pin_edit: LineEdit
 func _console_pin() -> void:
