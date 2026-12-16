@@ -294,39 +294,137 @@ func _next_tip() -> void:
 	tip_panel.visible = true
 
 # ------------------------------------------------------------ touch action buttons (right side)
+## v0.4 design: each action is a glossy round button with a vector icon and a caption pill
+## under it (no more plain text in a ring). Toggle buttons (RUN) light up gold when active.
+const BTN_DEFS := [
+	# id, caption, icon, radius, accent
+	["jump", "پرش", "jump", 50, "dark"],
+	["interact", "تعامل", "hand", 60, "red"],
+	["car", "سوار شو", "car", 54, "green"],
+	["cam", "دوربین", "camera", 36, "dark"],
+	["run", "دویدن", "run", 48, "dark"],
+	["handbrake", "ترمزدستی", "brake", 56, "red"],
+	["fire", "شلیک", "fire", 56, "red"],
+	["aim", "نشانه", "aim", 40, "dark"],
+	["reload", "خشاب", "reload", 36, "dark"],
+	["use", "خوردن", "eat", 44, "gold"],
+	["stow", "در کیف", "bag", 34, "dark"],
+]
+var button_icons := {}
+var button_caps := {}
+var _btn_tex_cache := {}
+var toggles := {}
+
+static func accent_col(kind: String) -> Array:
+	match kind:
+		"red": return [Color("#E4574A"), Color("#A92E25")]
+		"green": return [Color("#46B477"), Color("#23744A")]
+		"gold": return [Color("#F3BC52"), Color("#C9801F")]
+		"active": return [Color("#F7C95C"), Color("#D98B2B")]
+	return [Color(0.25, 0.19, 0.17, 0.9), Color(0.1, 0.075, 0.065, 0.9)]
+
+## Glossy circular button texture: soft shadow, vertical gradient, inner highlight, rim.
+func _btn_tex(r: int, kind: String, pressed := false) -> ImageTexture:
+	var key := "%d_%s_%s" % [r, kind, pressed]
+	if _btn_tex_cache.has(key):
+		return _btn_tex_cache[key]
+	var cols := accent_col(kind)
+	var top: Color = cols[0]
+	var bot: Color = cols[1]
+	if pressed:
+		top = top.lightened(0.15)
+		bot = bot.lightened(0.1)
+	var pad := 6
+	var R := r + pad
+	var img := Image.create(R * 2, R * 2, false, Image.FORMAT_RGBA8)
+	for y in R * 2:
+		for x in R * 2:
+			var p := Vector2(x - R + 0.5, y - R + 0.5)
+			var d := p.length()
+			var out := Color(0, 0, 0, 0)
+			# drop shadow (offset down 3px)
+			var ds := (p - Vector2(0, 3)).length()
+			var sh: float = clamp((r + 5 - ds) / 7.0, 0.0, 1.0) * 0.35
+			out = Color(0, 0, 0, sh)
+			if d <= r:
+				var t: float = clamp((p.y + r) / (2.0 * r), 0.0, 1.0)
+				var c := top.lerp(bot, t)
+				# top gloss
+				var g: float = clamp(1.0 - (p - Vector2(0, -r * 0.55)).length() / (r * 0.75), 0.0, 1.0)
+				c = c.lerp(Color(1, 1, 1, c.a), g * 0.18)
+				# rim
+				if d > r - 3.0:
+					var rim := Color(1, 0.93, 0.75, 0.75) if kind != "dark" else Color(0.99, 0.91, 0.71, 0.4)
+					if kind == "active":
+						rim = Color(1, 0.98, 0.85, 1)
+					c = c.lerp(rim, 0.8)
+				var a: float = clamp(r - d + 0.5, 0.0, 1.0)
+				out = Color(c.r, c.g, c.b, max(c.a * a, sh * (1.0 - a)))
+				if a < 1.0:
+					out = Color(c.r, c.g, c.b, c.a * a + sh * (1.0 - a))
+			img.set_pixel(x, y, out)
+	var tex := ImageTexture.create_from_image(img)
+	_btn_tex_cache[key] = tex
+	return tex
+
 func _build_buttons() -> void:
-	var dark := Color(0.13, 0.09, 0.08, 0.78)
-	var defs := [
-		["jump", "پرش", dark, 50],
-		["interact", "تعامل", UiKit.RED, 64],
-		["car", "سوار شو", Color(0.17, 0.4, 0.27, 0.9), 56],
-		["cam", "دوربین", dark, 40],
-		["run", "دویدن", dark, 46],
-		["handbrake", "ترمزدستی", Color(0.55, 0.16, 0.13, 0.9), 56],
-		["fire", "شلیک", Color(0.62, 0.12, 0.1, 0.92), 56],
-		["aim", "نشانه", dark, 40],
-		["reload", "خشاب", dark, 36],
-		["use", "خوردن", Color(0.72, 0.5, 0.12, 0.92), 44],
-		["stow", "در کیف", dark, 34],
-	]
-	for d in defs:
+	for d in BTN_DEFS:
+		var r: int = d[3]
 		var b := TouchScreenButton.new()
-		b.texture_normal = _ring_tex(d[3], d[2], Color(0.99, 0.91, 0.71, 0.55))
-		b.texture_pressed = _ring_tex(d[3], d[2].lightened(0.2), UiKit.CREAM)
-		b.action = d[0]
+		b.texture_normal = _btn_tex(r, d[4])
+		b.texture_pressed = _btn_tex(r, d[4], true)
+		b.action = "run_toggle" if d[0] == "run" else d[0]
 		b.passby_press = false
+		var shape := CircleShape2D.new()
+		shape.radius = r + 6     # a little bigger than the art: easier to hit with a thumb
+		b.shape = shape
+		b.shape_centered = true
 		root.add_child(b)
-		var l := UiKit.lbl(d[1], 19 if d[3] > 50 else 16, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
-		l.autowrap_mode = TextServer.AUTOWRAP_OFF
-		l.size = Vector2(d[3] * 2, d[3] * 2)
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
-		l.add_theme_constant_override("outline_size", 4)
-		b.add_child(l)
-		b.set_meta("r", d[3])
+		var ic := UiIcon.new(d[2], UiKit.CREAM if d[4] != "gold" else Color("#2a1f1b"))
+		var isz: float = r * 1.25
+		ic.size = Vector2(isz, isz)
+		ic.position = Vector2(6 + r - isz / 2.0, 6 + r - isz / 2.0)
+		b.add_child(ic)
+		var cap := UiKit.lbl(d[1], 15, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
+		cap.autowrap_mode = TextServer.AUTOWRAP_OFF
+		cap.add_theme_stylebox_override("normal", UiKit.sb(Color(0.08, 0.06, 0.05, 0.72), 11, 9))
+		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cap.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5))
+		cap.add_theme_constant_override("outline_size", 2)
+		b.add_child(cap)
+		b.set_meta("r", r)
+		b.set_meta("kind", d[4])
 		buttons[d[0]] = b
-		button_labels[d[0]] = l
+		button_labels[d[0]] = cap
+		button_icons[d[0]] = ic
+		button_caps[d[0]] = cap
+		_place_caption(d[0])
+
+func _place_caption(name: String) -> void:
+	var cap: Label = button_caps[name]
+	var r: int = buttons[name].get_meta("r")
+	cap.reset_size()
+	var w: float = max(cap.get_minimum_size().x, 40.0)
+	cap.size = Vector2(w, 26)
+	cap.position = Vector2(6 + r - w / 2.0, 6 + r * 2 - 4)
+
+## Lights a toggle button (gold) — used by RUN so the player sees sprint is on.
+func set_toggle(name: String, on: bool) -> void:
+	if toggles.get(name, false) == on or not buttons.has(name):
+		return
+	toggles[name] = on
+	var b: TouchScreenButton = buttons[name]
+	var r: int = b.get_meta("r")
+	b.texture_normal = _btn_tex(r, "active" if on else str(b.get_meta("kind")))
+	var ic: UiIcon = button_icons[name]
+	ic.color = Color("#2a1f1b") if on else UiKit.CREAM
+	ic.queue_redraw()
+
+func set_icon(name: String, icon_name: String) -> void:
+	var ic: UiIcon = button_icons.get(name)
+	if ic and ic.icon != icon_name:
+		ic.icon = icon_name
+		ic.queue_redraw()
 
 func set_button(name: String, visible_: bool, text := "") -> void:
 	var b: TouchScreenButton = buttons[name]
@@ -335,9 +433,7 @@ func set_button(name: String, visible_: bool, text := "") -> void:
 		var l: Label = button_labels[name]
 		if l.text != text:
 			l.text = text
-			var long := text.length() > 9
-			l.add_theme_font_size_override("font_size", 14 if long else (19 if int(b.get_meta("r")) > 50 else 16))
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if long else TextServer.AUTOWRAP_OFF
+			_place_caption(name)
 
 func _layout() -> void:
 	var vs := get_viewport().get_visible_rect().size
@@ -384,7 +480,7 @@ func _layout() -> void:
 	for k in buttons:
 		var b: TouchScreenButton = buttons[k]
 		var r: int = b.get_meta("r")
-		b.position = place[k] - Vector2(r, r)
+		b.position = place[k] - Vector2(r + 6, r + 6)
 	if phone_panel:
 		phone_panel.position = Vector2(vs.x - 450, 24)
 		phone_panel.size = Vector2(420, vs.y - 48)
@@ -397,7 +493,7 @@ func _point_on_button(p: Vector2) -> bool:
 		if not b.visible:
 			continue
 		var r: int = b.get_meta("r")
-		if p.distance_to(b.position + Vector2(r, r)) < r + 8:
+		if p.distance_to(b.position + Vector2(r + 6, r + 6)) < r + 10:
 			return true
 	for c in top_btns.values() + side_btns.values():
 		if c.visible and Rect2(c.position, c.size).has_point(p):

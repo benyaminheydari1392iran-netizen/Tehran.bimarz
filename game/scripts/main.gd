@@ -277,6 +277,12 @@ func _key(action: String, keys: Array) -> void:
 		e.physical_keycode = k
 		InputMap.action_add_event(action, e)
 
+## v0.4: the first tutorial line used to say "W A S D" on phones too.
+func _tut_move_text() -> String:
+	if DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"):
+		return "آموزش ۱/۹: با جوی‌استیک سمت چپ راه برو؛ دکمهٔ «دویدن» را یک بار بزن تا بدوی"
+	return "آموزش ۱/۹: با W A S D یا جوی‌استیک راه برو؛ Shift را نگه دار تا بدوی"
+
 func _setup_input() -> void:
 	_key("move_fwd", [KEY_W, KEY_UP])
 	_key("move_back", [KEY_S, KEY_DOWN])
@@ -288,6 +294,7 @@ func _setup_input() -> void:
 	_key("car", [KEY_F])
 	_key("cam", [KEY_C])
 	_key("run", [KEY_SHIFT])
+	_key("run_toggle", [])
 	_key("phone", [KEY_TAB, KEY_P])
 	_key("fire", [KEY_J])
 	_key("aim", [KEY_K])
@@ -516,7 +523,7 @@ func _advance_time(delta: float) -> void:
 		hud.show_toast("نیمه‌شب شد — روز " + GameState.fa_num(GameState.day))
 	GameState.hunger = max(0.0, GameState.hunger - delta * GameState.time_scale * 0.06)
 	GameState.thirst = max(0.0, GameState.thirst - delta * GameState.time_scale * 0.085)
-	GameState.energy = max(0.0, GameState.energy - delta * GameState.time_scale * (0.12 if player.run_held else 0.075))
+	GameState.energy = max(0.0, GameState.energy - delta * GameState.time_scale * (0.12 if player.running_now else 0.075))
 	if GameState.thirst <= 0.0:
 		GameState.health -= delta * 0.2
 		if GameState.health <= 0.0:
@@ -620,6 +627,12 @@ func _update_controls() -> void:
 	var near := _nearest_car()
 	hud.set_button("jump", not in_car)
 	hud.set_button("run", not in_car)
+	if Input.is_action_just_pressed("run_toggle") and not in_car and not GameState.ui_blocking:
+		player.set_sprint(not player.sprint)
+		if player.sprint and GameState.energy < 3.0:
+			player.set_sprint(false)
+			hud.show_toast("خیلی خسته‌ای؛ نمی‌تونی بدوی.")
+	hud.set_toggle("run", player.sprint or player.running_now)
 	hud.set_button("handbrake", in_car)
 	if in_car:
 		hud.set_button("car", true, "پیاده شو")
@@ -637,6 +650,11 @@ func _update_controls() -> void:
 	if current_zone != null and current_zone.has_meta("shop") and not in_car:
 		label = str(current_zone.get_meta("prompt"))
 	hud.set_button("interact", label != "", label if label != "" else "تعامل")
+	hud.set_icon("car", "exit" if in_car else "car")
+	if label != "":
+		var icons := {"supermarket": "cart", "clothes": "shirt", "restaurant": "eat", "phone": "phone",
+			"hospital": "plus", "hostel": "bed", "hostel_bed": "bed", "bench": "bed", "school": "chat"}
+		hud.set_icon("interact", str(icons.get(str(current_zone.get_meta("shop")), "hand")))
 	if label != "" and Input.is_action_just_pressed("interact") and not GameState.ui_blocking:
 		_interact(str(current_zone.get_meta("shop")))
 
@@ -1139,7 +1157,7 @@ func on_messages_read() -> void:
 func _update_tutorial() -> void:
 	match GameState.tutorial_step:
 		1:
-			hud.set_objective("آموزش ۱/۹: با جوی‌استیک سمت چپ (یا W A S D) راه برو")
+			hud.set_objective(_tut_move_text())
 			if player.walked_total > 4.0:
 				GameState.tutorial_step = 2
 		2:

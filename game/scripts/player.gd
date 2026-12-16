@@ -16,7 +16,10 @@ var first_person := false
 var yaw := 0.0
 var pitch := -0.25
 var move_input := Vector2.ZERO      # from joystick (x right, y forward)
-var run_held := false
+var run_held := false          # legacy (kept for saves/tests)
+var sprint := false            # v0.4: run toggle from the touch button
+var running_now := false
+var _idle_t := 0.0
 var vehicle: Car = null
 var cam_moved_total := 0.0
 var walked_total := 0.0
@@ -150,6 +153,11 @@ func toggle_camera() -> void:
 	first_person = not first_person
 	model.set_head_visible(not first_person or vehicle != null)
 
+## v0.4: RUN toggle. Stays on while moving; turns itself off after 3 s standing still.
+func set_sprint(on: bool) -> void:
+	sprint = on
+	_idle_t = 0.0
+
 func add_look(d: Vector2) -> void:
 	yaw -= d.x * 0.006
 	pitch = clamp(pitch - d.y * 0.005, -1.3, 0.9)
@@ -178,7 +186,18 @@ func _physics_process(delta: float) -> void:
 	var mag: float = min(dir.length(), 1.0)
 	if dir.length() > 0.01:
 		dir = dir.normalized()
-	var running := run_held or Input.is_action_pressed("run") or inp.length() > 0.95
+	# v0.4: full joystick = walk; RUN button toggles sprint (keyboard: hold Shift).
+	# Before this the joystick at full tilt already ran, so the RUN button seemed to do nothing.
+	if mag < 0.1:
+		_idle_t += delta
+		if _idle_t > 3.0:
+			sprint = false
+	else:
+		_idle_t = 0.0
+	if GameState.energy < 3.0:
+		sprint = false
+	var running := (sprint or run_held or Input.is_action_pressed("run")) and mag > 0.1 and GameState.energy >= 3.0
+	running_now = running
 	var spd := (RUN if running else WALK) * mag
 	var target := dir * spd
 	var accel := 14.0 if is_on_floor() else 3.0
