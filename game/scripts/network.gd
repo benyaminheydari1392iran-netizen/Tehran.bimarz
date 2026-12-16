@@ -150,13 +150,15 @@ func disconnect_from_server(say_offline := true) -> void:
 	var was := peer != null
 	if peer != null:
 		peer.close()
+	# v0.4: read our id before dropping the peer (get_unique_id() errors once the peer is null)
+	var my_id := multiplayer.get_unique_id() if multiplayer.multiplayer_peer != null else 0
 	multiplayer.multiplayer_peer = null
 	peer = null
 	is_server = false
 	hosting = false
 	_connect_deadline = 0
 	for id in players.keys():
-		if id != multiplayer.get_unique_id():
+		if id != my_id:
 			player_left.emit(id)
 	players.clear()
 	if was and say_offline:

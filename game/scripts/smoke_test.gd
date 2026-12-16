@@ -564,6 +564,9 @@ func _go_to_prop(p: Prop, back := 1.0) -> void:
 
 func smoke_v3() -> void:
 	GameState.wanted = 0
+	# v0.4 clothing fit: layers inflate in order so they do not clip through each other
+	var pm: Humanoid = m.player.model
+	ok("clothing layers ordered (pants < top < hijab < coat < hat)", pm.pants_mat.grow and pm.pants_mat.grow_amount < pm.shirt_mat.grow_amount and pm.shirt_mat.grow_amount < pm.scarf_mat.grow_amount and pm.scarf_mat.grow_amount < pm.jacket_mat.grow_amount and pm.jacket_mat.grow_amount < pm.hat_mat.grow_amount)
 	# v0.4 shop audit: every item has an effect
 	GameState.money = 3000000
 	GameState.health = 40.0
@@ -1165,6 +1168,32 @@ func shots_v4(g: String) -> void:
 		await _snap("13_home_bedroom")
 	_player_cam()
 	m.player.model.visible = true
+	# 8b. clothing fit line-up (layers: trousers < top < hijab < coat < hat)
+	var base := Vector3(-24.0, City.SLAB, 14.5)
+	var looks := []
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 21
+	for i in 4:
+		var lk: Dictionary = Humanoid.random_look(rr, 1.0 if i < 2 else 0.0)
+		match i:
+			0: lk["headwear"] = "rousari"; lk["jacket"] = "manteau"
+			1: lk["headwear"] = "maghnae"; lk["jacket"] = ""
+			2: lk["jacket"] = "blazer"; lk["top"] = "formal"; lk["headwear"] = ""
+			3: lk["headwear"] = ""
+		looks.append(lk)
+	var line := []
+	for i in looks.size():
+		var h := Humanoid.new()
+		m.add_child(h)
+		h.apply_appearance(looks[i])
+		h.position = base + Vector3(i * 0.9 - 1.35, 0, 0)
+		h.rotation.y = 0.0
+		line.append(h)
+	_free_cam(base + Vector3(0, 1.25, 3.4), base + Vector3(0, 1.0, 0), 50)
+	await wait(0.8)
+	await _snap("17_clothing_lineup")
+	for h in line:
+		h.queue_free()
 	# 9. UI sheets: shop menu, phone home, bag
 	m.player.teleport(Vector3(-30.0, City.SLAB + 0.1, 9.0), 0)
 	await wait(0.6)
