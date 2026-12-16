@@ -25,8 +25,14 @@ func run(main_node, args: Array) -> void:
 	for a in args:
 		if str(a).begins_with("v3"):
 			v3g = str(a)
+	var v4g := ""
+	for a in args:
+		if str(a).begins_with("v4"):
+			v4g = str(a)
 	if "netclient" in args:
 		await net_client(args)
+	elif v4g != "":
+		await shots_v4(v4g)
 	elif v3g != "":
 		await shots_v3(v3g)
 	elif "v2" in args:
@@ -82,8 +88,22 @@ func smoke(part1 := false) -> void:
 	ok("tutorial -> go to driving school", GameState.tutorial_step == 5)
 	# enter the driving school by walking through the door
 	m.player.teleport(Vector3(0, 0.3, -6.0), PI)
+	# v0.4: RUN button is a toggle (action run_toggle, pressed by the touch button)
+	var ev := InputEventAction.new()
+	ev.action = "run_toggle"
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await frames(2)
+	var ev2 := InputEventAction.new()
+	ev2.action = "run_toggle"
+	ev2.pressed = false
+	Input.parse_input_event(ev2)
+	ok("RUN touch button toggles sprint on", m.player.sprint and m.hud.toggles.get("run", false))
 	m.hud.joystick.value = Vector2(0, 1)
-	await wait(1.6)
+	await wait(0.8)
+	var hs := Vector2(m.player.velocity.x, m.player.velocity.z).length()
+	ok("sprinting is faster than walking", hs > Player.WALK + 1.5, "speed=%.1f" % hs)
+	await wait(0.8)
 	m.hud.joystick.value = Vector2.ZERO
 	await frames(4)
 	ok("walked through school door (inside zone)", m.current_building == "school", "pos=" + str(m.player.global_position) + " bld=" + m.current_building)
@@ -586,6 +606,25 @@ func smoke_v3() -> void:
 	await wait(0.7)
 	var door: Node3D = fr.parts.get("door_top")
 	ok("fridge door swings open", fr.state.open and door != null and abs(door.rotation.y) > 1.0)
+	# v0.4: fridge stock is packed by real item size -> no two items intersect, all inside the cabinet
+	for fid in ["bread", "cheese", "water", "milk", "juice", "apple"]:
+		GameState.fridge[fid] = 4
+	fr.refresh_fridge_stock()
+	await frames(2)
+	var boxes_f: Array = []
+	for c in fr.parts["stock"].get_children():
+		if c.has_meta("packed_aabb") and not c.is_queued_for_deletion():
+			boxes_f.append(c.get_meta("packed_aabb"))
+	var overl := 0
+	var outside := 0
+	for a in boxes_f.size():
+		var ba: AABB = boxes_f[a]
+		if ba.position.x < -0.32 or ba.end.x > 0.32 or ba.position.z < -0.3 or ba.end.z > 0.3:
+			outside += 1
+		for b in range(a + 1, boxes_f.size()):
+			if ba.grow(-0.002).intersects((boxes_f[b] as AABB).grow(-0.002)):
+				overl += 1
+	ok("fridge stock packed without overlaps", boxes_f.size() >= 8 and overl == 0 and outside == 0, "items=%d overlaps=%d outside=%d" % [boxes_f.size(), overl, outside])
 	GameState.fridge["bread"] = 2
 	m.do_prop_action(fr, "take_bread")
 	await frames(3)
@@ -990,3 +1029,102 @@ func net_client(args: Array) -> void:
 	m.hud.joystick.value = Vector2.ZERO
 	print("NETRESULT ", nm, " online=", Network.is_online() or Network.hosting, " seen=", seen, " moved=", moved, " other=", other_name, " shirt=", other_shirt, " remotes=", m.remote.size())
 	Network.disconnect_from_server()
+
+
+# ---------------------------------------------------------------- v0.4 screenshots (before/after tour)
+## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 res://scenes/Main.tscn -- v4 [out_dir]
+## Free camera shots of the HUD, mosque, shop fronts, shop interiors, fridge and the home.
+var _fcam: Camera3D
+
+func _free_cam(pos: Vector3, look: Vector3, fov := 65.0) -> void:
+	if _fcam == null:
+		_fcam = Camera3D.new()
+		m.add_child(_fcam)
+	_fcam.fov = fov
+	_fcam.global_position = pos
+	_fcam.look_at(look, Vector3.UP)
+	_fcam.current = true
+
+func _player_cam() -> void:
+	if _fcam:
+		_fcam.current = false
+	m.player.camera.current = true
+
+func shots_v4(g: String) -> void:
+	shot_dir = OS.get_environment("SHOT_DIR") if OS.get_environment("SHOT_DIR") != "" else "/workspace/work/shots/v4/"
+	if not shot_dir.ends_with("/"):
+		shot_dir += "/"
+	DirAccess.make_dir_recursive_absolute(shot_dir)
+	await _v3_setup()
+	GameState.tips_seen = {"all": true}
+	m.hud._tip_queue.clear()
+	m.hud.tip_panel.visible = false
+	# 1. HUD on the street
+	m.player.teleport(Vector3(-30.0, City.SLAB + 0.1, 9.0), 0)
+	m.player.yaw = PI * 0.55
+	m.player.pitch = -0.12
+	await wait(1.2)
+	await _snap("01_hud_street")
+	# 2. HUD with the run toggle on + interact prompt at the supermarket counter
+	if m.player.has_method("set_sprint"): m.player.set_sprint(true)
+	var sm: Node3D = m.city.get_node_or_null("Shop_supermarket")
+	if sm:
+		m.player.teleport(sm.global_transform * Vector3(-9.0 + 2.2, 0.3, -4.2), sm.global_rotation.y)
+		m.player.yaw = sm.global_rotation.y + PI
+	await wait(1.0)
+	await _snap("02_hud_shop_prompt")
+	if m.player.has_method("set_sprint"): m.player.set_sprint(false)
+	m.player.model.visible = false
+	# 3. mosque
+	var mq: Node3D = m.city.get_node_or_null("Mosque")
+	var mp := mq.global_position if mq else Vector3(0, 0.15, -69)
+	_free_cam(mp + Vector3(14, 6, 26), mp + Vector3(0, 7, 0))
+	await wait(0.8)
+	await _snap("03_mosque")
+	_free_cam(mp + Vector3(-4, 2.2, 16), mp + Vector3(0, 6, 0), 70)
+	await wait(0.5)
+	await _snap("04_mosque_iwan")
+	# 4. shop fronts along the main street
+	_free_cam(Vector3(-62, 3.2, 1.0), Vector3(-50, 3.0, -12), 70)
+	await wait(0.6)
+	await _snap("05_shopfronts_north")
+	_free_cam(Vector3(2, 3.0, 2.0), Vector3(-6, 3.0, 12), 70)
+	await wait(0.6)
+	await _snap("06_shopfronts_south")
+	_free_cam(Vector3(-30, 9, 30), Vector3(-30, 4, -10), 70)
+	await wait(0.6)
+	await _snap("07_street_overview")
+	# 5. interiors
+	for k in ["supermarket", "restaurant", "phone", "clothes", "hostel", "hospital"]:
+		var sh: Node3D = m.city.get_node_or_null("Shop_" + k)
+		if sh == null:
+			continue
+		var gt := sh.global_transform
+		_free_cam(gt * Vector3(0, 2.6, -1.2), gt * Vector3(0, 1.0, -9.0), 78)
+		await wait(0.5)
+		await _snap("08_interior_" + k)
+	# 6. supermarket shelf + fridge close-ups
+	if sm:
+		var gt2 := sm.global_transform
+		_free_cam(gt2 * Vector3(1.0, 1.5, -4.2), gt2 * Vector3(1.0, 0.9, -5.8), 60)
+		await wait(0.4)
+		await _snap("09_shelf_closeup")
+		_free_cam(gt2 * Vector3(4.0, 1.5, -6.0), gt2 * Vector3(8.6, 1.1, -6.0), 60)
+		await wait(0.4)
+		await _snap("10_supermarket_fridges")
+	# 7. home fridge open with stock
+	for id in ["bread", "cheese", "water", "milk", "juice", "apple"]:
+		GameState.fridge[id] = 3
+	for pr in m.city.props:
+		if pr.kind == "fridge":
+			pr.do_action("open", m)
+			await wait(0.8)
+			var fp: Vector3 = pr.global_position
+			var fwd: Vector3 = pr.global_transform.basis.z
+			_free_cam(fp + fwd * 1.5 + Vector3(0, 1.3, 0), fp + Vector3(0, 0.8, 0), 55)
+			await wait(0.4)
+			await _snap("11_home_fridge_open")
+			break
+	_player_cam()
+	m.player.model.visible = true
+	print("v4 shots done -> ", shot_dir)

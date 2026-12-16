@@ -13,7 +13,8 @@ extends RefCounted
 ##
 ## Pivots: a door / flap / lever node must have its origin on the hinge, so rotating it opens it.
 
-const ROOTS := {"car": ["res://assets/v3/cars/"], "item": ["res://assets/v3/items/", "res://assets/v3/props/"]}
+const ROOTS := {"car": ["res://assets/v3/cars/"], "item": ["res://assets/v3/items/", "res://assets/v3/props/"],
+	"building": ["res://assets/v3/buildings/"]}
 static var _cache := {}
 
 static func path_for(kind: String, id: String) -> String:

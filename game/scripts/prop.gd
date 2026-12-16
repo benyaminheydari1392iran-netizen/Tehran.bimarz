@@ -210,25 +210,79 @@ func _b_fridge() -> void:
 		parts[d[0]] = piv
 	Mat.label3d(parts["door_top"], "یخچال", Vector3(-0.375, 0.42, 0.03), 14, Color(0.3, 0.3, 0.35), 0, 0)
 
+## Local AABB of everything visible under `root` (in root's space, before scaling).
+static func node_aabb(root: Node3D) -> AABB:
+	var out := AABB()
+	var first := true
+	var stack: Array = [[root, Transform3D()]]
+	while not stack.is_empty():
+		var e: Array = stack.pop_back()
+		var nd: Node = e[0]
+		var xf: Transform3D = e[1]
+		for c in nd.get_children():
+			if c is Node3D:
+				var cx: Transform3D = xf * (c as Node3D).transform
+				if c is MeshInstance3D and (c as MeshInstance3D).mesh:
+					var bb: AABB = cx * (c as MeshInstance3D).mesh.get_aabb()
+					out = bb if first else out.merge(bb)
+					first = false
+				stack.append([c, cx])
+	return out
+
+## v0.4: food is packed shelf by shelf with real item sizes (it used to be laid out on a fixed
+## 9 cm grid, so bottles and bread intersected each other and the shelves).
+## Each shelf: [floor y, free height, item ids]. Items are scaled down to fit the shelf height and
+## placed left to right with a 2 cm gap, then in a second row behind; anything that still does not
+## fit is skipped (the count stays in GameState.fridge, only the display is capped).
 func refresh_fridge_stock() -> void:
 	var st: Node3D = _part("stock")
 	if st == null:
 		return
 	for c in st.get_children():
 		c.queue_free()
-	var x := -0.22
-	for id in ["bread", "cheese", "water", "milk", "juice", "apple"]:
-		for i in min(GameState.fridge.get(id, 0), 3):
-			var it := Items.make(id)
-			it.scale = Vector3.ONE * 1.2
-			if glb:
-				it.position = Vector3(x, 0.92 if id in ["bread", "cheese", "apple"] else 0.64, -0.02 + i * 0.05)
-			else:
-				it.position = Vector3(x, 0.47 if id in ["bread", "cheese", "apple"] else 0.1, -0.06 + i * 0.04)
-			st.add_child(it)
-			x += 0.09
-			if x > 0.26:
-				x = -0.22
+	var x_min := -0.29 if glb else -0.31
+	var x_max := 0.29 if glb else 0.31
+	var z_front := 0.27 if glb else 0.27
+	var z_back := -0.27 if glb else -0.29
+	var shelves: Array
+	if glb:
+		shelves = [[0.30, 0.30, ["water", "milk", "juice"]], [0.63, 0.25, ["cheese", "apple"]], [0.91, 0.29, ["bread"]]]
+	else:
+		shelves = [[0.09, 0.34, ["water", "milk", "juice"]], [0.46, 0.32, ["cheese", "apple"]], [0.81, 0.39, ["bread"]]]
+	for sh in shelves:
+		var y0: float = sh[0]
+		var hmax: float = sh[1] - 0.02
+		var x := x_min
+		var z_row := z_front
+		var row_depth := 0.0
+		for id in sh[2]:
+			for i in min(int(GameState.fridge.get(id, 0)), 4):
+				var it := Items.make(id)
+				var bb := node_aabb(it)
+				var sc := 1.0
+				# lay long items (sangak, bread) along x; fit height and the shelf depth
+				if bb.size.y > 0.001:
+					sc = min(1.0, hmax / bb.size.y)
+				if bb.size.z * sc > (z_front - z_back) * 0.9:
+					sc = min(sc, (z_front - z_back) * 0.9 / bb.size.z)
+				if bb.size.x * sc > (x_max - x_min):
+					sc = min(sc, (x_max - x_min) / bb.size.x)
+				var w := bb.size.x * sc
+				var d := bb.size.z * sc
+				if x + w > x_max:
+					x = x_min
+					z_row -= row_depth + 0.02
+					row_depth = 0.0
+				if z_row - d < z_back:
+					it.free()
+					break
+				it.scale = Vector3.ONE * sc
+				# put the AABB's min corner at (x, y0, z_row - d)
+				it.position = Vector3(x - bb.position.x * sc, y0 - bb.position.y * sc, z_row - d - bb.position.z * sc)
+				it.set_meta("packed_aabb", AABB(Vector3(x, y0, z_row - d), Vector3(w, bb.size.y * sc, d)))
+				st.add_child(it)
+				x += w + 0.02
+				row_depth = max(row_depth, d)
 
 func _b_toaster() -> void:
 	var chrome := Mat.col(Color(0.78, 0.8, 0.82), 0.18, 0.95)

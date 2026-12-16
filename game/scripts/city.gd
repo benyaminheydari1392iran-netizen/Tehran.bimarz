@@ -446,6 +446,12 @@ func _shop(kind: String, cx: float, side: int, W: float, D: float, H: float) -> 
 		var gw := seg - 0.85
 		Mat.box(n, Vector3(gw, 2.6, 0.05), Vector3(sx * (door_w / 2.0 + 0.35 + gw / 2.0), 2.0, -t / 2.0), Mat.glass(), true)
 	Mat.box(n, Vector3(door_w, gh - door_h, t), Vector3(0, door_h + (gh - door_h) / 2.0, -t / 2.0), wall_ext, true)
+	# v0.4: Blender storefront dressing (pilasters, glazing frames, shutter box, awning, lamps,
+	# upper-floor windows + balconies). See asset_tools/buildings/build_buildings.py.
+	var front := AssetHook.instance("building", "shopfront_" + kind)
+	if front:
+		front.name = "Shopfront"
+		n.add_child(front)
 	# upper floors (solid volume) with windows
 	if H > gh + 0.5:
 		Mat.box(n, Vector3(W, H - gh, D), Vector3(0, gh + (H - gh) / 2.0, -D / 2.0), wall_ext, true)
@@ -453,7 +459,7 @@ func _shop(kind: String, cx: float, side: int, W: float, D: float, H: float) -> 
 		var gl := n.global_transform
 		var floors := int((H - gh) / 3.0)
 		var cols := int(floor((W - 1.0) / 3.0))
-		for f in floors:
+		for f in (0 if front else floors):
 			for cc in cols:
 				var x := -((cols - 1) * 3.0) / 2.0 + cc * 3.0
 				var y := gh + 0.3 + f * 3.0 + 1.4
@@ -602,16 +608,34 @@ func _int_supermarket(n: Node3D, W: float, D: float) -> void:
 		_shelf(n, Vector3(-0.5, 0, z - 0.55), 9.0, 4, PI, boxes, bc, bots, botc, pal)
 	# wall shelf at back
 	_shelf(n, Vector3(-1.5, 0, -D + 0.6), W - 6.0, 5, 0, boxes, bc, bots, botc, pal)
-	# fridges along right wall
+	# fridges along right wall — v0.4: real open display coolers (carcass + glass shelves + glass
+	# door), bottles stand ON the shelves inside the cabinet instead of inside a solid box.
+	var white := Mat.col(Color(0.9, 0.92, 0.95), 0.3, 0.5)
+	var inner_m := Mat.col(Color(0.95, 0.97, 1.0), 0.5, 0.0, Color(0.75, 0.9, 1.0), 0.35)
+	var shelf_m := Mat.col(Color(0.85, 0.9, 0.95), 0.25, 0.6)
+	var drink_cols := [Color(0.9, 0.1, 0.1), Color(0.95, 0.95, 0.95), Color(0.1, 0.6, 0.2), Color(0.95, 0.6, 0.1)]
 	for i in 4:
 		var fz := -3.5 - i * 2.2
 		var fx := W / 2.0 - 0.75
-		Mat.box(n, Vector3(0.9, 2.2, 2.0), Vector3(fx, 1.1, fz), Mat.col(Color(0.9, 0.92, 0.95), 0.3, 0.5), true)
-		Mat.box(n, Vector3(0.05, 1.8, 1.8), Vector3(fx - 0.47, 1.15, fz), Mat.col(Color(0.8, 0.95, 1.0), 0.4, 0, Color(0.6, 0.85, 1.0), 0.7))
+		Mat.box(n, Vector3(0.04, 2.2, 2.0), Vector3(fx + 0.43, 1.1, fz), white)                 # back
+		for sz in [-1.0, 1.0]:
+			Mat.box(n, Vector3(0.9, 2.2, 0.05), Vector3(fx, 1.1, fz + sz * 0.975), white)       # sides
+		Mat.box(n, Vector3(0.9, 0.3, 2.0), Vector3(fx, 0.15, fz), white)                       # plinth
+		Mat.box(n, Vector3(0.9, 0.25, 2.0), Vector3(fx, 2.075, fz), white)                     # canopy
+		Mat.box(n, Vector3(0.04, 0.2, 1.9), Vector3(fx - 0.47, 2.06, fz), Mat.col(Color(0.05, 0.4, 0.7), 0.4, 0, Color(0.1, 0.5, 0.9), 0.6))
+		Mat.box(n, Vector3(0.02, 1.65, 1.9), Vector3(fx + 0.4, 1.12, fz), inner_m)               # lit back panel
+		Mat.add_box_collider(n, Vector3(0.9, 2.2, 2.0), Vector3(fx, 1.1, fz))
 		for lv in 4:
-			for k in 8:
-				bots.append(n.global_transform * Transform3D(Basis(), Vector3(fx - 0.25, 0.45 + lv * 0.42, fz - 0.8 + k * 0.22)))
-				botc.append([Color(0.9, 0.1, 0.1), Color(0.95, 0.95, 0.95), Color(0.1, 0.6, 0.2), Color(0.95, 0.6, 0.1)][(lv + k) % 4])
+			var sy := 0.3 + lv * 0.42
+			Mat.box(n, Vector3(0.8, 0.02, 1.9), Vector3(fx + 0.02, sy, fz), shelf_m)
+			# two rows of bottles, 7 across: radius 0.06 on 0.25 m centres -> no contact
+			for row in 2:
+				for k in 7:
+					bots.append(n.global_transform * Transform3D(Basis(), Vector3(fx - 0.18 + row * 0.26, sy + 0.01 + 0.13, fz - 0.75 + k * 0.25)))
+					botc.append(drink_cols[(lv + k) % 4])
+		# glass door (slightly transparent so the stock is visible)
+		Mat.box(n, Vector3(0.03, 1.75, 1.9), Vector3(fx - 0.455, 1.17, fz), Mat.glass(Color(0.85, 0.95, 1.0, 0.18)))
+		Mat.box(n, Vector3(0.04, 0.5, 0.04), Vector3(fx - 0.49, 1.2, fz + 0.85), Mat.col(Color(0.7, 0.72, 0.75), 0.2, 0.9))
 	_goods_batch(n, boxes, bc, bots, botc)
 	_counter(n, Vector3(-W / 2.0 + 2.2, 0, -2.6), 2.6, Mat.col(Color(0.1, 0.45, 0.25), 0.5), "supermarket",
 		_look(1, 0, Color(0.1, 0.5, 0.25), Color(0.1, 0.1, 0.12)), "خرید از سوپرمارکت")
@@ -710,8 +734,9 @@ func _int_restaurant(n: Node3D, W: float, D: float) -> void:
 	Mat.box(n, Vector3(3.2, 1.4, 0.05), Vector3(0, 2.7, -D + 0.35), Mat.col(Color(0.08, 0.08, 0.08), 0.6))
 	Mat.label3d(n, "منو\nکوبیده ۳۵ — جوجه ۳۲\nقورمه‌سبزی ۲۸ — فلافل ۱۲", Vector3(0, 2.7, -D + 0.39), 40, Color(1, 0.9, 0.5), 0, 0)
 	# awning over the door outside
-	var aw := Mat.box(n, Vector3(W - 1.0, 0.1, 1.6), Vector3(0, 3.25, 0.75), Mat.col(Color(0.7, 0.08, 0.08), 0.8))
-	aw.rotation.x = 0.25
+	if n.get_node_or_null("Shopfront") == null:
+		var aw := Mat.box(n, Vector3(W - 1.0, 0.1, 1.6), Vector3(0, 3.25, 0.75), Mat.col(Color(0.7, 0.08, 0.08), 0.8))
+		aw.rotation.x = 0.25
 	# outdoor tables
 	for sx in [-1.0, 1.0]:
 		Mat.cyl(n, 0.45, 0.45, 0.04, Vector3(sx * 4.5, 0.75, 2.2), wood)
@@ -801,34 +826,77 @@ func _int_hospital(n: Node3D, W: float, D: float) -> void:
 	points["hospital"] = n.global_transform * Vector3(0, 0.1, -6.0)
 	points["hospital_yaw"] = n.global_rotation.y
 
+## v0.4 interior rules for the inn / home: three zones separated by partition walls with doorways
+## (reception at the entrance, kitchen + living room on the left, bedroom on the right), every
+## piece of furniture against a wall or centred in its zone, 0.9 m+ walkways, TV facing the sofa,
+## fridge next to the worktop, beds with headboards on the back wall and nightstands between them.
 func _int_hostel(n: Node3D, W: float, D: float) -> void:
-	var cols := [Color(0.6, 0.15, 0.15), Color(0.15, 0.3, 0.55), Color(0.3, 0.45, 0.2), Color(0.55, 0.4, 0.15)]
-	for i in range(1, 4):
-		var p := Vector3(-W / 2.0 + 1.8 + i * 2.6, 0, -D + 1.6)
-		Mat.box(n, Vector3(1.1, 0.4, 2.1), p + Vector3(0, 0.25, 0), Mat.tex("wood_floor", Color(0.45, 0.3, 0.2), 1.0), true)
-		Mat.box(n, Vector3(1.0, 0.15, 2.0), p + Vector3(0, 0.52, 0), Mat.col(Color(0.95, 0.95, 0.9), 0.9))
-		Mat.box(n, Vector3(1.02, 0.08, 1.3), p + Vector3(0, 0.62, 0.3), Mat.col(cols[i], 0.95))
-		Mat.box(n, Vector3(0.6, 0.12, 0.35), p + Vector3(0, 0.66, -0.75), Mat.col(Color(1, 1, 1), 0.9))
-	# persian rug
-	Mat.box(n, Vector3(4.0, 0.02, 2.6), Vector3(0, 0.08, -4.0), Mat.col(Color(0.55, 0.1, 0.12), 0.95))
-	Mat.box(n, Vector3(3.4, 0.022, 2.0), Vector3(0, 0.085, -4.0), Mat.col(Color(0.15, 0.15, 0.35), 0.95))
-	_hostel_home(n, W, D)
-	_counter(n, Vector3(W / 2.0 - 2.5, 0, -2.6), 2.2, Mat.tex("wood_floor", Color(0.5, 0.35, 0.22), 1.0), "hostel",
+	var t := 0.3
+	var xl := -W / 2.0 + t      # inner faces of the outer walls
+	var xr := W / 2.0 - t
+	var zb := -D + t
+	var zp := -3.8              # partition between reception and the rooms
+	var part_m := Mat.col(Color(0.93, 0.89, 0.8), 0.9)
+	var trim_m := Mat.tex("wood_floor", Color(0.45, 0.3, 0.2), 1.0)
+	var ph := 4.3
+	# partition across the room with two 1.4 m doorways (x = -3.4 kitchen side, x = +3.4 bedroom side)
+	var doors := [-3.4, 3.4]
+	var cuts := [xl, doors[0] - 0.7, doors[0] + 0.7, doors[1] - 0.7, doors[1] + 0.7, xr]
+	for k in [0, 2, 4]:
+		var a: float = cuts[k]
+		var b: float = cuts[k + 1]
+		Mat.box(n, Vector3(b - a, ph, 0.14), Vector3((a + b) / 2.0, ph / 2.0, zp), part_m, true)
+		Mat.box(n, Vector3(b - a, 0.1, 0.16), Vector3((a + b) / 2.0, 0.05, zp), trim_m)
+	for dx in doors:
+		Mat.box(n, Vector3(1.4, ph - 2.3, 0.14), Vector3(dx, 2.3 + (ph - 2.3) / 2.0, zp), part_m)
+		for sx in [-1.0, 1.0]:
+			Mat.box(n, Vector3(0.08, 2.3, 0.2), Vector3(dx + sx * 0.74, 1.15, zp), trim_m)
+		Mat.box(n, Vector3(1.56, 0.08, 0.2), Vector3(dx, 2.34, zp), trim_m)
+	# wall between kitchen/living and bedroom (x = 0) with no opening: rooms are entered from reception
+	Mat.box(n, Vector3(0.14, ph, zp - zb), Vector3(0, ph / 2.0, (zp + zb) / 2.0), part_m, true)
+	Mat.label3d(n, "آشپزخانه و نشیمن", Vector3(doors[0], 2.6, zp + 0.09), 30, Color(0.3, 0.2, 0.12), 0, 0)
+	Mat.label3d(n, "اتاق خواب", Vector3(doors[1], 2.6, zp + 0.09), 30, Color(0.3, 0.2, 0.12), 0, 0)
+	# ---------- reception: counter on the right, a bench + plant on the left
+	_counter(n, Vector3(W / 2.0 - 2.5, 0, -2.4), 2.2, trim_m, "hostel",
 		_look(3, 3, Color(0.4, 0.35, 0.3), Color(0.2, 0.2, 0.2), 2), "رزرو تخت")
+	Mat.box(n, Vector3(1.8, 0.45, 0.5), Vector3(xl + 1.5, 0.23, zp + 0.45), trim_m, true)
+	Mat.cyl(n, 0.22, 0.18, 0.45, Vector3(xl + 0.35, 0.23, -1.0), Mat.col(Color(0.55, 0.3, 0.2), 0.8))
+	Mat.sphere(n, 0.4, Vector3(xl + 0.35, 0.85, -1.0), Mat.col(Color(0.2, 0.5, 0.25), 0.9), Vector3(1, 1.2, 1), 10)
+	# ---------- kitchen (left wall, nearest the door) + dining + living (back)
+	_hostel_home(n, W, D)
+	# ---------- bedroom (right half): interactive double bed + 2 singles, headboards on the back wall
+	var cols := [Color(0.6, 0.15, 0.15), Color(0.15, 0.3, 0.55), Color(0.3, 0.45, 0.2)]
+	props.append(Prop.create("bed", n, Vector3(1.4, 0.0, zb + 1.05), 0.0))
+	for i in 2:
+		var p := Vector3(3.6 + i * 1.75, 0, zb + 1.1)
+		Mat.box(n, Vector3(1.0, 0.35, 2.0), p + Vector3(0, 0.22, 0), trim_m, true)
+		Mat.box(n, Vector3(0.95, 0.15, 1.95), p + Vector3(0, 0.47, 0), Mat.col(Color(0.95, 0.95, 0.9), 0.9))
+		Mat.box(n, Vector3(0.97, 0.08, 1.25), p + Vector3(0, 0.56, 0.32), Mat.col(cols[i + 1], 0.95))
+		Mat.box(n, Vector3(0.6, 0.12, 0.32), p + Vector3(0, 0.6, -0.72), Mat.col(Color(1, 1, 1), 0.9))
+		Mat.box(n, Vector3(1.0, 0.9, 0.06), p + Vector3(0, 0.45, -1.02), trim_m)       # headboard
+	# nightstands with lamps between the beds
+	for nx in [2.62, 4.47]:
+		Mat.box(n, Vector3(0.45, 0.5, 0.4), Vector3(nx, 0.25, zb + 0.25), trim_m, true)
+		Mat.cyl(n, 0.12, 0.16, 0.25, Vector3(nx, 0.66, zb + 0.25), Mat.col(Color(1, 0.92, 0.75), 0.6, 0, Color(1, 0.85, 0.6), 0.8))
+	# wardrobe on the right wall, rug in the walkway
+	Mat.box(n, Vector3(0.6, 2.1, 1.6), Vector3(xr - 0.32, 1.05, zp - 1.4), trim_m, true)
+	Mat.box(n, Vector3(0.02, 1.9, 0.02), Vector3(xr - 0.63, 1.05, zp - 1.4), Mat.col(Color(0.2, 0.15, 0.1), 0.5))
+	Mat.box(n, Vector3(2.6, 0.02, 1.6), Vector3(3.4, 0.08, zb + 3.2), Mat.col(Color(0.55, 0.1, 0.12), 0.95))
+	Mat.box(n, Vector3(2.2, 0.022, 1.2), Vector3(3.4, 0.085, zb + 3.2), Mat.col(Color(0.15, 0.15, 0.35), 0.95))
 	var bed := Area3D.new()
 	bed.collision_layer = 0
 	bed.collision_mask = 2
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
-	bs.size = Vector3(W - 1.0, 2.0, 2.0)
+	bs.size = Vector3(xr - 0.3, 2.0, 3.2)
 	cs.shape = bs
 	bed.add_child(cs)
-	bed.position = Vector3(0, 1.0, -D + 3.4)
+	bed.position = Vector3(xr / 2.0 + 0.1, 1.0, zb + 2.9)
 	bed.set_meta("shop", "hostel_bed")
 	bed.set_meta("prompt", "خوابیدن")
 	n.add_child(bed)
 	interactables.append(bed)
-	points["hostel"] = n.global_transform * Vector3(-W / 2.0 + 1.8, 0.2, -D + 3.2)
+	points["hostel"] = n.global_transform * Vector3(1.4, 0.2, zb + 2.6)
 	points["hostel_yaw"] = n.global_rotation.y
 
 func _bus_station() -> void:
@@ -914,24 +982,28 @@ func _static_bus(pos: Vector3, yaw: float) -> void:
 
 func _mosque() -> void:
 	var n := Node3D.new()
+	n.name = "Mosque"
 	n.position = Vector3(0, SLAB, -69.0)
 	add_child(n)
+	# v0.4: real Persian mosque from Blender (pishtaq + muqarnas, tiled dome on a windowed drum,
+	# two minarets with balconies, blind arcades). Old box version stays as the fallback.
+	var g := AssetHook.instance("building", "mosque")
+	if g:
+		n.add_child(g)
+		Mat.add_box_collider(n, Vector3(16, 8, 16), Vector3(0, 4, -10))        # prayer hall
+		Mat.add_box_collider(n, Vector3(10, 13.5, 2.0), Vector3(0, 6.75, -1.0))
+		for sx in [-1.0, 1.0]:
+			Mat.add_box_collider(n, Vector3(2.1, 19, 2.1), Vector3(sx * 5.95, 9.5, -1.0))
+		Mat.label3d(n, "مسجد جامع", Vector3(0, 12.8, 0.14), 64, Color(1, 0.93, 0.7))
+		return
 	var stone := Mat.tex("grey_plaster", Color(0.92, 0.85, 0.72), 3.0)
 	var tile := Mat.tex("blue_floor_tiles_01", Color(0.35, 0.8, 0.85), 1.2, 0.3)
 	Mat.box(n, Vector3(16, 8, 18), Vector3(0, 4, -9), stone, true)
-	# iwan (portal)
 	Mat.box(n, Vector3(7, 11, 1.2), Vector3(0, 5.5, 0.2), tile, true)
-	Mat.box(n, Vector3(4, 6.5, 0.3), Vector3(0, 3.25, 0.85), Mat.col(Color(0.12, 0.2, 0.3), 0.6))
-	Mat.sphere(n, 2.0, Vector3(0, 6.5, 0.85), Mat.col(Color(0.12, 0.2, 0.3), 0.6), Vector3(1, 1.2, 0.15))
-	# drum + dome
 	Mat.cyl(n, 5.0, 5.0, 2.5, Vector3(0, 9.2, -10), stone, 24)
 	Mat.sphere(n, 5.2, Vector3(0, 10.4, -10), tile, Vector3(1, 1.15, 1), 28)
-	Mat.cyl(n, 0.05, 0.25, 1.8, Vector3(0, 17.2, -10), Mat.col(Color(0.9, 0.75, 0.2), 0.3, 1.0))
-	# minarets
 	for sx in [-1.0, 1.0]:
 		Mat.cyl(n, 0.8, 0.9, 22, Vector3(sx * 4.6, 11, 0.2), tile, 16)
-		Mat.cyl(n, 1.2, 1.0, 0.8, Vector3(sx * 4.6, 18.5, 0.2), stone, 16)
-		Mat.sphere(n, 0.85, Vector3(sx * 4.6, 22.4, 0.2), tile, Vector3(1, 1.4, 1), 12)
 	Mat.label3d(n, "مسجد جامع", Vector3(0, 9.6, 0.82), 72, Color(1, 0.95, 0.8))
 
 # ---------------------------------------------------------------- trees & lamps
@@ -1308,27 +1380,52 @@ func light_green_for(pos: Vector3, fwd: Vector3) -> bool:
 
 # ---------------------------------------------------------------- v3: hostel kitchen + lounge
 func _hostel_home(n: Node3D, W: float, D: float) -> void:
-	# kitchen corner on the left wall: fridge, worktop with toaster + kettle
+	var xl := -W / 2.0 + 0.3
+	var zb := -D + 0.3
 	var top := Mat.tex("marble_01", Color(0.85, 0.85, 0.82), 1.0, 0.3)
 	var cab := Mat.col(Color(0.92, 0.9, 0.85), 0.6)
-	var fr := Prop.create("fridge", n, Vector3(-W / 2.0 + 0.75, 0.0, -2.0), PI / 2)
+	var wood := Mat.tex("wood_floor", Color(0.4, 0.28, 0.18), 1.0)
+	# kitchen run on the left wall: fridge first (by the doorway), then a 2.4 m worktop
+	var fr := Prop.create("fridge", n, Vector3(xl + 0.4, 0.0, -4.6), PI / 2)
 	props.append(fr)
-	Mat.box(n, Vector3(0.65, 0.88, 2.4), Vector3(-W / 2.0 + 0.68, 0.44, -4.0), cab, true)
-	Mat.box(n, Vector3(0.7, 0.05, 2.45), Vector3(-W / 2.0 + 0.68, 0.905, -4.0), top)
-	Mat.box(n, Vector3(0.02, 0.8, 2.4), Vector3(-W / 2.0 + 0.32, 1.35, -4.0), Mat.tex("blue_floor_tiles_01", Color(0.9, 0.95, 1.0), 0.5, 0.3))
-	props.append(Prop.create("toaster", n, Vector3(-W / 2.0 + 0.68, 0.93, -3.4), PI / 2))
-	props.append(Prop.create("kettle", n, Vector3(-W / 2.0 + 0.68, 0.93, -4.6), PI / 2))
-	Mat.label3d(n, "آشپزخانه", Vector3(-W / 2.0 + 0.33, 2.2, -4.0), 34, Color(0.25, 0.2, 0.15), PI / 2, 0)
-	# lounge on the right: TV + console facing a sofa
-	var tv := Prop.create("tv", n, Vector3(W / 2.0 - 0.6, 0.0, -7.0), -PI / 2)
+	var wz := -6.55
+	Mat.box(n, Vector3(0.62, 0.88, 2.4), Vector3(xl + 0.33, 0.44, wz), cab, true)
+	Mat.box(n, Vector3(0.66, 0.05, 2.44), Vector3(xl + 0.35, 0.905, wz), top)
+	for k in 4:
+		Mat.box(n, Vector3(0.02, 0.7, 0.56), Vector3(xl + 0.645, 0.45, wz - 0.9 + k * 0.6), Mat.col(Color(0.85, 0.83, 0.78), 0.5))
+	Mat.box(n, Vector3(0.02, 0.7, 2.4), Vector3(xl + 0.01, 1.3, wz), Mat.tex("blue_floor_tiles_01", Color(0.9, 0.95, 1.0), 0.5, 0.3))
+	Mat.box(n, Vector3(0.35, 0.7, 2.4), Vector3(xl + 0.18, 1.95, wz), cab, true)       # wall cabinets
+	Mat.box(n, Vector3(0.4, 0.02, 0.5), Vector3(xl + 0.35, 0.935, wz + 0.55), Mat.col(Color(0.75, 0.77, 0.8), 0.2, 0.9))  # sink
+	props.append(Prop.create("toaster", n, Vector3(xl + 0.38, 0.93, wz - 0.35), PI / 2))
+	props.append(Prop.create("kettle", n, Vector3(xl + 0.38, 0.93, wz - 0.95), PI / 2))
+	Mat.label3d(n, "آشپزخانه", Vector3(xl + 0.03, 2.55, wz + 1.6), 30, Color(0.25, 0.2, 0.15), PI / 2, 0)
+	# dining table for two, in the middle of the kitchen area
+	var tp := Vector3(-2.6, 0, -6.0)
+	Mat.box(n, Vector3(1.2, 0.05, 0.8), tp + Vector3(0, 0.76, 0), wood, false)
+	Mat.box(n, Vector3(0.08, 0.74, 0.08), tp + Vector3(0, 0.37, 0), wood)
+	Mat.add_box_collider(n, Vector3(1.2, 0.8, 0.8), tp + Vector3(0, 0.4, 0))
+	for sx in [-1.0, 1.0]:
+		Mat.box(n, Vector3(0.42, 0.05, 0.42), tp + Vector3(0, 0.46, sx * 0.68), wood)
+		Mat.box(n, Vector3(0.42, 0.5, 0.05), tp + Vector3(0, 0.72, sx * 0.88), wood)
+	# living room at the back: TV on the back wall facing the sofa, coffee table between, rug under
+	var tv := Prop.create("tv", n, Vector3(-3.3, 0.0, zb + 0.35), 0.0)
 	props.append(tv)
-	var con := Prop.create("console", n, Vector3(W / 2.0 - 0.6, 0.5, -6.55), -PI / 2)
+	var con := Prop.create("console", n, Vector3(-2.75, 0.5, zb + 0.3), 0.0)
 	con.link = tv
 	props.append(con)
-	props.append(Prop.create("sofa", n, Vector3(W / 2.0 - 3.6, 0.0, -7.0), PI / 2))
-	Mat.box(n, Vector3(1.0, 0.4, 0.6), Vector3(W / 2.0 - 2.3, 0.2, -7.0), Mat.tex("wood_floor", Color(0.4, 0.28, 0.18), 1.0), true)
-	# the first bed is a real interactive bed
-	props.append(Prop.create("bed", n, Vector3(-W / 2.0 + 1.8, 0.0, -D + 1.6), 0.0))
+	props.append(Prop.create("sofa", n, Vector3(-3.3, 0.0, zb + 3.4), PI))
+	Mat.box(n, Vector3(1.0, 0.4, 0.6), Vector3(-3.3, 0.2, zb + 2.0), wood, true)
+	Mat.box(n, Vector3(3.4, 0.02, 2.4), Vector3(-3.3, 0.08, zb + 2.0), Mat.col(Color(0.55, 0.1, 0.12), 0.95))
+	Mat.box(n, Vector3(3.0, 0.022, 2.0), Vector3(-3.3, 0.085, zb + 2.0), Mat.col(Color(0.12, 0.2, 0.38), 0.95))
+	# floor lamp + shelf
+	Mat.cyl(n, 0.02, 0.02, 1.6, Vector3(xl + 0.4, 0.8, zb + 0.4), Mat.col(Color(0.2, 0.2, 0.2), 0.4, 0.7))
+	Mat.cyl(n, 0.15, 0.25, 0.3, Vector3(xl + 0.4, 1.65, zb + 0.4), Mat.col(Color(1, 0.92, 0.75), 0.6, 0, Color(1, 0.85, 0.6), 1.0))
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(-3.3, 2.8, zb + 2.5)
+	lamp.omni_range = 5.0
+	lamp.light_energy = 0.8
+	lamp.light_color = Color(1, 0.85, 0.65)
+	n.add_child(lamp)
 
 # ---------------------------------------------------------------- batches
 func _flush_batches() -> void:
