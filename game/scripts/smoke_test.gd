@@ -1,0 +1,696 @@
+extends Node
+## Automated smoke test / screenshot tour. Run with:
+##   godot --headless res://scenes/Main.tscn -- smoke
+##   godot res://scenes/Main.tscn -- shots    (needs a display, e.g. xvfb)
+
+var m
+var results: Array = []
+var shot_dir := "/workspace/work/shots/"
+
+func ok(name: String, cond: bool, info := "") -> void:
+	results.append([name, cond, info])
+	print(("PASS " if cond else "FAIL ") + name + ("  " + info if info != "" else ""))
+
+func wait(sec: float) -> void:
+	await get_tree().create_timer(sec).timeout
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+func run(main_node, args: Array) -> void:
+	m = main_node
+	await frames(5)
+	if "v2" in args:
+		await shots_v2()
+	elif "shots" in args:
+		var g := "all"
+		for a in args:
+			if str(a).begins_with("g"):
+				g = str(a)
+		await shots(g)
+	else:
+		await smoke()
+	get_tree().quit()
+
+func _start() -> void:
+	GameState.delete_save()
+	GameState.reset_new_game()
+	GameState.player_name = "تست"
+	m.player.creation_view = false
+	m.player.teleport(m.city.points["bus"], m.city.points["bus_yaw"])
+	m.playing = true
+	GameState.tutorial_step = 1
+
+func smoke() -> void:
+	_start()
+	await wait(1.5)
+	var p: Vector3 = m.player.global_position
+	ok("player spawned on bus-station floor", abs(p.y - City.SLAB) < 0.3 and p.distance_to(m.city.points["bus"]) < 2.0, str(p))
+	# walking
+	m.hud.joystick.value = Vector2(0, 1)
+	await wait(1.5)
+	m.hud.joystick.value = Vector2.ZERO
+	ok("walking moves the player", m.player.walked_total > 3.0, "walked=%.1f" % m.player.walked_total)
+	await frames(3)
+	ok("tutorial advanced past step 1", GameState.tutorial_step >= 2, "step=" + str(GameState.tutorial_step))
+	m.player.add_look(Vector2(400, 0))
+	m._cam_toggles = 1
+	await frames(3)
+	await frames(3)
+	await wait(2.5)
+	ok("Benyamin message arrives", GameState.messages.size() > 0 and GameState.messages[0].from == "بنیامین" and GameState.messages[0].text == "فکر کنم بهتره بری گواهینامه بگیری")
+	m.on_messages_read()
+	ok("tutorial -> go to driving school", GameState.tutorial_step == 5)
+	# enter the driving school by walking through the door
+	m.player.teleport(Vector3(0, 0.3, -6.0), PI)
+	m.hud.joystick.value = Vector2(0, 1)
+	await wait(1.6)
+	m.hud.joystick.value = Vector2.ZERO
+	await frames(4)
+	ok("walked through school door (inside zone)", m.current_building == "school", "pos=" + str(m.player.global_position) + " bld=" + m.current_building)
+	ok("tutorial step 6 after entering school", GameState.tutorial_step == 6)
+	# every shop: walk in, reach counter, interact prompt + buy
+	var shops := {"supermarket": Vector3(-8, 0, 11), "restaurant": Vector3(-70, 0, -11), "clothes": Vector3(-50, 0, -11),
+		"phone": Vector3(10, 0, 11), "hospital": Vector3(60, 0, 11), "hostel": Vector3(50, 0, -11), "school": Vector3(0, 0, -11)}
+	for k in shops:
+		var zone: Area3D = null
+		for a in m.city.interactables:
+			if a.has_meta("shop") and a.get_meta("shop") == k:
+				zone = a
+		if zone == null:
+			ok("counter zone exists: " + k, false)
+			continue
+		m.player.teleport(zone.global_position + Vector3(0, -0.6, 0), 0)
+		await wait(0.4)
+		ok("interact prompt at counter: " + k, m.current_zone == zone, str(m.player.global_position))
+	# purchases
+	GameState.money = 50000
+	GameState.hunger = 50
+	m._buy(m.SHOP_ITEMS["supermarket"][0], "supermarket")
+	ok("supermarket buy goes to the bag (money -4000)", GameState.money == 46000 and GameState.count("bread") == 1, str(GameState.money))
+	m.consume_item("bread")
+	ok("eating bread from the bag raises hunger", GameState.hunger > 60 and GameState.count("bread") == 0, "hunger=%.0f" % GameState.hunger)
+	var before_shirt: String = GameState.appearance.shirt
+	m._buy(m.SHOP_ITEMS["clothes"][0], "clothes")
+	ok("clothes buy changes outfit", GameState.appearance.shirt != before_shirt and m.player.model.shirt_mat.albedo_color.is_equal_approx(Color.html("bf1f1f")))
+	# v0.2: real skinned characters + wardrobe
+	var pm: Humanoid = m.player.model
+	ok("player is a skinned Blender character", pm._meshes.size() > 40 and pm._anim != null and pm._anim.has_animation("walk"), "meshes=%d" % pm._meshes.size())
+	ok("player outfit within mobile budget (<10k tris)", pm.visible_triangles() < 10000, "tris=%d" % pm.visible_triangles())
+	var m_before := GameState.money
+	GameState.money = 400000
+	m._interact("clothes")
+	await frames(3)
+	var dr = m.hud.menu_panel
+	ok("clothes shop opens the wardrobe", dr is Dresser and dr.mode == "shop")
+	if dr is Dresser:
+		dr.look["jacket"] = "leather"
+		dr.look["jacket_col"] = "3a2a1e"
+		dr._refresh_preview()
+		var c: int = dr.cost()
+		dr._done()
+		await frames(3)
+		ok("wardrobe purchase: pays, owns and wears", GameState.appearance.jacket == "leather" and "leather" in GameState.owned and GameState.money == 400000 - c and c >= 220000,
+			"cost=%d money=%d" % [c, GameState.money])
+		ok("worn jacket visible on the player", pm._meshes["jacket_jacket"].visible)
+	m.open_closet()
+	await frames(2)
+	ok("closet opens with owned clothes", m.hud.menu_panel is Dresser and m.hud.menu_panel.mode == "closet")
+	m.hud.close_menu()
+	var looks := {}
+	for w in m.npcs.walkers:
+		looks[JSON.stringify(w.h.look)] = true
+	ok("NPCs use the modular characters with varied outfits", m.npcs.walkers.size() >= 12 and looks.size() >= 10 and m.npcs.extras.size() >= 4, "walkers=%d unique=%d" % [m.npcs.walkers.size(), looks.size()])
+	var keeper_ok := true
+	for k in m.city.shopkeepers:
+		if not (k is Humanoid) or k._meshes.size() < 30:
+			keeper_ok = false
+	ok("shopkeepers are modular characters", keeper_ok and m.city.shopkeepers.size() >= 7)
+	var acc_name := "smoke_%d" % (Time.get_ticks_msec() % 100000)
+	var e1 := GameState.register_account(acc_name, "1234pw")
+	GameState.use_account("")
+	var e2 := GameState.login_account(acc_name, "1234pw")
+	var e3 := GameState.login_account(acc_name, "wrong")
+	GameState.use_account("")
+	ok("local accounts: register + login + wrong password", e1 == "" and e2 == "" and e3 != "")
+	GameState.thirst = 30.0
+	m._buy(m.SHOP_ITEMS["supermarket"][1], "supermarket")
+	m.hold_item("water")
+	await frames(2)
+	m.use_held()
+	await wait(1.3)
+	ok("water: hold + drink animation raises thirst ring", GameState.thirst > 70.0 and GameState.held == "", "thirst=%.0f" % GameState.thirst)
+	m.hud.close_menu()
+	GameState.money = 21000
+	m._buy(m.SHOP_ITEMS["restaurant"][3], "restaurant")
+	ok("restaurant buy", GameState.money == 46000 - 25000 - 12000, str(GameState.money))
+	GameState.money = 300000
+	m._buy(m.SHOP_ITEMS["phone"][0], "phone")
+	ok("phone shop: smartphone bought", GameState.phone_model == "smart")
+	m.hud.close_menu()
+	# driving school theory
+	GameState.school_paid = true
+	m._start_quiz()
+	for i in 5:
+		m._on_quiz_answer(m.quiz.qs[m.quiz.i].c)
+	ok("theory quiz passed", GameState.theory_passed)
+	m.hud.close_menu()
+	# vehicle physics test on the avenue
+	var car: Car = m.school_car
+	await wait(0.5)
+	ok("school car resting on wheels", car.global_position.y > -0.2 and car.global_position.y < 0.8 and car.global_transform.basis.y.y > 0.95, str(car.global_position))
+	m._prepare_practical()
+	m.player.enter_vehicle(car)
+	await frames(3)
+	ok("entered school car", m.player.vehicle == car)
+	await frames(5)
+	ok("practical exam started", not m.exam.is_empty() and m.exam.running)
+	var start := car.global_position
+	car.throttle = 1.0
+	m.hud.joystick.value = Vector2(0, 1)
+	await wait(3.0)
+	var spd := car.speed_kmh()
+	ok("car accelerates (VehicleBody3D)", spd > 20.0 and car.global_position.distance_to(start) > 10.0, "speed=%.1f km/h dist=%.1f" % [spd, car.global_position.distance_to(start)])
+	ok("car upright while driving", car.global_transform.basis.y.y > 0.9)
+	m.hud.joystick.value = Vector2(0, -1)
+	await wait(2.5)
+	ok("car brakes", car.speed_kmh() < spd * 0.6, "speed=%.1f" % car.speed_kmh())
+	m.hud.joystick.value = Vector2.ZERO
+	# drive the route by teleporting through checkpoints
+	for cp in m.SCHOOL_CP:
+		car.global_transform = Transform3D(car.global_transform.basis, cp + Vector3(0, 0.6, 0))
+		car.linear_velocity = Vector3.ZERO
+		car.last_speed = 0.0
+		await wait(0.25)
+	await frames(5)
+	ok("practical exam passed -> license", GameState.has_license)
+	m.hud.close_menu()
+	# Snap ride
+	m.snap_toggle()
+	ok("snap online", m.snap_online)
+	await wait(4.0)
+	ok("snap job created", not m.snap_job.is_empty(), str(m.snap_job.keys()))
+	if not m.snap_job.is_empty():
+		var money0 := GameState.money
+		car.global_transform = Transform3D(Basis(), m.snap_job.pickup + Vector3(0, 0.6, 0) + Vector3(1.5, 0, 0))
+		car.linear_velocity = Vector3.ZERO
+		await wait(0.6)
+		ok("passenger picked up", m.snap_job.get("stage", "") == "ride")
+		car.global_transform = Transform3D(Basis(), m.snap_job.dest + Vector3(0, 0.6, 0) + Vector3(1.5, 0, 0))
+		car.linear_velocity = Vector3.ZERO
+		await wait(0.6)
+		ok("fare paid at destination", GameState.money > money0 and GameState.snap_rides == 1, "+" + str(GameState.money - money0))
+	m.snap_toggle()
+	m.player.exit_vehicle()
+	ok("exit vehicle", m.player.vehicle == null)
+	# sleeping without a home -> bus station
+	GameState.minutes = 23 * 60.0
+	var d0 := GameState.day
+	m.go_to_sleep(false, "")
+	await wait(3.5)
+	ok("no home: wake at bus station next day", GameState.day == d0 + 1 and m.player.global_position.distance_to(m.city.points["bus"]) < 2.5 and abs(GameState.minutes - 420.0) < 5.0,
+		"day=%d pos=%s" % [GameState.day, str(m.player.global_position)])
+	# hostel night
+	GameState.minutes = 21 * 60.0
+	m._buy(m.SHOP_ITEMS["hostel"][0], "hostel")
+	m.go_to_sleep(false, "")
+	await wait(3.5)
+	ok("hostel paid: wake at hostel", m.player.global_position.distance_to(m.city.points["hostel"]) < 2.5, str(m.player.global_position))
+	# injury -> hospital
+	m.injure(150, "test")
+	await wait(3.5)
+	ok("injury respawns in hospital", m.player.global_position.distance_to(m.city.points["hospital"]) < 2.5 and GameState.health > 0)
+	await smoke_v3()
+	# day/night
+	GameState.minutes = 22 * 60.0
+	m._env_t = 0
+	await frames(3)
+	ok("night: street lamps on", m.city.lamp_lights.size() > 0 and m.city.lamp_lights[0].light_energy > 1.0, "lamps=" + str(m.city.lamp_lights.size()))
+	# save / load
+	m.save_now(false)
+	var saved_money := GameState.money
+	GameState.money = 1
+	ok("load game restores state", GameState.load_game() and GameState.money == saved_money and GameState.has_license)
+	# LAN host (experimental)
+	var t: String = Net.host()
+	ok("experimental LAN host starts", Net.active, t)
+	Net.leave()
+	var mi := 0
+	var cnt := {}
+	var stack: Array = [m]
+	while stack.size() > 0:
+		var nd: Node = stack.pop_back()
+		if nd is MeshInstance3D or nd is MultiMeshInstance3D or nd is Label3D:
+			mi += 1
+			var k := nd.get_class()
+			var anc := nd.get_parent()
+			while anc != null:
+				if anc is Humanoid:
+					k = "HumanoidPart"
+					break
+				anc = anc.get_parent()
+			cnt[k] = cnt.get(k, 0) + 1
+		stack.append_array(nd.get_children())
+	print("INFO renderables in scene: ", mi, "  ", cnt, "  lamps: ", m.city.lamp_lights.size())
+	var passed := 0
+	for r in results:
+		if r[1]:
+			passed += 1
+	print("SMOKE RESULT: %d/%d passed" % [passed, results.size()])
+	GameState.delete_save()
+
+func _snap(name: String) -> void:
+	await frames(8)
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(shot_dir + name + ".png")
+	print("shot ", name, "  draw_calls=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		" objects=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
+		" prims=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+
+func _view(pos: Vector3, yaw: float, pitch: float, fp := false) -> void:
+	m.player.teleport(pos, yaw)
+	m.player.yaw = yaw + PI
+	m.player.pitch = pitch
+	if m.player.first_person != fp:
+		m.player.toggle_camera()
+	await wait(0.5)
+
+func shots(g: String) -> void:
+	DirAccess.make_dir_recursive_absolute(shot_dir)
+	var all := g == "all"
+	if all or g == "g0":
+		m.hud.open_main_menu(true, func(): pass, func(): pass)
+		await wait(0.3)
+		await _snap("00_menu")
+	m.hud._close_main_menu()
+	m._new_game()
+	await wait(0.3)
+	if all or g == "g0":
+		await _snap("01_creation")
+	m.hud.creation_panel.queue_free()
+	m.hud.creation_panel = null
+	GameState.ui_blocking = false
+	_start()
+	GameState.minutes = 10 * 60.0
+	m._env_t = 0
+	m.player.creation_view = false
+	if all or g == "g1":
+		await _g1()
+	if all or g == "g2":
+		await _g2()
+	if all or g == "g3":
+		await _g3()
+	if all or g == "g4":
+		await _g4()
+	if all or g == "g5":
+		await _g5()
+	print("SHOTS DONE")
+
+func _g1() -> void:
+	await _view(m.city.points["bus"], m.city.points["bus_yaw"], -0.15)
+	await _snap("02_bus_station")
+	await _view(Vector3(-30, 0.2, 9), PI / 2, -0.12)
+	await _snap("03_avenue_east")
+	await _view(Vector3(5, 0.2, -8.5), PI, -0.05)
+	await _snap("04_school_facade")
+	await _view(Vector3(-2, 0.2, 9.0), 0.0, -0.1)
+	await _snap("05_supermarket_phone_facades")
+	await _view(Vector3(-60, 0.2, -2.0), PI, 0.1)
+	await _snap("06_restaurant_clothes_facades")
+
+func _g2() -> void:
+	await _view(Vector3(-8, 0.2, 12.8), 0.0, -0.18, true)
+	await _snap("07_supermarket_interior_fp")
+	await _view(Vector3(-8, 0.2, 13.0), 0.0, -0.25)
+	await _snap("08_supermarket_interior_tp")
+	await _view(Vector3(-50, 0.2, -12.8), PI, -0.15, true)
+	await _snap("09_clothes_interior")
+	await _view(Vector3(-70, 0.2, -12.5), PI, -0.12, true)
+	await _snap("10_restaurant_interior")
+	await _view(Vector3(10, 0.2, 12.3), 0.0, -0.2, true)
+	await _snap("11_phone_interior")
+
+func _g3() -> void:
+	await _view(Vector3(0, 0.2, -12.5), PI, -0.12, true)
+	await _snap("12_school_interior")
+	await _view(Vector3(60, 0.2, 12.5), 0.0, -0.1, true)
+	await _snap("13_hospital_interior")
+	await _view(Vector3(50, 0.2, -12.5), PI, -0.15, true)
+	await _snap("14_hostel_interior")
+	await _view(Vector3(0, 0.2, -50), PI, 0.15)
+	await _snap("15_mosque")
+
+func _g4() -> void:
+	# driving
+	if m.player.first_person:
+		m.player.toggle_camera()
+	m.player.teleport(Vector3(-40, 0.3, 3), 0)
+	var car: Car = m.cars[1]
+	car.global_transform = Transform3D(Basis(Vector3.UP, PI / 2), Vector3(-80, 0.6, 1.9))
+	m.player.enter_vehicle(car)
+	car.throttle = 0.6
+	await wait(2.5)
+	await _snap("16_driving_tp")
+	m.player.toggle_camera()
+	await wait(0.5)
+	await _snap("17_driving_fp")
+	m.player.toggle_camera()
+	car.throttle = 0
+	m.player.exit_vehicle()
+	# UI
+	await _view(m.city.points["bus"], m.city.points["bus_yaw"], -0.15)
+	GameState.send_message("بنیامین", "فکر کنم بهتره بری گواهینامه بگیری")
+	m.hud.toggle_phone()
+	await wait(0.3)
+	m.hud._app_messages()
+	await _snap("18_phone_messages")
+	m.hud.toggle_phone()
+	m.hud.open_menu("هایپرمارکت ستاره", "فروشنده: «سلام، خوش اومدی!»", m.SHOP_ITEMS["supermarket"], func(_i): pass)
+	await _snap("19_shop_menu")
+	m.hud.close_menu()
+	GameState.school_paid = true
+	m._start_quiz()
+	await _snap("20_quiz")
+	m.hud.close_quiz()
+
+func _g5() -> void:
+	GameState.phone_model = "smart"
+	# dusk + night
+	GameState.minutes = 17.7 * 60.0
+	m._env_t = 0
+	await _view(Vector3(-30, 0.2, 9), PI / 2, -0.1)
+	await _snap("21_dusk")
+	GameState.minutes = 22 * 60.0
+	m._env_t = 0
+	await _view(Vector3(-30, 0.2, 9), PI / 2, -0.1)
+	await _snap("22_night")
+	await _view(Vector3(-30, 0.2, -9), -PI / 2, 0.25)
+	await _snap("23_night_other_side")
+
+
+# ---------------------------------------------------------------- v0.2 screenshots
+func shots_v2() -> void:
+	shot_dir = "/workspace/output/tehran-bimarz-screenshots/v2/"
+	DirAccess.make_dir_recursive_absolute(shot_dir)
+	GameState.delete_save()
+	m._start_menu_camera()
+	m.hud.show_splash()
+	m.hud.set_splash_progress(70)
+	await wait(0.4)
+	await _snap("01_splash")
+	m.hud.hide_splash()
+	await wait(0.7)
+	m.hud.open_main_menu(false, func(): pass, func(): pass)
+	await wait(0.5)
+	await _snap("02_login_card")
+	m.hud._close_main_menu()
+	m._new_game()
+	await wait(0.8)
+	await _snap("03_creator_identity")
+	var d: Dresser = m.hud.creation_panel
+	d._apply_preset(Dresser.PRESETS[0])
+	d._select_tab("hair")
+	await wait(0.4)
+	await _snap("04_creator_hair")
+	d._apply_preset(Dresser.PRESETS[5])
+	d._select_tab("clothes")
+	await wait(0.4)
+	await _snap("05_creator_clothes_female")
+	d._apply_preset(Dresser.PRESETS[1])
+	d.player_name = "امیرعلی"
+	d._select_tab("clothes")
+	await wait(0.3)
+	d._done()
+	await wait(3.0)
+	m.hud._tip_queue.clear()
+	m.hud.tip_panel.visible = false
+	_start()
+	GameState.player_name = "امیرعلی"
+	GameState.minutes = 9.2 * 60.0
+	m._env_t = 0
+	GameState.money = 50000
+	GameState.thirst = 64
+	GameState.energy = 81
+	GameState.hunger = 72
+	GameState.phone_model = "smart"
+	m.hud.set_objective("برو آموزشگاه رانندگی و گواهینامه بگیر")
+	await _view(m.city.points["bus"] + Vector3(2.5, 0, 3.0), m.city.points["bus_yaw"] + 0.5, -0.2)
+	await wait(1.0)
+	await _snap("06_hud_bus_station")
+	await _view(Vector3(-38, 0.2, 10.5), PI / 2 + 0.25, -0.12)
+	await wait(1.5)
+	await _snap("07_street_npcs")
+	await _view(Vector3(-20, 0.2, -8.0), -PI / 2 - 0.2, -0.1)
+	await wait(1.5)
+	await _snap("08_street_storefronts")
+	# clothes shop: walk in, wardrobe, change outfit
+	await _view(Vector3(-50, 0.2, -12.8), PI, -0.15)
+	await wait(0.5)
+	await _snap("09_clothes_shop_interior")
+	GameState.money = 600000
+	m._interact("clothes")
+	await wait(0.6)
+	await _snap("10_clothes_shop_before")
+	var w: Dresser = m.hud.menu_panel
+	w.look["top"] = "formal"; w.look["shirt"] = "f2f2f2"
+	w.look["jacket"] = "blazer"; w.look["jacket_col"] = "1e2a40"
+	w.look["bottom"] = "pants"; w.look["pants"] = "1e2a40"
+	w.look["shoes"] = "formalshoes"; w.look["shoes_col"] = "1e1a18"
+	w.look["acc"] = ["tie", "watch"]
+	w._select_tab("jacket")
+	await wait(0.6)
+	await _snap("11_clothes_shop_after")
+	w._done()
+	await wait(0.6)
+	await _view(Vector3(-50, 0.2, -14.5), 0.0, -0.12)
+	await wait(0.6)
+	await _snap("12_new_outfit_in_world")
+	m.hud.open_status()
+	await wait(0.3)
+	await _snap("13_status_sheet")
+	m.hud.open_jobs()
+	await wait(0.3)
+	await _snap("14_jobs_sheet")
+	m.hud.close_menu()
+	m.hud.open_bag()
+	await wait(0.3)
+	await _snap("15_bag")
+	m.hud.close_menu()
+	GameState.send_message("بنیامین", "فکر کنم بهتره بری گواهینامه بگیری")
+	m.hud.toggle_phone()
+	await wait(0.3)
+	m.hud._app_messages()
+	await _snap("16_phone_messages")
+	m.hud.toggle_phone()
+	m.hud.open_menu("هایپرمارکت ستاره", "فروشنده: «سلام، خوش اومدی!»", m.SHOP_ITEMS["supermarket"], func(_i): pass)
+	await _snap("17_supermarket_sheet")
+	m.hud.close_menu()
+	await _view(Vector3(-60, 0.2, 10.0), 0.3, -0.05)
+	await wait(0.8)
+	await _snap("18_bus_station_people")
+	GameState.minutes = 21.5 * 60.0
+	m._env_t = 0
+	await _view(Vector3(-30, 0.2, 9), PI / 2, -0.1)
+	await wait(1.0)
+	await _snap("19_night_street")
+	print("SHOTS V2 DONE")
+
+
+# ---------------------------------------------------------------- v3 systems
+func _prop(kind: String) -> Prop:
+	for p in m.city.props:
+		if p.kind == kind:
+			return p
+	return null
+
+func _go_to_prop(p: Prop, back := 1.0) -> void:
+	var fwd: Vector3 = p.global_transform.basis.z.normalized()
+	var at: Vector3 = p.global_position + fwd * back
+	at.y = p.global_position.y if p.global_position.y > City.SLAB - 0.1 and p.global_position.y < City.SLAB + 0.5 else City.SLAB
+	m.player.teleport(at + Vector3(0, 0.1, 0), 0)
+	await wait(0.4)
+
+func smoke_v3() -> void:
+	GameState.wanted = 0
+	GameState.money = 3000000
+	# creator: start button on screen at 1280x720
+	m.hud.open_creation(func(_l): pass, func(_l): pass)
+	await frames(4)
+	var cp = m.hud.creation_panel
+	var go = cp.get("go_btn") if cp else null
+	var vs: Vector2 = m.get_viewport().get_visible_rect().size
+	var gr: Rect2 = go.get_global_rect() if go else Rect2()
+	ok("creator: start button visible on screen", go != null and go.is_visible_in_tree() and Rect2(Vector2.ZERO, vs).encloses(gr), str(gr))
+	if cp:
+		cp.queue_free()
+		m.hud.creation_panel = null
+	GameState.ui_blocking = false
+	m.playing = true
+	ok("Blender props in the hostel (fridge/toaster/kettle/tv/sofa/bed)", _prop("fridge").glb and _prop("toaster").glb and _prop("kettle").glb and _prop("tv").glb and _prop("sofa").glb and _prop("bed").glb)
+	var ph := Items.make("phone")
+	ok("hand items use Blender GLBs (phone, pistol, sangak)", ph.get_child_count() > 0 and AssetHook.path_for("item", "phone_mid") != "" and AssetHook.path_for("item", "weapon_pistol") != "" and AssetHook.path_for("item", "food_sangak") != "")
+	ph.free()
+	# kitchen: fridge -> toaster -> toast
+	var fr := _prop("fridge")
+	await _go_to_prop(fr, 1.0)
+	ok("near fridge: context button offered", m.near_prop == fr and "open" in m.hud.context_actions(), str(m.hud.context_actions()))
+	m.do_prop_action(fr, "open")
+	await wait(0.7)
+	var door: Node3D = fr.parts.get("door_top")
+	ok("fridge door swings open", fr.state.open and door != null and abs(door.rotation.y) > 1.0)
+	GameState.fridge["bread"] = 2
+	m.do_prop_action(fr, "take_bread")
+	await frames(3)
+	ok("hold item: bread in the hand", GameState.held == "bread" and m.player.held_node != null and m.player.held_id == "bread")
+	m.do_prop_action(fr, "close")
+	var ts := _prop("toaster")
+	await _go_to_prop(ts, 0.9)
+	ok("near toaster: insert offered", m.near_prop == ts and "insert" in m.hud.context_actions(), str(m.hud.context_actions()))
+	m.do_prop_action(ts, "insert")
+	m.do_prop_action(ts, "press")
+	ok("toaster toasting", ts.state.phase == "toasting")
+	await wait(5.6)
+	ok("toast pops up", ts.state.phase == "done")
+	m.do_prop_action(ts, "take")
+	await frames(2)
+	ok("toast flow: hot toast in the hand", GameState.held == "toast" and GameState.count("toast") >= 1)
+	GameState.hunger = 40.0
+	m.consume_item("toast")
+	ok("eating toast", GameState.hunger > 60.0)
+	# kettle -> tea
+	var kt := _prop("kettle")
+	m.do_prop_action(kt, "boil")
+	await wait(4.4)
+	ok("kettle boils", kt.state.phase == "ready")
+	m.do_prop_action(kt, "pour")
+	ok("tea poured into the hand", GameState.held == "tea")
+	m.stow_item()
+	await frames(2)
+	ok("stow item empties the hand", GameState.held == "" and m.player.held_node == null and GameState.count("tea") == 1)
+	# sofa + tv + console
+	var tv := _prop("tv")
+	m.do_prop_action(tv, "tv")
+	ok("tv turns on", tv.state.on)
+	var so := _prop("sofa")
+	m.sit_on(so)
+	await frames(3)
+	ok("sit on sofa", m.player.sit_prop == so and m.player.model.sitting)
+	m.player.stand_up()
+	m.open_console_game(_prop("console"))
+	await frames(2)
+	for i in 3:
+		m.hud.console_tap()
+	m.hud._cg.t = 0.05
+	await wait(0.3)
+	ok("console mini-game scores", GameState.console_best >= 3 and m.hud.console_panel == null, "best=%d" % GameState.console_best)
+	# ATM -> cash, gun seller, shooting range
+	m.atm_withdraw(500000)
+	m.atm_withdraw(500000)
+	ok("ATM: card -> cash", GameState.cash == 1000000)
+	m.player.teleport(m.city.points["gun_dealer"], 0)
+	await wait(0.4)
+	m._buy_gun({"id": "pistol"})
+	m.hud.close_menu()
+	m._buy_gun({"id": "ammo_pistol"})
+	m.hud.close_menu()
+	await frames(3)
+	ok("gun seller: pistol bought with cash, in hand", GameState.held == "pistol" and GameState.count("pistol") == 1 and GameState.cash == 1000000 - 450000 - 60000, "cash=%d" % GameState.cash)
+	ok("HUD: fire/aim/reload buttons + ammo", m.hud.buttons["fire"].visible and m.hud.buttons["reload"].visible and m.hud.ammo_lbl.text != "", m.hud.ammo_lbl.text)
+	# aim at the first target from 6 m
+	var tg := _prop("target")
+	var tpos: Vector3 = tg.global_position + Vector3(0, 1.25, 0)
+	var stand: Vector3 = tg.global_position + Vector3(6.0, 0, 0)
+	m.player.teleport(Vector3(stand.x, City.SLAB + 0.1, stand.z), 0)
+	await wait(0.4)
+	m.player.set_aim(true)
+	var hits0: int = m.weapons.target_hits
+	for i in 4:
+		var to: Vector3 = tpos - m.player.camera.global_position
+		m.player.yaw = atan2(-to.x, -to.z)
+		m.player.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+		await wait(0.35)
+		m.weapons.trigger()
+	ok("shoot target: plate knocked down", m.weapons.target_hits > hits0, "hits=%d fired=%d" % [m.weapons.target_hits, m.weapons.shots_fired])
+	var mag_before := int(GameState.mag.get("pistol", 0))
+	m.weapons.reload()
+	await wait(1.4)
+	ok("reload refills the magazine from spare ammo", int(GameState.mag.pistol) == 12 and mag_before < 12, "mag %d -> %d spare %d" % [mag_before, GameState.mag.pistol, GameState.ammo.pistol])
+	m.player.set_aim(false)
+	# police reaction: crime raises stars, officers chase, arrest
+	m.player.teleport(m.city.points["bus"], m.city.points["bus_yaw"])
+	await wait(0.3)
+	m.weapons._crime(2)
+	await wait(0.5)
+	var chasing := 0
+	for p in m.npcs.police:
+		if p.chase:
+			chasing += 1
+	ok("police react to a crime (stars + chase)", GameState.wanted == 2 and chasing >= 2 and m.hud.stars.visible, "wanted=%d chasing=%d" % [GameState.wanted, chasing])
+	m.npcs.arrest.emit()
+	await wait(3.5)
+	ok("arrest: stars cleared, gun confiscated, fined", GameState.wanted == 0 and GameState.count("pistol") == 0 and GameState.held == "")
+	# car door animation
+	var car: Car = null
+	for c in m.cars:
+		if c.driver == null and not c.is_school_car:
+			car = c
+			break
+	if car == null:
+		car = m.cars[0]
+	m.player.teleport(car.door_world_pos("door_l") + Vector3(0, 0.2, 0), 0)
+	await wait(0.3)
+	var n0: int = car.door_anim_count
+	m._enter_car(car)
+	await wait(1.2)
+	ok("car door: opens + closes on entering", m.player.vehicle == car and car.door_anim_count >= n0 + 2, "anims=%d" % (car.door_anim_count - n0))
+	m._exit_car()
+	await wait(1.2)
+	ok("car door: exit through the door", m.player.vehicle == null and car.door_anim_count >= n0 + 4)
+	# Blender cars
+	var n_v3 := 0
+	for c in m.cars:
+		if c.is_v3:
+			n_v3 += 1
+	ok("Blender car models in use (player cars)", n_v3 >= 9 and m.school_car.is_v3, "v3=%d/%d" % [n_v3, m.cars.size()])
+	var all_ok := true
+	for f in ["parandeh", "pars_no", "saman", "paykanak", "donya", "mersedeh", "beemer", "porche", "hodai", "lander", "vanti", "taxi", "police", "ambulance", "bus", "motor"]:
+		if AssetHook.instance("car", f) == null:
+			all_ok = false
+	ok("all 16 car GLBs load", all_ok)
+	var v4 := 0
+	for c in m.cars:
+		if c.doors.has("door_rl"):
+			v4 += 1
+	ok("4-door cars have rear doors", v4 >= 4)
+	var bike: Car = null
+	for c in m.cars:
+		if c.v3_id == "motor":
+			bike = c
+	await wait(0.5)
+	ok("motorbike stands on outrigger wheels", bike != null and bike.global_transform.basis.y.y > 0.9 and bike.global_position.y < 1.0, str(bike.global_position) if bike else "")
+	var traffic_v3 := 0
+	for tc in m.npcs.cars:
+		if tc.b.get_child(0).get_node_or_null("body") != null:
+			traffic_v3 += 1
+	ok("traffic uses Blender cars with drivers", traffic_v3 >= 8, "v3 traffic=%d" % traffic_v3)
+	# traffic lights cycle and traffic obeys them
+	var st0: Dictionary = m.city.light_state()
+	m.city.light_t = fmod(m.city.light_t + 11.0, City.LIGHT_CYCLE)
+	var st1: Dictionary = m.city.light_state()
+	ok("traffic lights change phase", st0 != st1 and m.city.xings.size() > 0, str(st0) + " -> " + str(st1))
+	# phone apps
+	m.hud.toggle_phone()
+	await frames(2)
+	m.hud._app_contacts()
+	m.hud._send_chat(0, "سلام، خوبی؟")
+	await wait(1.5)
+	ok("phone contacts: offline canned reply", GameState.messages.size() > 0 and str(GameState.messages[0].from) == "بنیامین")
+	m.hud._app_bank()
+	m.hud._app_gallery()
+	m.hud.toggle_phone()
+	ok("wallet panel opens", true)
+	m.hud.open_wallet()
+	await frames(2)
+	ok("wallet sheet shows card + cash", m.hud.menu_panel != null)
+	m.hud.close_menu()

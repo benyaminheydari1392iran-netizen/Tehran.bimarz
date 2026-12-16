@@ -1,0 +1,1393 @@
+{
+ "weapon_pistol.glb": {
+  "file": "weapon_pistol.glb",
+  "category": "weapons",
+  "tris": 600,
+  "animatable_nodes": [
+   "slide",
+   "mag",
+   "muzzle",
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "grip",
+   "mag",
+   "muzzle",
+   "slide",
+   "weapon_pistol"
+  ],
+  "bytes": 54708,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    0.012,
+    0.016
+   ],
+   "muzzle_empty_godot": [
+    0,
+    0.088,
+    -0.175
+   ],
+   "attach": "parent item to hand bone and offset by -grip_empty (item local); barrel points Godot -Z"
+  }
+ },
+ "weapon_revolver.glb": {
+  "file": "weapon_revolver.glb",
+  "category": "weapons",
+  "tris": 1228,
+  "animatable_nodes": [
+   "mag",
+   "hammer",
+   "muzzle",
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "grip",
+   "hammer",
+   "mag",
+   "muzzle",
+   "weapon_revolver"
+  ],
+  "bytes": 104732,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    0.01,
+    0.03
+   ],
+   "muzzle_empty_godot": [
+    0,
+    0.086,
+    -0.252
+   ],
+   "attach": "parent item to hand bone and offset by -grip_empty (item local); barrel points Godot -Z"
+  },
+  "notes": "'mag' = 6-round cylinder, pivot on its axis (spin on local Y / swing out)"
+ },
+ "weapon_shotgun.glb": {
+  "file": "weapon_shotgun.glb",
+  "category": "weapons",
+  "tris": 1264,
+  "animatable_nodes": [
+   "pump",
+   "mag",
+   "muzzle",
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "grip",
+   "mag",
+   "muzzle",
+   "pump",
+   "weapon_shotgun"
+  ],
+  "bytes": 105872,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    0.04,
+    0.06
+   ],
+   "muzzle_empty_godot": [
+    0,
+    0.092,
+    -0.952
+   ],
+   "attach": "parent item to hand bone and offset by -grip_empty (item local); barrel points Godot -Z"
+  },
+  "notes": "pump-action: animate 'pump' along local Z(godot)/Y(blender) -0.08m; 'mag' = under-barrel tube; support hand on 'pump'"
+ },
+ "weapon_rifle_ak.glb": {
+  "file": "weapon_rifle_ak.glb",
+  "category": "weapons",
+  "tris": 1420,
+  "animatable_nodes": [
+   "mag",
+   "bolt",
+   "muzzle",
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "bolt",
+   "grip",
+   "mag",
+   "muzzle",
+   "weapon_rifle_ak"
+  ],
+  "bytes": 119348,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    0.02,
+    -0.012
+   ],
+   "muzzle_empty_godot": [
+    0,
+    0.1,
+    -0.722
+   ],
+   "attach": "parent item to hand bone and offset by -grip_empty (item local); barrel points Godot -Z"
+  },
+  "notes": "AK-style invented rifle 'Sahand-47'. support hand near (godot) [0,0.09,-0.36]"
+ },
+ "weapon_smg.glb": {
+  "file": "weapon_smg.glb",
+  "category": "weapons",
+  "tris": 964,
+  "animatable_nodes": [
+   "mag",
+   "muzzle",
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "grip",
+   "mag",
+   "muzzle",
+   "weapon_smg"
+  ],
+  "bytes": 74908,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    0.018,
+    0.008
+   ],
+   "muzzle_empty_godot": [
+    0,
+    0.09,
+    -0.306
+   ],
+   "attach": "parent item to hand bone and offset by -grip_empty (item local); barrel points Godot -Z"
+  },
+  "notes": "invented compact SMG 'Zanbur'. support hand on 'mag' well"
+ },
+ "weapon_sniper.glb": {
+  "file": "weapon_sniper.glb",
+  "category": "weapons",
+  "tris": 2144,
+  "animatable_nodes": [
+   "mag",
+   "bolt",
+   "scope_eye",
+   "muzzle",
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "bolt",
+   "grip",
+   "mag",
+   "muzzle",
+   "scope_eye",
+   "weapon_sniper"
+  ],
+  "bytes": 152184,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    0.005,
+    -0.018
+   ],
+   "muzzle_empty_godot": [
+    0,
+    0.102,
+    -1.052
+   ],
+   "attach": "parent item to hand bone and offset by -grip_empty (item local); barrel points Godot -Z"
+  },
+  "notes": "bolt-action 'Damavand-338' (invented). 'scope_eye' empty = first-person scope camera position"
+ },
+ "weapon_knife.glb": {
+  "file": "weapon_knife.glb",
+  "category": "weapons",
+  "tris": 336,
+  "animatable_nodes": [
+   "muzzle",
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "grip",
+   "muzzle",
+   "weapon_knife"
+  ],
+  "bytes": 21084,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    0.013,
+    0.06
+   ],
+   "muzzle_empty_godot": [
+    0,
+    0.006,
+    -0.19
+   ],
+   "attach": "parent item to hand bone and offset by -grip_empty (item local); barrel points Godot -Z"
+  },
+  "notes": "melee: no 'mag'. 'muzzle' empty = blade tip / hit point"
+ },
+ "weapon_bat.glb": {
+  "file": "weapon_bat.glb",
+  "category": "weapons",
+  "tris": 352,
+  "animatable_nodes": [
+   "muzzle",
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "grip",
+   "muzzle",
+   "weapon_bat"
+  ],
+  "bytes": 32156,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    0.0,
+    -0.1
+   ],
+   "muzzle_empty_godot": [
+    0,
+    0.0,
+    -0.78
+   ],
+   "attach": "parent item to hand bone and offset by -grip_empty (item local); barrel points Godot -Z"
+  },
+  "notes": "melee: no 'mag'. 'muzzle' = sweet-spot hit point"
+ },
+ "weapon_knuckles.glb": {
+  "file": "weapon_knuckles.glb",
+  "category": "weapons",
+  "tris": 1092,
+  "animatable_nodes": [
+   "muzzle",
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "grip",
+   "muzzle",
+   "weapon_knuckles"
+  ],
+  "bytes": 40220,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    0.022,
+    0
+   ],
+   "muzzle_empty_godot": [
+    0,
+    0.03,
+    -0.02
+   ],
+   "attach": "parent item to hand bone and offset by -grip_empty (item local); barrel points Godot -Z"
+  },
+  "notes": "melee, worn on fingers; grip empty = ring centre line"
+ },
+ "phone_flagship.glb": {
+  "file": "phone_flagship.glb",
+  "category": "phones",
+  "tris": 1096,
+  "animatable_nodes": [
+   "screen",
+   "case",
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "case",
+   "grip",
+   "phone_flagship",
+   "screen"
+  ],
+  "bytes": 79632,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    -0.03,
+    -0.002
+   ],
+   "attach": "screen faces Godot +Z; hold with -grip offset"
+  },
+  "notes": "'Simorgh S9 Ultra' (invented). case colour variant 'graphite' #2c3038; material 'case_graphite' can be recoloured. 'screen' mesh UV 0..1 full screen (portrait 1:2.1), material 'screen' emissive",
+  "case_variants": [
+   "graphite",
+   "sand",
+   "jade"
+  ]
+ },
+ "phone_flagship_sand.glb": {
+  "file": "phone_flagship_sand.glb",
+  "category": "phones",
+  "tris": 1096,
+  "animatable_nodes": [
+   "screen",
+   "case",
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "case",
+   "grip",
+   "phone_flagship_sand",
+   "screen"
+  ],
+  "bytes": 79624,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    -0.03,
+    -0.002
+   ],
+   "attach": "screen faces Godot +Z; hold with -grip offset"
+  },
+  "notes": "'Simorgh S9 Ultra' (invented). case colour variant 'sand' #d8c6a5; material 'case_sand' can be recoloured. 'screen' mesh UV 0..1 full screen (portrait 1:2.1), material 'screen' emissive",
+  "case_variants": [
+   "graphite",
+   "sand",
+   "jade"
+  ]
+ },
+ "phone_flagship_jade.glb": {
+  "file": "phone_flagship_jade.glb",
+  "category": "phones",
+  "tris": 1096,
+  "animatable_nodes": [
+   "screen",
+   "case",
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "case",
+   "grip",
+   "phone_flagship_jade",
+   "screen"
+  ],
+  "bytes": 79632,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    -0.03,
+    -0.002
+   ],
+   "attach": "screen faces Godot +Z; hold with -grip offset"
+  },
+  "notes": "'Simorgh S9 Ultra' (invented). case colour variant 'jade' #3f6d5c; material 'case_jade' can be recoloured. 'screen' mesh UV 0..1 full screen (portrait 1:2.1), material 'screen' emissive",
+  "case_variants": [
+   "graphite",
+   "sand",
+   "jade"
+  ]
+ },
+ "phone_mid.glb": {
+  "file": "phone_mid.glb",
+  "category": "phones",
+  "tris": 884,
+  "animatable_nodes": [
+   "screen",
+   "case",
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "case",
+   "grip",
+   "phone_mid",
+   "screen"
+  ],
+  "bytes": 66980,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    -0.03,
+    -0.002
+   ],
+   "attach": "screen faces Godot +Z; hold with -grip offset"
+  },
+  "notes": "'Arya A5' (invented). case colour variant 'ocean' #2d5fa8; material 'case_ocean' can be recoloured. 'screen' mesh UV 0..1 full screen (portrait 1:2.1), material 'screen' emissive",
+  "case_variants": [
+   "ocean",
+   "coral",
+   "white"
+  ]
+ },
+ "phone_mid_coral.glb": {
+  "file": "phone_mid_coral.glb",
+  "category": "phones",
+  "tris": 884,
+  "animatable_nodes": [
+   "screen",
+   "case",
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "case",
+   "grip",
+   "phone_mid_coral",
+   "screen"
+  ],
+  "bytes": 66984,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    -0.03,
+    -0.002
+   ],
+   "attach": "screen faces Godot +Z; hold with -grip offset"
+  },
+  "notes": "'Arya A5' (invented). case colour variant 'coral' #e8735e; material 'case_coral' can be recoloured. 'screen' mesh UV 0..1 full screen (portrait 1:2.1), material 'screen' emissive",
+  "case_variants": [
+   "ocean",
+   "coral",
+   "white"
+  ]
+ },
+ "phone_mid_white.glb": {
+  "file": "phone_mid_white.glb",
+  "category": "phones",
+  "tris": 884,
+  "animatable_nodes": [
+   "screen",
+   "case",
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "case",
+   "grip",
+   "phone_mid_white",
+   "screen"
+  ],
+  "bytes": 66980,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    -0.03,
+    -0.002
+   ],
+   "attach": "screen faces Godot +Z; hold with -grip offset"
+  },
+  "notes": "'Arya A5' (invented). case colour variant 'white' #e9e9ec; material 'case_white' can be recoloured. 'screen' mesh UV 0..1 full screen (portrait 1:2.1), material 'screen' emissive",
+  "case_variants": [
+   "ocean",
+   "coral",
+   "white"
+  ]
+ },
+ "phone_budget.glb": {
+  "file": "phone_budget.glb",
+  "category": "phones",
+  "tris": 808,
+  "animatable_nodes": [
+   "screen",
+   "case",
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "case",
+   "grip",
+   "phone_budget",
+   "screen"
+  ],
+  "bytes": 64016,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    -0.03,
+    -0.002
+   ],
+   "attach": "screen faces Godot +Z; hold with -grip offset"
+  },
+  "notes": "'Kavir Go' (invented). case colour variant 'black' #232427; material 'case_black' can be recoloured. 'screen' mesh UV 0..1 full screen (portrait 1:2.1), material 'screen' emissive",
+  "case_variants": [
+   "black",
+   "red",
+   "mint"
+  ]
+ },
+ "phone_budget_red.glb": {
+  "file": "phone_budget_red.glb",
+  "category": "phones",
+  "tris": 808,
+  "animatable_nodes": [
+   "screen",
+   "case",
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "case",
+   "grip",
+   "phone_budget_red",
+   "screen"
+  ],
+  "bytes": 64012,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    -0.03,
+    -0.002
+   ],
+   "attach": "screen faces Godot +Z; hold with -grip offset"
+  },
+  "notes": "'Kavir Go' (invented). case colour variant 'red' #c23b33; material 'case_red' can be recoloured. 'screen' mesh UV 0..1 full screen (portrait 1:2.1), material 'screen' emissive",
+  "case_variants": [
+   "black",
+   "red",
+   "mint"
+  ]
+ },
+ "phone_budget_mint.glb": {
+  "file": "phone_budget_mint.glb",
+  "category": "phones",
+  "tris": 808,
+  "animatable_nodes": [
+   "screen",
+   "case",
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "case",
+   "grip",
+   "phone_budget_mint",
+   "screen"
+  ],
+  "bytes": 64012,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    -0.03,
+    -0.002
+   ],
+   "attach": "screen faces Godot +Z; hold with -grip offset"
+  },
+  "notes": "'Kavir Go' (invented). case colour variant 'mint' #8fd1b8; material 'case_mint' can be recoloured. 'screen' mesh UV 0..1 full screen (portrait 1:2.1), material 'screen' emissive",
+  "case_variants": [
+   "black",
+   "red",
+   "mint"
+  ]
+ },
+ "tablet.glb": {
+  "file": "tablet.glb",
+  "category": "phones",
+  "tris": 576,
+  "animatable_nodes": [
+   "screen",
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "grip",
+   "screen",
+   "tablet"
+  ],
+  "bytes": 47564,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    0,
+    0
+   ]
+  },
+  "notes": "'Simorgh Tab' (invented). screen uses material 'screen' (placeholder UI texture; Godot replaces albedo/emission)"
+ },
+ "laptop.glb": {
+  "file": "laptop.glb",
+  "category": "phones",
+  "tris": 570,
+  "animatable_nodes": [
+   "lid",
+   "screen"
+  ],
+  "nodes": [
+   "body",
+   "grip",
+   "laptop",
+   "lid",
+   "screen"
+  ],
+  "bytes": 52792,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    0,
+    0.08
+   ]
+  },
+  "notes": "'Pardis Book 14' (invented). 'lid' pivot = hinge; exported open at -108deg about Blender X (Godot X). rotation 0 = closed. 'screen' child of lid, material 'screen' (16:10)"
+ },
+ "console_home.glb": {
+  "file": "console_home.glb",
+  "category": "electronics",
+  "tris": 888,
+  "animatable_nodes": [
+   "light"
+  ],
+  "nodes": [
+   "body",
+   "console_home",
+   "grip",
+   "light"
+  ],
+  "bytes": 63236,
+  "notes": "'Nova Station 5' home console (invented). 'light' = emissive status strips (material console_light; toggle emission)"
+ },
+ "console_controller.glb": {
+  "file": "console_controller.glb",
+  "category": "electronics",
+  "tris": 1228,
+  "animatable_nodes": [
+   "stick_l",
+   "stick_r",
+   "trigger_l",
+   "trigger_r",
+   "grip_l",
+   "grip_r"
+  ],
+  "nodes": [
+   "body",
+   "console_controller",
+   "grip_l",
+   "grip_r",
+   "stick_l",
+   "stick_r",
+   "trigger_l",
+   "trigger_r"
+  ],
+  "bytes": 82796,
+  "hand_grip_offset_godot": {
+   "grip_l_godot": [
+    -0.06,
+    0.012,
+    0.05
+   ],
+   "grip_r_godot": [
+    0.06,
+    0.012,
+    0.05
+   ]
+  },
+  "notes": "'Nova Pad' controller. sticks pivot at base (tilt X/Z), triggers pivot at hinge (rotate X)"
+ },
+ "console_handheld.glb": {
+  "file": "console_handheld.glb",
+  "category": "electronics",
+  "tris": 1026,
+  "animatable_nodes": [
+   "screen",
+   "joy_left",
+   "joy_right",
+   "grip_l",
+   "grip_r"
+  ],
+  "nodes": [
+   "body",
+   "console_handheld",
+   "grip_l",
+   "grip_r",
+   "joy_left",
+   "joy_right",
+   "screen"
+  ],
+  "bytes": 75656,
+  "hand_grip_offset_godot": {
+   "grip_l_godot": [
+    -0.104,
+    -0.02,
+    0
+   ],
+   "grip_r_godot": [
+    0.104,
+    -0.02,
+    0
+   ]
+  },
+  "notes": "'Jahesh' hybrid handheld (invented). joy_left/joy_right detach (translate along X); 'screen' material screen"
+ },
+ "tv.glb": {
+  "file": "tv.glb",
+  "category": "electronics",
+  "tris": 398,
+  "animatable_nodes": [
+   "screen"
+  ],
+  "nodes": [
+   "body",
+   "screen",
+   "tv"
+  ],
+  "bytes": 34092,
+  "notes": "55in 'Aria Vision' TV (invented). 'screen' UV 0..1 16:9, material screen (emissive). base at z=0"
+ },
+ "speaker.glb": {
+  "file": "speaker.glb",
+  "category": "electronics",
+  "tris": 1194,
+  "animatable_nodes": [
+   "woofer_cone"
+  ],
+  "nodes": [
+   "body",
+   "speaker",
+   "woofer_cone"
+  ],
+  "bytes": 84892,
+  "notes": "bookshelf speaker 'Tanin' (invented). pulse 'woofer_cone' scale/translate on beat"
+ },
+ "headphones.glb": {
+  "file": "headphones.glb",
+  "category": "electronics",
+  "tris": 1832,
+  "animatable_nodes": [],
+  "nodes": [
+   "body",
+   "headphones"
+  ],
+  "bytes": 97112,
+  "notes": "over-ear headphones 'Avaz' (invented). attach at head: origin centre between cups"
+ },
+ "banknote_10000.glb": {
+  "file": "banknote_10000.glb",
+  "category": "personal",
+  "tris": 12,
+  "animatable_nodes": [],
+  "nodes": [
+   "banknote_10000",
+   "body"
+  ],
+  "bytes": 34168,
+  "notes": "invented 'Bimarz' 10,000 toman-style note, 156x72mm, both faces textured"
+ },
+ "banknote_50000.glb": {
+  "file": "banknote_50000.glb",
+  "category": "personal",
+  "tris": 12,
+  "animatable_nodes": [],
+  "nodes": [
+   "banknote_50000",
+   "body"
+  ],
+  "bytes": 35268,
+  "notes": "invented 'Bimarz' 50,000 toman-style note, 156x72mm, both faces textured"
+ },
+ "banknote_100000.glb": {
+  "file": "banknote_100000.glb",
+  "category": "personal",
+  "tris": 12,
+  "animatable_nodes": [],
+  "nodes": [
+   "banknote_100000",
+   "body"
+  ],
+  "bytes": 35656,
+  "notes": "invented 'Bimarz' 100,000 toman-style note, 156x72mm, both faces textured"
+ },
+ "bank_card.glb": {
+  "file": "bank_card.glb",
+  "category": "personal",
+  "tris": 60,
+  "animatable_nodes": [],
+  "nodes": [
+   "bank_card",
+   "body"
+  ],
+  "bytes": 20812,
+  "notes": "'Bimarz Bank' debit card (invented, 16-digit dummy number)"
+ },
+ "wallet.glb": {
+  "file": "wallet.glb",
+  "category": "personal",
+  "tris": 588,
+  "animatable_nodes": [
+   "flap"
+  ],
+  "nodes": [
+   "body",
+   "flap",
+   "wallet"
+  ],
+  "bytes": 131820,
+  "notes": "bifold, exported closed. 'flap' pivot on spine; open = rotation_degrees.z = +165 in Godot (= -165 about Blender Y). render shows it open"
+ },
+ "keys.glb": {
+  "file": "keys.glb",
+  "category": "personal",
+  "tris": 1372,
+  "animatable_nodes": [
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "grip",
+   "keys"
+  ],
+  "bytes": 85660,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    0,
+    0
+   ]
+  },
+  "notes": "key ring with house key, flat key and invented car fob; hang/hold from ring at origin"
+ },
+ "backpack.glb": {
+  "file": "backpack.glb",
+  "category": "personal",
+  "tris": 1028,
+  "animatable_nodes": [
+   "pocket",
+   "back_attach",
+   "hand_grip"
+  ],
+  "nodes": [
+   "back_attach",
+   "backpack",
+   "body",
+   "hand_grip",
+   "pocket"
+  ],
+  "bytes": 99528,
+  "hand_grip_offset_godot": {
+   "hand_grip_godot": [
+    0,
+    0.46,
+    0
+   ],
+   "back_attach_godot": [
+    0,
+    0.3,
+    -0.105
+   ]
+  },
+  "notes": "straps on +Y Blender (= Godot -Z) side -> wearer's back faces item -Z. 'pocket' separate (open by scaling/rotating)"
+ },
+ "fridge.glb": {
+  "file": "fridge.glb",
+  "category": "home",
+  "tris": 896,
+  "animatable_nodes": [
+   "door_top",
+   "door_bottom",
+   "shelves",
+   "light"
+  ],
+  "nodes": [
+   "body",
+   "door_bottom",
+   "door_top",
+   "fridge",
+   "light",
+   "shelves"
+  ],
+  "bytes": 72324,
+  "notes": "doors pivot on right-front hinge; open = Godot rotation_degrees.y +100 (closed 0). shelves separate node; 'light' empty for an OmniLight. Interior is hollow (place food on shelves at z 0.62/0.9/1.55 m)"
+ },
+ "toaster.glb": {
+  "file": "toaster.glb",
+  "category": "home",
+  "tris": 1124,
+  "animatable_nodes": [
+   "lever",
+   "slot_1",
+   "slot_2"
+  ],
+  "nodes": [
+   "body",
+   "lever",
+   "slot_1",
+   "slot_2",
+   "toaster"
+  ],
+  "bytes": 75428,
+  "notes": "'lever' pivot at its UP position; push down = translate Godot Y -0.07. slot_1/slot_2 empties = where a bread slice origin goes (slice faces Godot Z, rotate 0). bread rests at slot z, pops +0.06"
+ },
+ "bread_slice.glb": {
+  "file": "bread_slice.glb",
+  "category": "home",
+  "tris": 200,
+  "animatable_nodes": [],
+  "nodes": [
+   "body",
+   "bread_slice"
+  ],
+  "bytes": 31656,
+  "notes": "raw slice, origin at bottom centre; materials bread_raw/crust_raw. Swap to toast_slice.glb (or its materials bread_toasted/crust_toasted) when toasted"
+ },
+ "toast_slice.glb": {
+  "file": "toast_slice.glb",
+  "category": "home",
+  "tris": 200,
+  "animatable_nodes": [],
+  "nodes": [
+   "body",
+   "toast_slice"
+  ],
+  "bytes": 31548,
+  "notes": "toasted slice, same mesh as bread_slice; materials bread_toasted/crust_toasted"
+ },
+ "kettle.glb": {
+  "file": "kettle.glb",
+  "category": "home",
+  "tris": 752,
+  "animatable_nodes": [
+   "lid",
+   "spout",
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "grip",
+   "kettle",
+   "lid",
+   "spout"
+  ],
+  "bytes": 31848,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    -0.14,
+    0.13,
+    0
+   ]
+  },
+  "notes": "'lid' hinge at back edge (rotate Godot Z). 'spout' empty for steam/pour particles"
+ },
+ "stove.glb": {
+  "file": "stove.glb",
+  "category": "home",
+  "tris": 1384,
+  "animatable_nodes": [
+   "oven_door",
+   "knob_1",
+   "knob_2",
+   "knob_3",
+   "knob_4",
+   "burner_1",
+   "burner_2",
+   "burner_3",
+   "burner_4"
+  ],
+  "nodes": [
+   "body",
+   "burner_1",
+   "burner_2",
+   "burner_3",
+   "burner_4",
+   "knob_1",
+   "knob_2",
+   "knob_3",
+   "knob_4",
+   "oven_door",
+   "stove"
+  ],
+  "bytes": 78648,
+  "notes": "'Arman' gas cooker. oven_door hinge at bottom: open = Godot rotation_degrees.x +85. knobs rotate about their local Godot Z (Blender -Y) axis. burner_N empties = flame + pot position"
+ },
+ "microwave.glb": {
+  "file": "microwave.glb",
+  "category": "home",
+  "tris": 792,
+  "animatable_nodes": [
+   "door",
+   "plate_center"
+  ],
+  "nodes": [
+   "body",
+   "door",
+   "microwave",
+   "plate_center"
+  ],
+  "bytes": 55980,
+  "notes": "'door' hinge on left: open = Godot rotation_degrees.y -100. hollow cavity, plate_center empty for food"
+ },
+ "sink.glb": {
+  "file": "sink.glb",
+  "category": "home",
+  "tris": 556,
+  "animatable_nodes": [
+   "tap_handle",
+   "water_spout"
+  ],
+  "nodes": [
+   "body",
+   "sink",
+   "tap_handle",
+   "water_spout"
+  ],
+  "bytes": 47304,
+  "notes": "kitchen sink cabinet. 'tap_handle' lever pivot (rotate Godot Y to open, X for flow); 'water_spout' empty for water particles"
+ },
+ "plate.glb": {
+  "file": "plate.glb",
+  "category": "home",
+  "tris": 704,
+  "animatable_nodes": [],
+  "nodes": [
+   "body",
+   "plate"
+  ],
+  "bytes": 34104,
+  "notes": "china plate d=26cm with blue rim. food sits at z 0.013"
+ },
+ "glass.glb": {
+  "file": "glass.glb",
+  "category": "home",
+  "tris": 240,
+  "animatable_nodes": [
+   "liquid"
+  ],
+  "nodes": [
+   "body",
+   "glass",
+   "liquid"
+  ],
+  "bytes": 12252,
+  "notes": "drinking glass. 'liquid' node: scale Godot Y to show fill level (origin at bottom)"
+ },
+ "mug.glb": {
+  "file": "mug.glb",
+  "category": "home",
+  "tris": 632,
+  "animatable_nodes": [
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "grip",
+   "mug"
+  ],
+  "bytes": 27636,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0.07,
+    0.05,
+    0
+   ]
+  },
+  "notes": "ceramic mug with tea"
+ },
+ "bed.glb": {
+  "file": "bed.glb",
+  "category": "home",
+  "tris": 1296,
+  "animatable_nodes": [
+   "sleep_pos"
+  ],
+  "nodes": [
+   "bed",
+   "body",
+   "sleep_pos"
+  ],
+  "bytes": 131912,
+  "notes": "double bed 160x200, headboard at Godot -Z. 'sleep_pos' empty = character lying pivot"
+ },
+ "sofa.glb": {
+  "file": "sofa.glb",
+  "category": "home",
+  "tris": 2376,
+  "animatable_nodes": [
+   "sit_1",
+   "sit_2",
+   "sit_3"
+  ],
+  "nodes": [
+   "body",
+   "sit_1",
+   "sit_2",
+   "sit_3",
+   "sofa"
+  ],
+  "bytes": 135208,
+  "notes": "3-seat sofa, back at Godot -Z. sit_N empties = hip position of a sitting character facing Godot +Z"
+ },
+ "wardrobe.glb": {
+  "file": "wardrobe.glb",
+  "category": "home",
+  "tris": 332,
+  "animatable_nodes": [
+   "door_left",
+   "door_right",
+   "hang_rail"
+  ],
+  "nodes": [
+   "body",
+   "door_left",
+   "door_right",
+   "hang_rail",
+   "wardrobe"
+  ],
+  "bytes": 43924,
+  "notes": "2-door wardrobe. door_left open = Godot rotation_degrees.y -100, door_right = +100. 'hang_rail' empty for clothes"
+ },
+ "washing_machine.glb": {
+  "file": "washing_machine.glb",
+  "category": "home",
+  "tris": 1510,
+  "animatable_nodes": [
+   "door",
+   "drawer",
+   "knob",
+   "drum_center"
+  ],
+  "nodes": [
+   "body",
+   "door",
+   "drawer",
+   "drum_center",
+   "knob",
+   "washing_machine"
+  ],
+  "bytes": 78836,
+  "notes": "front loader. 'door' hinge left: open = Godot rotation_degrees.y -110. 'drawer' slides Godot +Z 0.12. 'knob' rotates Godot Z"
+ },
+ "food_sangak.glb": {
+  "file": "food_sangak.glb",
+  "category": "food",
+  "tris": 510,
+  "animatable_nodes": [],
+  "nodes": [
+   "body",
+   "food_sangak"
+  ],
+  "bytes": 39288,
+  "notes": "sangak flatbread ~72x34cm, pebble-dimpled texture"
+ },
+ "food_barbari.glb": {
+  "file": "food_barbari.glb",
+  "category": "food",
+  "tris": 862,
+  "animatable_nodes": [],
+  "nodes": [
+   "body",
+   "food_barbari"
+  ],
+  "bytes": 41936,
+  "notes": "barbari bread ~62x24cm with long grooves and sesame"
+ },
+ "food_lavash.glb": {
+  "file": "food_lavash.glb",
+  "category": "food",
+  "tris": 446,
+  "animatable_nodes": [],
+  "nodes": [
+   "body",
+   "food_lavash"
+  ],
+  "bytes": 29568,
+  "notes": "lavash thin flatbread ~60x42cm"
+ },
+ "food_kebab_plate.glb": {
+  "file": "food_kebab_plate.glb",
+  "category": "food",
+  "tris": 2620,
+  "animatable_nodes": [],
+  "nodes": [
+   "body",
+   "food_kebab_plate"
+  ],
+  "bytes": 147200,
+  "notes": "chelo kebab koobideh: 2 skewers, saffron rice, butter, grilled tomatoes, pepper, onion"
+ },
+ "food_sandwich.glb": {
+  "file": "food_sandwich.glb",
+  "category": "food",
+  "tris": 1038,
+  "animatable_nodes": [],
+  "nodes": [
+   "body",
+   "food_sandwich"
+  ],
+  "bytes": 64896,
+  "notes": "Tehran-style baguette sandwich (sausage, tomato, pickles, lettuce)"
+ },
+ "food_pizza_slice.glb": {
+  "file": "food_pizza_slice.glb",
+  "category": "food",
+  "tris": 452,
+  "animatable_nodes": [],
+  "nodes": [
+   "body",
+   "food_pizza_slice"
+  ],
+  "bytes": 39668,
+  "notes": "pizza slice, tip at origin, crust toward Godot -Z"
+ },
+ "food_doogh.glb": {
+  "file": "food_doogh.glb",
+  "category": "food",
+  "tris": 340,
+  "animatable_nodes": [
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "food_doogh",
+   "grip"
+  ],
+  "bytes": 16892,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    0.09,
+    0
+   ]
+  },
+  "notes": "doogh (mint yoghurt drink) bottle, invented brand 'DASHT'"
+ },
+ "food_water_bottle.glb": {
+  "file": "food_water_bottle.glb",
+  "category": "food",
+  "tris": 1044,
+  "animatable_nodes": [
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "food_water_bottle",
+   "grip"
+  ],
+  "bytes": 36752,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    0.1,
+    0
+   ]
+  },
+  "notes": "500ml water bottle, invented brand 'CHESHME'"
+ },
+ "food_juice_box.glb": {
+  "file": "food_juice_box.glb",
+  "category": "food",
+  "tris": 52,
+  "animatable_nodes": [],
+  "nodes": [
+   "body",
+   "food_juice_box"
+  ],
+  "bytes": 8716,
+  "notes": "orange juice box, invented brand 'ABMIVE'"
+ },
+ "food_tea_glass.glb": {
+  "file": "food_tea_glass.glb",
+  "category": "food",
+  "tris": 1104,
+  "animatable_nodes": [
+   "tea"
+  ],
+  "nodes": [
+   "body",
+   "food_tea_glass",
+   "tea"
+  ],
+  "bytes": 56028,
+  "notes": "estekan tea glass on saucer with sugar cubes. 'tea' node scale Godot Y for level"
+ },
+ "food_ice_cream.glb": {
+  "file": "food_ice_cream.glb",
+  "category": "food",
+  "tris": 668,
+  "animatable_nodes": [
+   "grip"
+  ],
+  "nodes": [
+   "body",
+   "food_ice_cream",
+   "grip"
+  ],
+  "bytes": 29464,
+  "hand_grip_offset_godot": {
+   "grip_empty_godot": [
+    0,
+    0.06,
+    0
+   ]
+  },
+  "notes": "bastani sonnati (saffron-pistachio) cone, 2 scoops"
+ },
+ "food_chips_bag.glb": {
+  "file": "food_chips_bag.glb",
+  "category": "food",
+  "tris": 504,
+  "animatable_nodes": [],
+  "nodes": [
+   "body",
+   "food_chips_bag"
+  ],
+  "bytes": 18772,
+  "notes": "crisps bag, invented brand 'CHIPSI', stands upright"
+ },
+ "food_apple.glb": {
+  "file": "food_apple.glb",
+  "category": "food",
+  "tris": 278,
+  "animatable_nodes": [],
+  "nodes": [
+   "body",
+   "food_apple"
+  ],
+  "bytes": 16752,
+  "notes": "red apple ~8cm"
+ },
+ "food_orange.glb": {
+  "file": "food_orange.glb",
+  "category": "food",
+  "tris": 424,
+  "animatable_nodes": [],
+  "nodes": [
+   "body",
+   "food_orange"
+  ],
+  "bytes": 19564,
+  "notes": "orange ~7.6cm"
+ },
+ "food_watermelon_slice.glb": {
+  "file": "food_watermelon_slice.glb",
+  "category": "food",
+  "tris": 780,
+  "animatable_nodes": [],
+  "nodes": [
+   "body",
+   "food_watermelon_slice"
+  ],
+  "bytes": 70708,
+  "notes": "watermelon wedge, tip at origin, rind up (Godot +Y). lay on side: rotate Godot X 90"
+ },
+ "food_egg.glb": {
+  "file": "food_egg.glb",
+  "category": "food",
+  "tris": 416,
+  "animatable_nodes": [],
+  "nodes": [
+   "body",
+   "food_egg"
+  ],
+  "bytes": 13148,
+  "notes": "chicken egg ~5.6cm, standing"
+ },
+ "food_cheese.glb": {
+  "file": "food_cheese.glb",
+  "category": "food",
+  "tris": 416,
+  "animatable_nodes": [],
+  "nodes": [
+   "body",
+   "food_cheese"
+  ],
+  "bytes": 26156,
+  "notes": "Iranian white cheese (panir) block on dish with herbs"
+ }
+}

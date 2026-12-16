@@ -1,0 +1,57 @@
+# ============================================================
+#  تهران بی‌مرز — .gitignore  (Godot 4.3 + Blender asset tools)
+# ============================================================
+
+# ---- Godot 4 cache (همیشه از نو ساخته می‌شود) ----
+.godot/
+*.translation
+# فایل‌های *.import را نگه دارید (تنظیمات import هر asset در آن‌هاست) — پس اینجا نیستند.
+# Godot 3 قدیمی:
+.import/
+
+# ---- خروجی‌های export و build ----
+build/
+export/
+exports/
+*.apk
+*.aab
+*.idsig
+*.pck
+*.zip
+*.x86_64
+*.exe
+android/build/
+# کلیدهای امضا هرگز در گیت نروند
+*.keystore
+*.jks
+export_credentials.cfg
+.env
+
+# ---- Blender ----
+*.blend1
+*.blend2
+*.blend@
+# فایل‌های .blend خروجی اسکریپت‌ها (هر بار از اسکریپت ساخته می‌شوند، حجیم‌اند)
+asset_tools/**/out/*.blend
+
+# ---- رندرها و خروجی‌های موقت ابزارهای asset ----
+# پیش‌نمایش‌ها و contact sheetها حجیم و قابل‌بازسازی‌اند.
+asset_tools/**/renders/tiles/
+asset_tools/**/out/*.png
+asset_tools/**/log_*.txt
+shots/
+screenshots_tmp/
+
+# ---- Python ----
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ---- سیستم‌عامل / ویرایشگر ----
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.vscode/
+.idea/

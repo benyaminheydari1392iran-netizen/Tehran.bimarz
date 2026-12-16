@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://5nuov58akf50"
+path="res://.godot/imported/weapon_bat_tx_wood_bat.png-71dc069147e698ec77b5163eb5cf8fd7.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "f42e9f55a1da6761b6d8e3a74a4d9d26"
+}
+
+[deps]
+
+source_file="res://assets/v3/items/weapon_bat_tx_wood_bat.png"
+dest_files=["res://.godot/imported/weapon_bat_tx_wood_bat.png-71dc069147e698ec77b5163eb5cf8fd7.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

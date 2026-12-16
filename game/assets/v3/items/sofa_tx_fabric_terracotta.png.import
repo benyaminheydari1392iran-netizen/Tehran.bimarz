@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://dq7e5q4ms6tc4"
+path="res://.godot/imported/sofa_tx_fabric_terracotta.png-ff86e0a01d6b16c58a50d87275048306.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "0219e0910d89de07d6b08d568633ef49"
+}
+
+[deps]
+
+source_file="res://assets/v3/items/sofa_tx_fabric_terracotta.png"
+dest_files=["res://.godot/imported/sofa_tx_fabric_terracotta.png-ff86e0a01d6b16c58a50d87275048306.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

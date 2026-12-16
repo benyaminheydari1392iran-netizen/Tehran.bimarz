@@ -1,0 +1,1420 @@
+class_name City
+extends Node3D
+## Procedurally builds one Tehran neighbourhood: streets, sidewalks, generic
+## apartment blocks, enterable shops (walk-in interiors, stocked shelves,
+## shopkeepers), bus station, mosque, Alborz mountains and Milad tower.
+
+const XROADS := [[-60.0, 10.0], [0.0, 14.0], [60.0, 10.0]]   # z, width
+const ZROADS := [[-90.0, 10.0], [-30.0, 10.0], [30.0, 10.0], [90.0, 10.0]]  # x, width
+const LIMX := 125.0
+const LIMZ := 95.0
+const SLAB := 0.15
+
+var rng := RandomNumberGenerator.new()
+var points := {}            # named spawn / target points
+var interactables: Array = []
+var lamp_lights: Array = []
+var night_nodes: Array = []  # emissive things only visible at night
+var reserved: Array = []     # Rect2 footprints (x,z) taken by special buildings
+var parked_spots: Array = [] # [pos, yaw, model, label]
+var sidewalk_loops: Array = []
+var traffic_loops: Array = []
+var shopkeepers: Array = []
+
+# globally batched geometry
+var win_t: Array = []
+var win_lit_t: Array = []
+var sill_t: Array = []
+var balc_t: Array = []
+var rail_t: Array = []
+var ac_t: Array = []
+var tank_t: Array = []
+var trunk_t: Array = []
+var leaf_t: Array = []
+var leaf_c: Array = []
+var lamp_pole_t: Array = []
+var lamp_head_t: Array = []
+var dash_t: Array = []
+var yellow_t: Array = []
+var zebra_t: Array = []
+var sil_t: Array = []
+var sil_c: Array = []
+# v3 batches
+var jub_w: Array = []        # water channel strips
+var jub_e: Array = []        # channel kerbs
+var frame_t: Array = []      # window frames
+var band_t: Array = []       # facade bands between floors
+var band_c: Array = []
+var plant_t: Array = []      # balcony plants
+var dish_t: Array = []       # satellite dishes
+var light_lamps := {}        # "x_r" ... "z_g" -> Array of transforms
+var light_mats := {}         # same keys -> StandardMaterial3D (shared, so all signals switch at once)
+var xings: Array = []        # intersection centres (Vector3)
+var props: Array = []        # interactive Prop nodes (kitchen, tv, atm, gun dealer, targets...)
+var light_t := 0.0
+const LIGHT_CYCLE := 24.0
+
+func build() -> void:
+	for st in BUILD_STEPS:
+		call(st)
+
+## Build in steps so the loader can animate between them.
+const BUILD_STEPS := ["_seed", "_reserve_specials", "_ground_and_blocks", "_road_markings", "_specials",
+	"_generic_buildings", "_alley", "_park", "_trees_and_lamps", "_jub", "_street_furniture", "_traffic_lights",
+	"_perimeter", "_landmarks", "_flush_batches", "_make_loops"]
+
+func _seed() -> void:
+	rng.seed = 1404
+
+# ---------------------------------------------------------------- layout
+func _block_ranges() -> Array:
+	var xs := [[-LIMX, -95.0], [-85.0, -35.0], [-25.0, 25.0], [35.0, 85.0], [95.0, LIMX]]
+	var zs := [[-LIMZ, -65.0], [-55.0, -7.0], [7.0, 55.0], [65.0, LIMZ]]
+	var out := []
+	for xr in xs:
+		for zr in zs:
+			out.append(Rect2(xr[0], zr[0], xr[1] - xr[0], zr[1] - zr[0]))
+	return out
+
+func _reserve_specials() -> void:
+	# x-center, width, depth, side (-1 north / +1 south)
+	reserved.append(_foot(-70, 14, 14, -1))   # restaurant
+	reserved.append(_foot(-50, 14, 14, -1))   # clothes
+	reserved.append(_foot(0, 18, 14, -1))     # driving school
+	reserved.append(_foot(50, 14, 12, -1))    # hostel
+	reserved.append(Rect2(-81, 11, 42, 40))   # bus station plaza
+	reserved.append(_foot(-8, 18, 16, 1))     # supermarket
+	reserved.append(_foot(10, 10, 12, 1))     # phone shop
+	reserved.append(_foot(60, 26, 16, 1))     # hospital
+	reserved.append(Rect2(-9, -88, 18, 20))   # mosque
+	reserved.append(Rect2(-60, -40, 25, 18))  # dead-end alley (gun seller) + its flanking buildings
+	reserved.append(Rect2(35, 65, 50, 30))    # Laleh park
+
+func _foot(cx: float, w: float, d: float, side: int) -> Rect2:
+	if side < 0:
+		return Rect2(cx - w / 2.0, -11.0 - d, w, d)
+	return Rect2(cx - w / 2.0, 11.0, w, d)
+
+func _is_reserved(r: Rect2) -> bool:
+	for rr in reserved:
+		if rr.grow(0.5).intersects(r):
+			return true
+	return false
+
+# ---------------------------------------------------------------- ground
+func _ground_and_blocks() -> void:
+	var asphalt := Mat.tex("asphalt_02", Color(0.62, 0.62, 0.64), 4.0, 0.9)
+	var g := Mat.box(self, Vector3(LIMX * 2 + 80, 0.2, LIMZ * 2 + 80), Vector3(0, -0.1, 0), asphalt, true)
+	g.name = "Ground"
+	# far ground (no collision) to the horizon
+	var far := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(3000, 3000)
+	far.mesh = pm
+	far.position.y = -0.25
+	far.material_override = Mat.col(Color(0.42, 0.40, 0.36), 1.0)
+	add_child(far)
+	var paving := Mat.tex("rectangular_paving", Color(0.85, 0.82, 0.78), 2.5, 0.8)
+	var curb := Mat.col(Color(0.72, 0.72, 0.70), 0.8)
+	for r: Rect2 in _block_ranges():
+		var c := Vector3(r.position.x + r.size.x / 2.0, SLAB / 2.0, r.position.y + r.size.y / 2.0)
+		Mat.box(self, Vector3(r.size.x, SLAB, r.size.y), c, paving, true)
+		# curb stones
+		Mat.box(self, Vector3(r.size.x, SLAB + 0.02, 0.3), Vector3(c.x, SLAB / 2 + 0.01, r.position.y + 0.15), curb)
+		Mat.box(self, Vector3(r.size.x, SLAB + 0.02, 0.3), Vector3(c.x, SLAB / 2 + 0.01, r.end.y - 0.15), curb)
+		Mat.box(self, Vector3(0.3, SLAB + 0.02, r.size.y), Vector3(r.position.x + 0.15, SLAB / 2 + 0.01, c.z), curb)
+		Mat.box(self, Vector3(0.3, SLAB + 0.02, r.size.y), Vector3(r.end.x - 0.15, SLAB / 2 + 0.01, c.z), curb)
+
+func _road_markings() -> void:
+	# dashed centre lines on side roads; double yellow + lane dashes on the avenue
+	for xr in XROADS:
+		var z: float = xr[0]
+		var w: float = xr[1]
+		var x := -LIMX
+		while x < LIMX:
+			if not _in_intersection_x(x):
+				if w > 12.0:
+					yellow_t.append(Transform3D(Basis(), Vector3(x + 1.5, 0.012, z - 0.12)))
+					yellow_t.append(Transform3D(Basis(), Vector3(x + 1.5, 0.012, z + 0.12)))
+					if int((x + LIMX) / 3.0) % 3 == 0:
+						dash_t.append(Transform3D(Basis(), Vector3(x + 1.5, 0.012, z - 3.5)))
+						dash_t.append(Transform3D(Basis(), Vector3(x + 1.5, 0.012, z + 3.5)))
+				else:
+					dash_t.append(Transform3D(Basis(), Vector3(x + 1.5, 0.012, z)))
+			x += 6.0 if w <= 12.0 else 3.0
+	for zr in ZROADS:
+		var xx: float = zr[0]
+		var z2 := -LIMZ
+		while z2 < LIMZ:
+			if not _in_intersection_z(z2):
+				dash_t.append(Transform3D(Basis(Vector3.UP, PI / 2), Vector3(xx, 0.012, z2 + 1.5)))
+			z2 += 6.0
+	# zebra crossings around each intersection of the avenue
+	for zr in ZROADS:
+		var xx: float = zr[0]
+		for side in [-1.0, 1.0]:
+			for i in 7:
+				var zz := -6.0 + i * 2.0
+				zebra_t.append(Transform3D(Basis(), Vector3(xx + side * 7.0, 0.013, zz)))
+
+func _in_intersection_x(x: float) -> bool:
+	for zr in ZROADS:
+		if abs(x + 1.5 - zr[0]) < 8.0:
+			return true
+	return false
+
+func _in_intersection_z(z: float) -> bool:
+	for xr in XROADS:
+		if abs(z + 1.5 - xr[0]) < 9.0:
+			return true
+	return false
+
+# ---------------------------------------------------------------- generic buildings
+const FACADES := ["brick_4", "painted_plaster_wall", "concrete_tile_facade", "rectangular_facade_tiles", "grey_plaster"]
+const TINTS := [Color(1, 1, 1), Color(0.95, 0.86, 0.74), Color(0.8, 0.76, 0.72)]
+## Storefronts of the browser version's Chenar district (v3 w_city.js SHOP_TYPES): id, sign, sign colour, text colour.
+const CHENAR_SHOPS := [
+	["sangak", "نانوایی سنگکی", Color("#7a4b2a"), Color("#e9b872")],
+	["barbari", "نانوایی بربری", Color("#8a5a2b"), Color("#f0c27b")],
+	["ghannadi", "قنادی گلستان", Color("#b24a6b"), Color("#ffd1dc")],
+	["bastani", "بستنی سنتی اکبرمشتی", Color("#2f8f83"), Color("#fff1b8")],
+	["abmive", "آبمیوه‌فروشی طراوت", Color("#e07a1f"), Color("#fff0c2")],
+	["kababi", "کبابی حاج‌علی", Color("#9c2f22"), Color("#ffd27a")],
+	["jegaraki", "جگرکی شب‌های تهران", Color("#5b1f1f"), Color("#ff9d5c")],
+	["falafel", "فلافل آبادان", Color("#3f6b2f"), Color("#ffe08a")],
+	["pizza", "پیتزا ناپل", Color("#c0392b"), Color("#fff6d6")],
+	["sandwich", "ساندویچی بندری", Color("#d35400"), Color("#fff2c9")],
+	["super", "سوپرمارکت ستاره", Color("#1f5f9f"), Color("#ffffff")],
+	["mive", "میوه و تره‌بار", Color("#2e7d32"), Color("#fffde7")],
+	["ajil", "آجیل و خشکبار تواضع", Color("#8d5524"), Color("#ffe0b2")],
+	["attari", "عطاری گل‌محمدی", Color("#556b2f"), Color("#f3eac2")],
+	["ketab", "کتاب‌فروشی ققنوس", Color("#283e6b"), Color("#f5e6c8")],
+	["tahrir", "لوازم‌التحریر رنگین‌کمان", Color("#6a3d9a"), Color("#fff3c4")],
+	["gol", "گل‌فروشی یاس", Color("#c2185b"), Color("#fff0f5")],
+	["mobile", "موبایل‌فروشی همراه", Color("#111827"), Color("#7dd3fc")],
+	["varzeshi", "لوازم ورزشی قهرمان", Color("#0f766e"), Color("#fef3c7")],
+	["pooshak", "پوشاک نگار", Color("#7c2d12"), Color("#ffedd5")],
+	["kafsh", "کفش ملی", Color("#374151"), Color("#fde68a")],
+	["eynak", "عینک‌فروشی بینا", Color("#1e3a8a"), Color("#e0f2fe")],
+	["tala", "طلا و جواهر الماس", Color("#78350f"), Color("#fcd34d")],
+	["toy", "اسباب‌بازی شهر کودک", Color("#db2777"), Color("#fef9c3")],
+	["daru", "داروخانه شبانه‌روزی", Color("#15803d"), Color("#ffffff")],
+	["barber", "آرایشگاه مردانه استاد", Color("#1d4ed8"), Color("#fee2e2")],
+	["salon", "سالن زیبایی نیلوفر", Color("#9d174d"), Color("#fce7f3")],
+	["chaikhane", "چای‌خانه سنتی", Color("#6b3e26"), Color("#f6d8a8")],
+	["dizi", "دیزی‌سرای ممتاز", Color("#7f1d1d"), Color("#fde68a")],
+	["halim", "حلیم و عدسی", Color("#92400e"), Color("#fef3c7")],
+	["bank", "بانک ملی ایران", Color("#0b3d91"), Color("#f8fafc")],
+	["kiosk", "روزنامه و مجله", Color("#334155"), Color("#f1f5f9")],
+	["khiati", "خیاطی سوزن طلایی", Color("#4c1d95"), Color("#ede9fe")],
+	["electric", "لوازم برقی روشنا", Color("#ca8a04"), Color("#1f2937")],
+	["computer", "کامپیوتر و کنسول", Color("#0e7490"), Color("#cffafe")],
+	["shirini", "شیرینی‌فروشی ناپلئونی", Color("#be123c"), Color("#ffe4e6")],
+	["mahi", "ماهی‌فروشی جنوب", Color("#0369a1"), Color("#e0f2fe")],
+	["ghassabi", "قصابی حلال", Color("#991b1b"), Color("#fee2e2")],
+	["labaniat", "لبنیات محلی", Color("#a16207"), Color("#fefce8")],
+	["tamirgah", "تعمیرگاه و لوازم یدکی", Color("#3f3f46"), Color("#fde047")],
+]
+var _shop_i := 0
+const SMALL_SHOPS := ["نانوایی سنگک", "آرایشگاه", "قنادی", "عطاری", "داروخانه", "میوه‌فروشی", "لوازم‌التحریر", "کافه", "بانک", "کفش", "ابزارفروشی", "آژانس املاک", "خشکشویی", "کتاب‌فروشی"]
+const SIGN_COLS := [Color(0.1, 0.35, 0.6), Color(0.6, 0.1, 0.12), Color(0.08, 0.45, 0.25), Color(0.75, 0.55, 0.05), Color(0.35, 0.15, 0.45), Color(0.15, 0.15, 0.15)]
+
+func _generic_buildings() -> void:
+	for r: Rect2 in _block_ranges():
+		var inner: Rect2 = (r as Rect2).grow(-4.0)
+		if inner.size.x < 6 or inner.size.y < 6:
+			continue
+		var depth: float = min(12.0, inner.size.y / 2.0)
+		var depth_x: float = min(12.0, inner.size.x / 2.0)
+		# north edge faces -z (road at r.position.y) unless map boundary
+		if r.position.y > -LIMZ + 1:
+			_fill_edge(Vector2(inner.position.x, inner.position.y), Vector2(1, 0), inner.size.x, depth, PI)
+		if r.end.y < LIMZ - 1:
+			_fill_edge(Vector2(inner.end.x, inner.end.y), Vector2(-1, 0), inner.size.x, depth, 0.0)
+		var zlen := inner.size.y - 2 * depth
+		if zlen > 7:
+			if r.position.x > -LIMX + 1:
+				_fill_edge(Vector2(inner.position.x, inner.end.y - depth), Vector2(0, -1), zlen, depth_x, -PI / 2)
+			if r.end.x < LIMX - 1:
+				_fill_edge(Vector2(inner.end.x, inner.position.y + depth), Vector2(0, 1), zlen, depth_x, PI / 2)
+
+## Places buildings along an edge. start = front-left corner, dir = along edge.
+func _fill_edge(start: Vector2, dir: Vector2, length: float, depth: float, face_yaw: float) -> void:
+	var t := 0.0
+	while t < length - 5.5:
+		var w := rng.randf_range(9.0, 16.0)
+		if length - t - w < 6.0:
+			w = length - t
+		var c := start + dir * (t + w / 2.0)
+		var face := Vector2(sin(face_yaw), cos(face_yaw))   # outward normal (x,z)
+		var center_body := c - face * depth / 2.0
+		var foot := Rect2(center_body.x - (abs(dir.x) * w + abs(dir.y) * depth) / 2.0,
+				center_body.y - (abs(dir.y) * w + abs(dir.x) * depth) / 2.0,
+				abs(dir.x) * w + abs(dir.y) * depth, abs(dir.y) * w + abs(dir.x) * depth)
+		if not _is_reserved(foot):
+			var r := rng.randf()
+			var floors := rng.randi_range(2, 4) if r < 0.35 else (rng.randi_range(5, 7) if r < 0.85 else rng.randi_range(8, 11))
+			_generic(Vector3(c.x, SLAB, c.y), face_yaw, w - 0.2, depth, floors)
+		t += w
+
+func _generic(pos: Vector3, yaw: float, w: float, d: float, floors: int) -> void:
+	var n := Node3D.new()
+	n.position = pos
+	n.rotation.y = yaw
+	add_child(n)
+	var fac: String = FACADES[rng.randi() % FACADES.size()]
+	var tint: Color = TINTS[rng.randi() % TINTS.size()]
+	var h := 3.8 + floors * 3.1
+	var mat := Mat.tex(fac, tint, 3.0, 0.9)
+	var body := Mat.box(n, Vector3(w, h, d), Vector3(0, h / 2.0, -d / 2.0), mat, true)
+	body.visibility_range_end = 260.0
+	# cornice + parapet
+	var corn := Mat.col(tint.darkened(0.25), 0.8)
+	Mat.box(n, Vector3(w + 0.3, 0.35, d + 0.3), Vector3(0, h + 0.17, -d / 2.0), corn)
+	Mat.box(n, Vector3(w + 0.2, 0.3, 0.4), Vector3(0, 3.75, 0.15), corn)
+	# ground floor shop front
+	var gl := n.global_transform
+	if rng.randf() < 0.92:
+		var shop: Array = CHENAR_SHOPS[_shop_i % CHENAR_SHOPS.size()]
+		_shop_i += 1
+		var sc: Color = shop[2]
+		var sw: float = min(w - 1.0, 7.0)
+		Mat.box(n, Vector3(sw, 0.85, 0.2), Vector3(0, 3.15, 0.1), Mat.col(sc, 0.5, 0.0, sc, 0.25))
+		Mat.box(n, Vector3(sw + 0.1, 0.08, 0.24), Vector3(0, 3.6, 0.1), Mat.col(Color("#FDE9B5"), 0.5))
+		Mat.label3d(n, shop[1], Vector3(0, 3.15, 0.215), 46, shop[3])
+		# awning in the sign colour
+		Mat.box(n, Vector3(sw - 0.2, 0.06, 0.9), Vector3(0, 2.72, 0.5), Mat.col(sc.darkened(0.15), 0.7))
+		if rng.randf() < 0.35:
+			# rolled-down metal shutter
+			Mat.box(n, Vector3(sw - 0.4, 2.5, 0.06), Vector3(0, 1.4, 0.03), Mat.tex("concrete_floor_02", Color(0.55, 0.57, 0.6), 1.0, 0.5))
+		else:
+			Mat.box(n, Vector3(sw - 0.4, 2.5, 0.06), Vector3(0, 1.4, 0.03), Mat.glass(Color(0.25, 0.32, 0.35, 0.85)))
+			var inside := Mat.box(n, Vector3(sw - 0.6, 2.3, 0.02), Vector3(0, 1.4, -0.05), Mat.col(Color(0.9, 0.85, 0.6), 0.9, 0, Color(1, 0.85, 0.55), 0.6))
+			inside.visible = true
+	# facade bands between floors (brick / stone strips typical of Tehran apartments)
+	if rng.randf() < 0.45:
+		var bc: Color = tint.darkened(rng.randf_range(0.15, 0.35))
+		for f in floors:
+			band_t.append(gl * Transform3D(Basis().scaled(Vector3(w, 1, 1)), Vector3(0, 3.8 + f * 3.1, 0.06)))
+			band_c.append(bc)
+	# rooftop: satellite dishes + sometimes a billboard with a Persian ad
+	for i in rng.randi_range(0, 2):
+		dish_t.append(gl * Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, -0.7), Vector3(rng.randf_range(-w / 3, w / 3), h + 0.5, -rng.randf_range(1.5, d - 1.5))))
+	if floors >= 6 and rng.randf() < 0.18:
+		var ads := [["ایرانسل — همیشه همراه", Color("#FFC40C"), Color("#1a1a1a")], ["بستنی میهن", Color("#1f5f9f"), Color.WHITE],
+			["چای گلستان", Color("#2e7d32"), Color("#fff3c4")], ["دیجی‌کالا", Color("#ef394e"), Color.WHITE], ["بانک ملت", Color("#b71c1c"), Color.WHITE]]
+		var ad: Array = ads[rng.randi() % ads.size()]
+		var bw: float = min(w - 1.0, 9.0)
+		Mat.box(n, Vector3(0.15, 2.2, 0.15), Vector3(-bw / 3, h + 1.1, -1.5), Mat.col(Color(0.3, 0.3, 0.3), 0.5, 0.7))
+		Mat.box(n, Vector3(0.15, 2.2, 0.15), Vector3(bw / 3, h + 1.1, -1.5), Mat.col(Color(0.3, 0.3, 0.3), 0.5, 0.7))
+		Mat.box(n, Vector3(bw, 2.0, 0.2), Vector3(0, h + 2.6, -1.5), Mat.col(ad[1], 0.5, 0.0, ad[1], 0.35))
+		var al := Mat.label3d(n, ad[0], Vector3(0, h + 2.6, -1.38), 110, ad[2], 0, 6)
+		al.visibility_range_end = 220.0
+	# windows on upper floors
+	var cols := int(floor((w - 1.0) / 3.0))
+	var has_balc := rng.randf() < 0.45
+	for f in floors:
+		var y := 3.8 + f * 3.1 + 1.55
+		for cc in cols:
+			var x := -((cols - 1) * 3.0) / 2.0 + cc * 3.0
+			var t := gl * Transform3D(Basis(), Vector3(x, y, 0.02))
+			win_t.append(t)
+			frame_t.append(gl * Transform3D(Basis(), Vector3(x, y, 0.035)))
+			if rng.randf() < 0.35:
+				win_lit_t.append(gl * Transform3D(Basis(), Vector3(x, y, 0.075)))
+			sill_t.append(gl * Transform3D(Basis(), Vector3(x, y - 0.9, 0.08)))
+			if has_balc and cc % 2 == 0:
+				balc_t.append(gl * Transform3D(Basis(), Vector3(x + 0.0, y - 1.05, 0.55)))
+				rail_t.append(gl * Transform3D(Basis(), Vector3(x, y - 0.55, 1.05)))
+				if rng.randf() < 0.4:
+					plant_t.append(gl * Transform3D(Basis(), Vector3(x + rng.randf_range(-0.8, 0.8), y - 0.75, 0.85)))
+			elif rng.randf() < 0.12:
+				ac_t.append(gl * Transform3D(Basis(), Vector3(x + 1.0, y - 0.6, 0.25)))
+	# rooftop clutter
+	for i in rng.randi_range(1, 3):
+		tank_t.append(gl * Transform3D(Basis(), Vector3(rng.randf_range(-w / 3, w / 3), h + 0.7, -rng.randf_range(2, d - 2))))
+
+# ---------------------------------------------------------------- special buildings
+func _specials() -> void:
+	_shop("restaurant", -70, -1, 14, 14, 7.6)
+	_shop("clothes", -50, -1, 14, 14, 10.0)
+	_shop("school", 0, -1, 18, 14, 7.6)
+	_shop("hostel", 50, -1, 14, 12, 10.0)
+	_shop("supermarket", -8, 1, 18, 16, 5.2)
+	_shop("phone", 10, 1, 10, 12, 10.0)
+	_shop("hospital", 60, 1, 26, 16, 13.0)
+	_bus_station()
+	_mosque()
+
+func _shop_root(cx: float, side: int) -> Node3D:
+	var n := Node3D.new()
+	if side < 0:
+		n.position = Vector3(cx, SLAB, -11.0)
+		n.rotation.y = 0.0
+	else:
+		n.position = Vector3(cx, SLAB, 11.0)
+		n.rotation.y = PI
+	add_child(n)
+	return n
+
+func _shop(kind: String, cx: float, side: int, W: float, D: float, H: float) -> void:
+	var n := _shop_root(cx, side)
+	n.name = "Shop_" + kind
+	var wall_ext: Material
+	var wall_in: Material
+	var floor_m: Material
+	var sign_bg := Color(0.1, 0.1, 0.1)
+	var sign_fg := Color.WHITE
+	var title := ""
+	var light_col := Color(1, 0.95, 0.85)
+	match kind:
+		"supermarket":
+			wall_ext = Mat.tex("painted_plaster_wall", Color(0.95, 0.97, 0.95), 3.0)
+			wall_in = Mat.col(Color(0.93, 0.95, 0.93), 0.9)
+			floor_m = Mat.tex("marble_01", Color(0.95, 0.95, 0.95), 2.0, 0.3)
+			sign_bg = Color(0.05, 0.5, 0.25)
+			title = "هایپرمارکت ستاره"
+			light_col = Color(0.95, 1.0, 1.0)
+		"clothes":
+			wall_ext = Mat.tex("rectangular_facade_tiles", Color(0.45, 0.45, 0.5), 2.5)
+			wall_in = Mat.col(Color(0.92, 0.88, 0.86), 0.9)
+			floor_m = Mat.tex("wood_floor", Color(0.9, 0.85, 0.8), 2.0, 0.5)
+			sign_bg = Color(0.06, 0.05, 0.06)
+			sign_fg = Color(0.95, 0.78, 0.35)
+			title = "پوشاک آریا"
+			light_col = Color(1, 0.9, 0.8)
+		"restaurant":
+			wall_ext = Mat.tex("brick_4", Color(1.0, 0.85, 0.75), 2.5)
+			wall_in = Mat.tex("brick_4", Color(0.95, 0.8, 0.7), 2.0)
+			floor_m = Mat.tex("blue_floor_tiles_01", Color(0.9, 0.8, 0.7), 1.5, 0.4)
+			sign_bg = Color(0.6, 0.06, 0.06)
+			sign_fg = Color(1.0, 0.85, 0.2)
+			title = "کبابی حاج‌علی"
+			light_col = Color(1, 0.8, 0.55)
+		"phone":
+			wall_ext = Mat.tex("concrete_tile_facade", Color(0.75, 0.82, 0.95), 2.5)
+			wall_in = Mat.col(Color(0.55, 0.6, 0.7), 0.6)
+			floor_m = Mat.tex("marble_01", Color(0.35, 0.37, 0.42), 2.0, 0.2)
+			sign_bg = Color(0.02, 0.08, 0.25)
+			sign_fg = Color(0.35, 0.85, 1.0)
+			title = "موبایل پارسیان"
+			light_col = Color(0.85, 0.9, 1.0)
+		"school":
+			wall_ext = Mat.tex("painted_plaster_wall", Color(1.25, 1.1, 0.65), 3.0)
+			wall_in = Mat.col(Color(0.95, 0.93, 0.85), 0.9)
+			floor_m = Mat.tex("concrete_floor_02", Color(0.8, 0.8, 0.78), 2.0, 0.6)
+			sign_bg = Color(0.98, 0.8, 0.05)
+			sign_fg = Color(0.05, 0.05, 0.05)
+			title = "آموزشگاه رانندگی ایمان"
+		"hospital":
+			wall_ext = Mat.tex("marble_01", Color(0.97, 0.97, 0.98), 3.0, 0.4)
+			wall_in = Mat.col(Color(0.88, 0.95, 0.92), 0.8)
+			floor_m = Mat.tex("marble_01", Color(0.9, 0.93, 0.95), 2.0, 0.3)
+			sign_bg = Color(0.05, 0.3, 0.6)
+			title = "بیمارستان شهدا"
+			light_col = Color(0.95, 1.0, 1.0)
+		"hostel":
+			wall_ext = Mat.tex("grey_plaster", Color(0.9, 0.8, 0.65), 3.0)
+			wall_in = Mat.col(Color(0.85, 0.8, 0.7), 0.9)
+			floor_m = Mat.tex("wood_floor", Color(0.75, 0.6, 0.5), 2.0, 0.6)
+			sign_bg = Color(0.35, 0.2, 0.1)
+			sign_fg = Color(1.0, 0.95, 0.85)
+			title = "مسافرخانه آسایش"
+			light_col = Color(1, 0.85, 0.65)
+	var gh := 4.4    # ground floor height
+	var t := 0.3
+	# floor + ceiling
+	Mat.box(n, Vector3(W, 0.06, D), Vector3(0, 0.03, -D / 2.0), floor_m)
+	Mat.box(n, Vector3(W, 0.1, D), Vector3(0, gh - 0.05, -D / 2.0), Mat.col(Color(0.95, 0.95, 0.93), 0.9))
+	# side + back walls (exterior skin + interior skin)
+	for sx in [-1.0, 1.0]:
+		Mat.box(n, Vector3(t, gh, D), Vector3(sx * (W / 2.0 - t / 2.0), gh / 2.0, -D / 2.0), wall_ext, true)
+		Mat.box(n, Vector3(0.02, gh, D - 0.6), Vector3(sx * (W / 2.0 - t - 0.01), gh / 2.0, -D / 2.0), wall_in)
+	Mat.box(n, Vector3(W, gh, t), Vector3(0, gh / 2.0, -D + t / 2.0), wall_ext, true)
+	Mat.box(n, Vector3(W - 0.6, gh, 0.02), Vector3(0, gh / 2.0, -D + t + 0.01), wall_in)
+	# front wall with door gap (2.4 m) and shop windows
+	var door_w := 2.4
+	var door_h := 3.0
+	var seg := (W - door_w) / 2.0
+	for sx in [-1.0, 1.0]:
+		var cxs: float = sx * (door_w / 2.0 + seg / 2.0)
+		Mat.box(n, Vector3(seg, 0.7, t), Vector3(cxs, 0.35, -t / 2.0), wall_ext, true)
+		Mat.box(n, Vector3(seg, gh - 3.3, t), Vector3(cxs, 3.3 + (gh - 3.3) / 2.0, -t / 2.0), wall_ext, true)
+		Mat.box(n, Vector3(0.5, 2.6, t), Vector3(sx * (W / 2.0 - 0.25), 2.0, -t / 2.0), wall_ext, true)
+		Mat.box(n, Vector3(0.35, 2.6, t), Vector3(sx * (door_w / 2.0 + 0.175), 2.0, -t / 2.0), wall_ext, true)
+		# glass
+		var gw := seg - 0.85
+		Mat.box(n, Vector3(gw, 2.6, 0.05), Vector3(sx * (door_w / 2.0 + 0.35 + gw / 2.0), 2.0, -t / 2.0), Mat.glass(), true)
+	Mat.box(n, Vector3(door_w, gh - door_h, t), Vector3(0, door_h + (gh - door_h) / 2.0, -t / 2.0), wall_ext, true)
+	# upper floors (solid volume) with windows
+	if H > gh + 0.5:
+		Mat.box(n, Vector3(W, H - gh, D), Vector3(0, gh + (H - gh) / 2.0, -D / 2.0), wall_ext, true)
+		Mat.box(n, Vector3(W + 0.3, 0.35, D + 0.3), Vector3(0, H + 0.17, -D / 2.0), Mat.col(Color(0.3, 0.3, 0.3), 0.8))
+		var gl := n.global_transform
+		var floors := int((H - gh) / 3.0)
+		var cols := int(floor((W - 1.0) / 3.0))
+		for f in floors:
+			for cc in cols:
+				var x := -((cols - 1) * 3.0) / 2.0 + cc * 3.0
+				var y := gh + 0.3 + f * 3.0 + 1.4
+				win_t.append(gl * Transform3D(Basis(), Vector3(x, y, 0.02)))
+				sill_t.append(gl * Transform3D(Basis(), Vector3(x, y - 0.9, 0.08)))
+				if rng.randf() < 0.4:
+					win_lit_t.append(gl * Transform3D(Basis(), Vector3(x, y, 0.075)))
+	else:
+		# flat roof slab
+		Mat.box(n, Vector3(W + 0.2, 0.3, D + 0.2), Vector3(0, gh + 0.15, -D / 2.0), Mat.col(Color(0.5, 0.5, 0.5), 0.9), true)
+	# sign board
+	var sign := Mat.box(n, Vector3(W - 1.2, 0.95, 0.3), Vector3(0, 3.82, 0.18), Mat.col(sign_bg, 0.4, 0.1, sign_bg, 0.25))
+	var lab := Mat.label3d(n, title, Vector3(0, 3.82, 0.34), 96 if W > 12 else 72, sign_fg)
+	lab.outline_size = 4
+	# lighting
+	var ol := OmniLight3D.new()
+	ol.position = Vector3(0, gh - 0.6, -D / 2.0)
+	ol.omni_range = max(W, D) * 0.95
+	ol.light_energy = 1.6
+	ol.light_color = light_col
+	ol.omni_attenuation = 0.7
+	n.add_child(ol)
+	# ceiling light panels
+	for i in 3:
+		Mat.box(n, Vector3(W * 0.5, 0.04, 0.6), Vector3(0, gh - 0.12, -D * (0.2 + i * 0.3)), Mat.col(Color(1, 1, 1), 0.5, 0, light_col, 2.0))
+	# interior detection zone
+	var zone := Area3D.new()
+	zone.collision_layer = 0
+	zone.collision_mask = 2
+	var zcs := CollisionShape3D.new()
+	var zb := BoxShape3D.new()
+	zb.size = Vector3(W - 0.8, 3.0, D - 0.8)
+	zcs.shape = zb
+	zone.add_child(zcs)
+	zone.position = Vector3(0, 1.5, -D / 2.0)
+	zone.set_meta("building", kind)
+	zone.set_meta("title", title)
+	n.add_child(zone)
+	interactables.append(zone)
+	# entrance doormat + door frame accent
+	Mat.box(n, Vector3(2.0, 0.02, 1.2), Vector3(0, 0.07, 0.6), Mat.col(Color(0.2, 0.15, 0.12), 1.0))
+	# interiors
+	match kind:
+		"supermarket": _int_supermarket(n, W, D)
+		"clothes": _int_clothes(n, W, D)
+		"restaurant": _int_restaurant(n, W, D)
+		"phone": _int_phone(n, W, D)
+		"school": _int_school(n, W, D)
+		"hospital": _int_hospital(n, W, D)
+		"hostel": _int_hostel(n, W, D)
+
+func _counter(n: Node3D, pos: Vector3, length: float, mat: Material, kind: String, keeper_look: Dictionary, prompt: String) -> void:
+	Mat.box(n, Vector3(length, 1.05, 0.7), pos + Vector3(0, 0.525, 0), mat, true)
+	Mat.box(n, Vector3(length + 0.1, 0.05, 0.8), pos + Vector3(0, 1.07, 0), Mat.col(Color(0.2, 0.2, 0.22), 0.3, 0.2))
+	# cash register
+	Mat.box(n, Vector3(0.4, 0.25, 0.35), pos + Vector3(length * 0.3, 1.22, 0), Mat.col(Color(0.15, 0.15, 0.15), 0.4))
+	Mat.box(n, Vector3(0.3, 0.2, 0.03), pos + Vector3(length * 0.3, 1.42, -0.08), Mat.col(Color(0.1, 0.3, 0.2), 0.3, 0, Color(0.2, 0.9, 0.5), 1.0))
+	# shopkeeper behind the counter, facing the door (+z local)
+	var k := Humanoid.new()
+	k.position = pos + Vector3(0, 0, -0.9)
+	n.add_child(k)
+	var roles := {"supermarket": "shopkeeper", "clothes": "shopkeeper", "restaurant": "cook", "phone": "clerk",
+		"school": "instructor", "hospital": "nurse", "hostel": "shopkeeper"}
+	var krng := RandomNumberGenerator.new()
+	krng.seed = hash(kind) + 11
+	k.apply_appearance(Wardrobe.role_look(roles.get(kind, "shopkeeper"), krng))
+	k.talking = true
+	shopkeepers.append(k)
+	# interaction zone in front of the counter
+	var a := Area3D.new()
+	a.collision_layer = 0
+	a.collision_mask = 2
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(length + 1.0, 2.0, 2.2)
+	cs.shape = bs
+	a.add_child(cs)
+	a.position = pos + Vector3(0, 1.0, 1.4)
+	a.set_meta("shop", kind)
+	a.set_meta("prompt", prompt)
+	n.add_child(a)
+	interactables.append(a)
+
+func _look(skin: int, hair: int, shirt: Color, pants: Color, style := 0) -> Dictionary:
+	return {"skin": skin, "hair_color": hair, "hair_style": style, "shirt": shirt.to_html(), "pants": pants.to_html()}
+
+## Shelf with N levels; goods appended to the provided batch arrays (local→global).
+func _shelf(n: Node3D, pos: Vector3, length: float, levels: int, rot: float, boxes: Array, box_c: Array, bottles: Array, bot_c: Array, palette: Array, depth := 0.5) -> void:
+	var holder := Node3D.new()
+	holder.position = pos
+	holder.rotation.y = rot
+	n.add_child(holder)
+	var frame := Mat.col(Color(0.9, 0.9, 0.92), 0.45, 0.15)
+	var hgt := 0.35 + levels * 0.42
+	Mat.box(holder, Vector3(length, hgt, 0.04), Vector3(0, hgt / 2.0, -depth / 2.0), Mat.col(Color(0.82, 0.84, 0.86), 0.6, 0.0))
+	for sx in [-1.0, 1.0]:
+		Mat.box(holder, Vector3(0.04, hgt, depth), Vector3(sx * length / 2.0, hgt / 2.0, 0), frame)
+	var sb := Mat.add_box_collider(holder, Vector3(length, hgt, depth), Vector3(0, hgt / 2.0, 0))
+	sb.name = "ShelfCol"
+	var gl := holder.global_transform
+	for lv in levels:
+		var y := 0.15 + lv * 0.42
+		Mat.box(holder, Vector3(length, 0.03, depth), Vector3(0, y, 0), frame)
+		var x := -length / 2.0 + 0.12
+		var kind := rng.randi() % 2
+		var pc: Color = palette[rng.randi() % palette.size()]
+		while x < length / 2.0 - 0.12:
+			for row in 2:
+				var zz := 0.1 - row * 0.22
+				if kind == 0:
+					boxes.append(gl * Transform3D(Basis().scaled(Vector3(1, rng.randf_range(0.85, 1.15), 1)), Vector3(x, y + 0.16, zz)))
+					box_c.append(pc.lightened(rng.randf_range(-0.1, 0.15)))
+				else:
+					bottles.append(gl * Transform3D(Basis(), Vector3(x, y + 0.14, zz)))
+					bot_c.append(pc.lightened(rng.randf_range(-0.1, 0.2)))
+			x += 0.17
+			if rng.randf() < 0.12:
+				pc = palette[rng.randi() % palette.size()]
+				kind = rng.randi() % 2
+
+func _goods_batch(n: Node3D, boxes: Array, box_c: Array, bottles: Array, bot_c: Array) -> void:
+	var gm := Mat.col(Color.WHITE, 0.5)
+	if boxes.size() > 0:
+		var mb := BoxMesh.new()
+		mb.size = Vector3(0.14, 0.3, 0.18)
+		Mat.multimesh(self, mb, boxes, box_c, gm)
+	if bottles.size() > 0:
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.035
+		cm.bottom_radius = 0.06
+		cm.height = 0.26
+		cm.radial_segments = 8
+		cm.rings = 1
+		Mat.multimesh(self, cm, bottles, bot_c, gm)
+
+func _int_supermarket(n: Node3D, W: float, D: float) -> void:
+	var boxes := []
+	var bc := []
+	var bots := []
+	var botc := []
+	var pal := [Color(0.85, 0.15, 0.1), Color(0.95, 0.75, 0.1), Color(0.1, 0.45, 0.85), Color(0.2, 0.7, 0.3), Color(0.95, 0.95, 0.9), Color(0.6, 0.3, 0.1), Color(0.9, 0.45, 0.1)]
+	# aisles (double sided, facing the entrance so stock is visible from the door)
+	for i in 3:
+		var z := -5.6 - i * 3.0
+		_shelf(n, Vector3(-0.5, 0, z), 9.0, 4, 0.0, boxes, bc, bots, botc, pal)
+		_shelf(n, Vector3(-0.5, 0, z - 0.55), 9.0, 4, PI, boxes, bc, bots, botc, pal)
+	# wall shelf at back
+	_shelf(n, Vector3(-1.5, 0, -D + 0.6), W - 6.0, 5, 0, boxes, bc, bots, botc, pal)
+	# fridges along right wall
+	for i in 4:
+		var fz := -3.5 - i * 2.2
+		var fx := W / 2.0 - 0.75
+		Mat.box(n, Vector3(0.9, 2.2, 2.0), Vector3(fx, 1.1, fz), Mat.col(Color(0.9, 0.92, 0.95), 0.3, 0.5), true)
+		Mat.box(n, Vector3(0.05, 1.8, 1.8), Vector3(fx - 0.47, 1.15, fz), Mat.col(Color(0.8, 0.95, 1.0), 0.4, 0, Color(0.6, 0.85, 1.0), 0.7))
+		for lv in 4:
+			for k in 8:
+				bots.append(n.global_transform * Transform3D(Basis(), Vector3(fx - 0.25, 0.45 + lv * 0.42, fz - 0.8 + k * 0.22)))
+				botc.append([Color(0.9, 0.1, 0.1), Color(0.95, 0.95, 0.95), Color(0.1, 0.6, 0.2), Color(0.95, 0.6, 0.1)][(lv + k) % 4])
+	_goods_batch(n, boxes, bc, bots, botc)
+	_counter(n, Vector3(-W / 2.0 + 2.2, 0, -2.6), 2.6, Mat.col(Color(0.1, 0.45, 0.25), 0.5), "supermarket",
+		_look(1, 0, Color(0.1, 0.5, 0.25), Color(0.1, 0.1, 0.12)), "خرید از سوپرمارکت")
+	Mat.label3d(n, "صندوق", Vector3(-W / 2.0 + 2.2, 3.4, -2.6), 64, Color(0.1, 0.4, 0.2), 0, 2)
+	# product sign hanging
+	Mat.label3d(n, "لبنیات و نوشیدنی", Vector3(W / 2.0 - 1.2, 3.3, -7.0), 48, Color(0.05, 0.35, 0.6), -PI / 2, 2)
+	# carts + water pallets outside
+	for i in 3:
+		Mat.box(n, Vector3(0.6, 0.5, 0.9), Vector3(-W / 2.0 + 1.2 + i * 0.7, 0.75, 1.6), Mat.col(Color(0.7, 0.7, 0.75), 0.3, 0.8))
+	Mat.box(n, Vector3(1.2, 1.0, 1.0), Vector3(W / 2.0 - 1.5, 0.5, 1.4), Mat.col(Color(0.5, 0.75, 0.95, 0.8), 0.2), true)
+
+func _int_clothes(n: Node3D, W: float, D: float) -> void:
+	var shirts := []
+	var sc := []
+	var pal := [Color(0.85, 0.1, 0.15), Color(0.1, 0.25, 0.6), Color(0.95, 0.95, 0.95), Color(0.1, 0.1, 0.1), Color(0.2, 0.55, 0.3), Color(0.9, 0.7, 0.2), Color(0.55, 0.35, 0.65), Color(0.6, 0.45, 0.3)]
+	var rail_m := Mat.col(Color(0.8, 0.75, 0.6), 0.3, 0.9)
+	for r in 3:
+		var z := -3.5 - r * 3.0
+		for sx in [-1.0, 1.0]:
+			var cx: float = sx * (W / 4.0)
+			Mat.box(n, Vector3(3.0, 0.04, 0.04), Vector3(cx, 1.65, z), rail_m)
+			Mat.box(n, Vector3(0.04, 1.65, 0.04), Vector3(cx - 1.5, 0.82, z), rail_m)
+			Mat.box(n, Vector3(0.04, 1.65, 0.04), Vector3(cx + 1.5, 0.82, z), rail_m)
+			Mat.add_box_collider(n, Vector3(3.0, 1.6, 0.6), Vector3(cx, 0.8, z))
+			for k in 14:
+				shirts.append(n.global_transform * Transform3D(Basis(Vector3.UP, PI / 2), Vector3(cx - 1.35 + k * 0.205, 1.25, z)))
+				sc.append(pal[(k / 3 + r * 2 + int(sx + 1)) % pal.size()])
+	var sm := BoxMesh.new()
+	sm.size = Vector3(0.55, 0.75, 0.05)
+	Mat.multimesh(self, sm, shirts, sc, Mat.col(Color.WHITE, 0.95))
+	# folded stacks on a table
+	var folded := []
+	var fc := []
+	Mat.box(n, Vector3(2.4, 0.8, 1.2), Vector3(0, 0.4, -D + 2.0), Mat.tex("wood_floor", Color(0.6, 0.45, 0.3), 1.0), true)
+	for i in 4:
+		for j in 2:
+			for s in 5:
+				folded.append(n.global_transform * Transform3D(Basis(), Vector3(-0.85 + i * 0.57, 0.85 + s * 0.07, -D + 1.7 + j * 0.6)))
+				fc.append(pal[(i + j * 3) % pal.size()].lightened(s * 0.03))
+	var fm := BoxMesh.new()
+	fm.size = Vector3(0.45, 0.065, 0.4)
+	Mat.multimesh(self, fm, folded, fc, Mat.col(Color.WHITE, 0.95))
+	# mannequins in the shop windows
+	for sx in [-1.0, 1.0]:
+		var mq := Humanoid.new()
+		mq.position = Vector3(sx * (W / 2.0 - 2.5), 0.25, -0.9)
+		n.add_child(mq)
+		var mrng := RandomNumberGenerator.new()
+		mrng.seed = 501 + int(sx)
+		var ml: Dictionary = Humanoid.random_look(mrng, 1.0 if sx < 0 else 0.0)
+		ml["skin"] = 0
+		ml["hair"] = "bald"
+		ml["beard"] = ""
+		ml["acc"] = []
+		if sx < 0:
+			ml["headwear"] = "rousari"
+			ml["jacket"] = "manteau"
+		else:
+			ml["jacket"] = "blazer"
+			ml["top"] = "formal"
+		mq.apply_appearance(ml)
+		mq.skin_mat.albedo_color = Color(0.9, 0.9, 0.92)
+		mq.skin_mat.vertex_color_use_as_albedo = false
+		mq.set_process(false)
+		Mat.cyl(n, 0.4, 0.4, 0.2, Vector3(sx * (W / 2.0 - 2.5), 0.15, -0.9), Mat.col(Color(0.2, 0.2, 0.2), 0.3))
+	# mirror
+	Mat.box(n, Vector3(1.2, 2.2, 0.04), Vector3(W / 2.0 - 0.35, 1.4, -D + 2.0), Mat.col(Color(0.85, 0.9, 0.95), 0.02, 1.0))
+	_counter(n, Vector3(-W / 2.0 + 2.0, 0, -D + 2.0), 2.4, Mat.col(Color(0.12, 0.1, 0.1), 0.4), "clothes",
+		_look(2, 1, Color(0.1, 0.1, 0.1), Color(0.3, 0.3, 0.32), 1), "خرید لباس")
+
+func _int_restaurant(n: Node3D, W: float, D: float) -> void:
+	var wood := Mat.tex("wood_floor", Color(0.55, 0.35, 0.2), 1.0, 0.6)
+	var cloth := Mat.col(Color(0.85, 0.2, 0.15), 0.9)
+	for i in 2:
+		for j in 2:
+			var p := Vector3(-W / 2.0 + 3.0 + i * 3.4, 0, -3.0 - j * 3.2)
+			Mat.box(n, Vector3(1.4, 0.05, 0.9), p + Vector3(0, 0.76, 0), cloth)
+			Mat.box(n, Vector3(0.1, 0.74, 0.1), p + Vector3(0, 0.37, 0), wood)
+			Mat.add_box_collider(n, Vector3(1.4, 0.8, 0.9), p + Vector3(0, 0.4, 0))
+			for sx in [-1.0, 1.0]:
+				Mat.box(n, Vector3(0.45, 0.05, 0.45), p + Vector3(sx * 0.4, 0.46, 0.75 * sx), wood)
+				Mat.box(n, Vector3(0.45, 0.5, 0.05), p + Vector3(sx * 0.4, 0.72, 0.97 * sx), wood)
+			# plates with rice + kebab
+			Mat.cyl(n, 0.14, 0.12, 0.02, p + Vector3(0.3, 0.8, 0), Mat.col(Color(0.95, 0.95, 0.95), 0.3))
+			Mat.sphere(n, 0.09, p + Vector3(0.3, 0.82, 0), Mat.col(Color(0.98, 0.95, 0.85), 0.8), Vector3(1, 0.45, 1), 10)
+			Mat.box(n, Vector3(0.2, 0.025, 0.03), p + Vector3(0.3, 0.85, 0.07), Mat.col(Color(0.45, 0.22, 0.1), 0.8))
+	# display counter with skewers + grill
+	var cpos := Vector3(W / 2.0 - 3.0, 0, -D + 2.2)
+	_counter(n, cpos, 3.6, Mat.tex("marble_01", Color(0.9, 0.9, 0.9), 1.0, 0.2), "restaurant",
+		_look(1, 3, Color(0.95, 0.95, 0.95), Color(0.2, 0.2, 0.2), 0), "سفارش غذا")
+	Mat.box(n, Vector3(1.6, 0.9, 0.7), Vector3(W / 2.0 - 1.2, 0.45, -D + 0.9), Mat.col(Color(0.15, 0.15, 0.15), 0.4, 0.7), true)
+	Mat.box(n, Vector3(1.5, 0.05, 0.6), Vector3(W / 2.0 - 1.2, 0.92, -D + 0.9), Mat.col(Color(0.9, 0.3, 0.05), 0.9, 0, Color(1.0, 0.35, 0.05), 3.0))
+	for k in 6:
+		Mat.box(n, Vector3(0.025, 0.04, 0.75), Vector3(W / 2.0 - 1.8 + k * 0.22, 1.0, -D + 0.9), Mat.col(Color(0.4, 0.2, 0.08), 0.8))
+	# menu board
+	Mat.box(n, Vector3(3.2, 1.4, 0.05), Vector3(0, 2.7, -D + 0.35), Mat.col(Color(0.08, 0.08, 0.08), 0.6))
+	Mat.label3d(n, "منو\nکوبیده ۳۵ — جوجه ۳۲\nقورمه‌سبزی ۲۸ — فلافل ۱۲", Vector3(0, 2.7, -D + 0.39), 40, Color(1, 0.9, 0.5), 0, 0)
+	# awning over the door outside
+	var aw := Mat.box(n, Vector3(W - 1.0, 0.1, 1.6), Vector3(0, 3.25, 0.75), Mat.col(Color(0.7, 0.08, 0.08), 0.8))
+	aw.rotation.x = 0.25
+	# outdoor tables
+	for sx in [-1.0, 1.0]:
+		Mat.cyl(n, 0.45, 0.45, 0.04, Vector3(sx * 4.5, 0.75, 2.2), wood)
+		Mat.cyl(n, 0.05, 0.05, 0.72, Vector3(sx * 4.5, 0.38, 2.2), Mat.col(Color(0.2, 0.2, 0.2), 0.5, 0.5))
+
+func _int_phone(n: Node3D, W: float, D: float) -> void:
+	var phones := []
+	var pc := []
+	for i in 2:
+		var p := Vector3(-W / 2.0 + 2.6 + i * 4.5, 0, -4.0)
+		Mat.box(n, Vector3(2.6, 0.9, 0.8), p + Vector3(0, 0.45, 0), Mat.col(Color(0.9, 0.9, 0.92), 0.2, 0.5), true)
+		Mat.box(n, Vector3(2.6, 0.04, 0.8), p + Vector3(0, 0.93, 0), Mat.glass(Color(0.7, 0.85, 1.0, 0.4)))
+		for k in 7:
+			phones.append(n.global_transform * Transform3D(Basis(Vector3.RIGHT, -PI / 2.3), Vector3(p.x - 1.05 + k * 0.35, 1.02, p.z)))
+			pc.append(Color(0.1, 0.1, 0.12))
+	# wall shelf of boxed phones
+	var boxes := []
+	var bc := []
+	for lv in 4:
+		Mat.box(n, Vector3(W - 2.0, 0.03, 0.35), Vector3(0, 0.9 + lv * 0.45, -D + 0.5), Mat.col(Color(0.9, 0.9, 0.9), 0.3, 0.3))
+		for k in 22:
+			boxes.append(n.global_transform * Transform3D(Basis(), Vector3(-W / 2.0 + 1.3 + k * 0.35, 1.0 + lv * 0.45, -D + 0.5)))
+			bc.append([Color(0.95, 0.95, 0.97), Color(0.1, 0.1, 0.1), Color(0.1, 0.3, 0.8)][(k + lv) % 3])
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.18, 0.16, 0.28)
+	Mat.multimesh(self, bm, boxes, bc, Mat.col(Color.WHITE, 0.4))
+	var pm := BoxMesh.new()
+	pm.size = Vector3(0.14, 0.27, 0.015)
+	Mat.multimesh(self, pm, phones, pc, Mat.col(Color.WHITE, 0.2, 0.3))
+	var scr := []
+	for t in phones:
+		scr.append(t * Transform3D(Basis(), Vector3(0, 0, 0.009)))
+	var sm := BoxMesh.new()
+	sm.size = Vector3(0.125, 0.25, 0.002)
+	Mat.multimesh(self, sm, scr, [], Mat.col(Color(0.1, 0.3, 0.6), 0.1, 0, Color(0.3, 0.6, 1.0), 1.5))
+	# glowing ad posters
+	Mat.box(n, Vector3(0.05, 1.8, 1.2), Vector3(-W / 2.0 + 0.35, 2.3, -6.0), Mat.col(Color(0.9, 0.2, 0.5), 0.3, 0, Color(0.9, 0.2, 0.5), 1.2))
+	Mat.label3d(n, "گلکسی جدید", Vector3(-W / 2.0 + 0.39, 2.3, -6.0), 40, Color.WHITE, PI / 2, 2)
+	Mat.box(n, Vector3(0.05, 1.8, 1.2), Vector3(W / 2.0 - 0.35, 2.3, -6.0), Mat.col(Color(0.1, 0.6, 0.9), 0.3, 0, Color(0.1, 0.6, 0.9), 1.2))
+	Mat.label3d(n, "گوشی هوشمند", Vector3(W / 2.0 - 0.39, 2.3, -6.0), 40, Color.WHITE, -PI / 2, 2)
+	_counter(n, Vector3(0, 0, -D + 2.0), 2.6, Mat.col(Color(0.05, 0.1, 0.3), 0.3, 0.3), "phone",
+		_look(0, 1, Color(0.1, 0.2, 0.5), Color(0.1, 0.1, 0.1)), "خرید گوشی و لوازم")
+
+func _int_school(n: Node3D, W: float, D: float) -> void:
+	var wood := Mat.tex("wood_floor", Color(0.7, 0.55, 0.4), 1.0)
+	for r in 2:
+		for c in 3:
+			var p := Vector3(-3.5 + c * 2.4, 0, -4.5 - r * 2.2)
+			Mat.box(n, Vector3(1.6, 0.05, 0.6), p + Vector3(0, 0.75, 0), wood)
+			Mat.box(n, Vector3(1.5, 0.72, 0.05), p + Vector3(0, 0.37, -0.27), Mat.col(Color(0.3, 0.3, 0.32), 0.5, 0.5))
+			Mat.add_box_collider(n, Vector3(1.6, 0.8, 0.6), p + Vector3(0, 0.4, 0))
+			Mat.box(n, Vector3(0.45, 0.45, 0.45), p + Vector3(0, 0.23, 0.6), Mat.col(Color(0.15, 0.3, 0.6), 0.6))
+	# whiteboard
+	Mat.box(n, Vector3(4.0, 1.6, 0.05), Vector3(-1.0, 2.0, -D + 0.35), Mat.col(Color(0.97, 0.97, 0.97), 0.2))
+	Mat.label3d(n, "آیین‌نامه راهنمایی و رانندگی", Vector3(-1.0, 2.5, -D + 0.39), 44, Color(0.1, 0.2, 0.7), 0, 0)
+	# traffic sign posters
+	var sgn := [[Color(0.85, 0.1, 0.1), "ایست"], [Color(0.1, 0.3, 0.8), "۶۰"], [Color(0.95, 0.75, 0.1), "احتیاط"]]
+	for i in 3:
+		var sp := Vector3(-W / 2.0 + 0.36, 2.2, -4.0 - i * 2.5)
+		var disc := Mat.cyl(n, 0.45, 0.45, 0.04, sp, Mat.col(sgn[i][0], 0.5))
+		disc.rotation.z = PI / 2
+		Mat.label3d(n, sgn[i][1], sp + Vector3(0.03, 0, 0), 40, Color.WHITE, PI / 2, 2)
+	_counter(n, Vector3(W / 2.0 - 3.0, 0, -D + 2.2), 3.0, Mat.col(Color(0.95, 0.75, 0.1), 0.5), "school",
+		_look(2, 3, Color(0.85, 0.85, 0.8), Color(0.2, 0.2, 0.25), 0), "صحبت با مربی")
+	# cones outside
+	for i in 4:
+		Mat.cyl(n, 0.03, 0.18, 0.5, Vector3(-W / 2.0 + 1.5 + i * 1.0, 0.25, 1.8), Mat.col(Color(1.0, 0.45, 0.05), 0.6))
+
+func _int_hospital(n: Node3D, W: float, D: float) -> void:
+	var sheet := Mat.col(Color(0.95, 0.97, 1.0), 0.9)
+	var frame := Mat.col(Color(0.7, 0.72, 0.75), 0.3, 0.8)
+	for i in 4:
+		var p := Vector3(-W / 2.0 + 3.0 + i * 2.6, 0, -D + 2.2)
+		Mat.box(n, Vector3(1.0, 0.5, 2.0), p + Vector3(0, 0.45, 0), frame, true)
+		Mat.box(n, Vector3(0.95, 0.15, 1.95), p + Vector3(0, 0.75, 0), sheet)
+		Mat.box(n, Vector3(0.6, 0.12, 0.35), p + Vector3(0, 0.88, -0.7), sheet)
+		Mat.box(n, Vector3(0.05, 1.8, 2.2), p + Vector3(1.25, 1.2, 0), Mat.col(Color(0.55, 0.8, 0.75, 0.85), 0.8))
+	# waiting chairs
+	for i in 6:
+		Mat.box(n, Vector3(0.5, 0.45, 0.5), Vector3(-W / 2.0 + 2.0 + i * 0.6, 0.23, -3.0), Mat.col(Color(0.2, 0.45, 0.7), 0.6), true)
+	# red cross on facade (above door, outside)
+	var cross_m := Mat.col(Color(0.9, 0.05, 0.05), 0.4, 0, Color(1, 0.1, 0.1), 2.0)
+	Mat.box(n, Vector3(1.6, 0.5, 0.15), Vector3(-W / 2.0 + 2.0, 7.0, 0.1), cross_m)
+	Mat.box(n, Vector3(0.5, 1.6, 0.15), Vector3(-W / 2.0 + 2.0, 7.0, 0.1), cross_m)
+	_counter(n, Vector3(W / 2.0 - 4.0, 0, -4.0), 3.2, Mat.col(Color(0.95, 0.95, 0.97), 0.3), "hospital",
+		_look(0, 1, Color(0.4, 0.75, 0.7), Color(0.4, 0.75, 0.7), 1), "پذیرش بیمارستان")
+	points["hospital"] = n.global_transform * Vector3(0, 0.1, -6.0)
+	points["hospital_yaw"] = n.global_rotation.y
+
+func _int_hostel(n: Node3D, W: float, D: float) -> void:
+	var cols := [Color(0.6, 0.15, 0.15), Color(0.15, 0.3, 0.55), Color(0.3, 0.45, 0.2), Color(0.55, 0.4, 0.15)]
+	for i in range(1, 4):
+		var p := Vector3(-W / 2.0 + 1.8 + i * 2.6, 0, -D + 1.6)
+		Mat.box(n, Vector3(1.1, 0.4, 2.1), p + Vector3(0, 0.25, 0), Mat.tex("wood_floor", Color(0.45, 0.3, 0.2), 1.0), true)
+		Mat.box(n, Vector3(1.0, 0.15, 2.0), p + Vector3(0, 0.52, 0), Mat.col(Color(0.95, 0.95, 0.9), 0.9))
+		Mat.box(n, Vector3(1.02, 0.08, 1.3), p + Vector3(0, 0.62, 0.3), Mat.col(cols[i], 0.95))
+		Mat.box(n, Vector3(0.6, 0.12, 0.35), p + Vector3(0, 0.66, -0.75), Mat.col(Color(1, 1, 1), 0.9))
+	# persian rug
+	Mat.box(n, Vector3(4.0, 0.02, 2.6), Vector3(0, 0.08, -4.0), Mat.col(Color(0.55, 0.1, 0.12), 0.95))
+	Mat.box(n, Vector3(3.4, 0.022, 2.0), Vector3(0, 0.085, -4.0), Mat.col(Color(0.15, 0.15, 0.35), 0.95))
+	_hostel_home(n, W, D)
+	_counter(n, Vector3(W / 2.0 - 2.5, 0, -2.6), 2.2, Mat.tex("wood_floor", Color(0.5, 0.35, 0.22), 1.0), "hostel",
+		_look(3, 3, Color(0.4, 0.35, 0.3), Color(0.2, 0.2, 0.2), 2), "رزرو تخت")
+	var bed := Area3D.new()
+	bed.collision_layer = 0
+	bed.collision_mask = 2
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(W - 1.0, 2.0, 2.0)
+	cs.shape = bs
+	bed.add_child(cs)
+	bed.position = Vector3(0, 1.0, -D + 3.4)
+	bed.set_meta("shop", "hostel_bed")
+	bed.set_meta("prompt", "خوابیدن")
+	n.add_child(bed)
+	interactables.append(bed)
+	points["hostel"] = n.global_transform * Vector3(-W / 2.0 + 1.8, 0.2, -D + 3.2)
+	points["hostel_yaw"] = n.global_rotation.y
+
+func _bus_station() -> void:
+	var n := Node3D.new()
+	n.position = Vector3(-60, SLAB, 11.0)
+	n.rotation.y = PI     # faces the avenue (-z)
+	add_child(n)
+	n.name = "BusStation"
+	var steel := Mat.col(Color(0.55, 0.58, 0.6), 0.3, 0.8)
+	# canopy
+	for i in 5:
+		Mat.cyl(n, 0.12, 0.12, 3.6, Vector3(-10 + i * 5.0, 1.8, -1.0), steel)
+		Mat.add_box_collider(n, Vector3(0.25, 3.6, 0.25), Vector3(-10 + i * 5.0, 1.8, -1.0))
+	var roof := Mat.box(n, Vector3(24, 0.2, 5.0), Vector3(0, 3.7, -1.5), Mat.col(Color(0.1, 0.45, 0.35), 0.5, 0.3), true)
+	roof.rotation.x = -0.06
+	Mat.box(n, Vector3(24, 2.6, 0.06), Vector3(0, 1.6, -3.9), Mat.glass(Color(0.6, 0.75, 0.8, 0.3)), true)
+	# benches
+	for i in 4:
+		var bp := Vector3(-8.5 + i * 5.0, 0, -2.6)
+		Mat.box(n, Vector3(2.4, 0.08, 0.5), bp + Vector3(0, 0.48, 0), Mat.tex("wood_floor", Color(0.6, 0.4, 0.25), 1.0))
+		Mat.box(n, Vector3(2.4, 0.5, 0.06), bp + Vector3(0, 0.8, -0.25), Mat.tex("wood_floor", Color(0.6, 0.4, 0.25), 1.0))
+		Mat.box(n, Vector3(0.08, 0.46, 0.4), bp + Vector3(-1.1, 0.23, 0), steel)
+		Mat.box(n, Vector3(0.08, 0.46, 0.4), bp + Vector3(1.1, 0.23, 0), steel)
+	# signs
+	Mat.box(n, Vector3(8.0, 1.0, 0.15), Vector3(0, 4.3, -0.5), Mat.col(Color(0.05, 0.3, 0.55), 0.4))
+	Mat.label3d(n, "ایستگاه اتوبوس میدان انقلاب", Vector3(0, 4.3, -0.41), 72, Color.WHITE)
+	Mat.box(n, Vector3(9.0, 1.3, 0.2), Vector3(0, 5.55, -0.5), Mat.col(Color("#DC4A3E"), 0.5, 0.0, Color("#DC4A3E"), 0.2))
+	Mat.label3d(n, "محلهٔ چنار · تهران بی‌مرز", Vector3(0, 5.55, -0.38), 80, Color("#FDE9B5"))
+	Mat.box(n, Vector3(1.2, 1.8, 0.08), Vector3(11.0, 1.6, -1.2), Mat.col(Color(0.95, 0.95, 0.9), 0.5, 0, Color(1, 1, 0.9), 0.4))
+	Mat.label3d(n, "خط ۱ — آزادی\nخط ۲ — تجریش\nخط ۳ — راه‌آهن", Vector3(11.0, 1.7, -1.15), 28, Color(0.1, 0.1, 0.3), 0, 0, false)
+	# kiosk
+	Mat.box(n, Vector3(2.5, 2.4, 2.0), Vector3(14.5, 1.2, -6.0), Mat.col(Color(0.15, 0.4, 0.2), 0.6), true)
+	Mat.label3d(n, "دکه روزنامه", Vector3(14.5, 2.0, -4.99), 40, Color(1, 0.95, 0.6))
+	# plaza planters + grass
+	Mat.box(n, Vector3(30, 0.04, 22), Vector3(0, 0.02, -18.0), Mat.col(Color(0.25, 0.45, 0.18), 1.0))
+	# parked city bus at the kerb
+	_static_bus(Vector3(-62, 0, 5.6), PI / 2 * -1)
+	points["bus"] = n.global_transform * Vector3(-2.5, 0.2, -2.0)
+	points["bus_yaw"] = n.global_rotation.y
+	var bench := Area3D.new()
+	bench.collision_layer = 0
+	bench.collision_mask = 2
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(20, 2.5, 3.0)
+	cs.shape = bs
+	bench.add_child(cs)
+	bench.position = Vector3(0, 1.2, -2.2)
+	bench.set_meta("shop", "bench")
+	bench.set_meta("prompt", "خوابیدن روی نیمکت")
+	n.add_child(bench)
+	interactables.append(bench)
+	var zone := Area3D.new()
+	zone.collision_layer = 0
+	zone.collision_mask = 2
+	var zc := CollisionShape3D.new()
+	var zb := BoxShape3D.new()
+	zb.size = Vector3(26, 4, 8)
+	zc.shape = zb
+	zone.add_child(zc)
+	zone.position = Vector3(0, 2, -2)
+	zone.set_meta("building", "bus")
+	zone.set_meta("title", "ایستگاه اتوبوس")
+	n.add_child(zone)
+	interactables.append(zone)
+
+func _static_bus(pos: Vector3, yaw: float) -> void:
+	var b := Node3D.new()
+	b.position = pos
+	b.rotation.y = yaw
+	add_child(b)
+	var paint := Mat.col(Color(0.1, 0.55, 0.3), 0.35, 0.3)
+	Mat.box(b, Vector3(2.5, 2.6, 11.5), Vector3(0, 1.75, 0), paint, true)
+	Mat.box(b, Vector3(2.52, 0.9, 10.5), Vector3(0, 2.25, 0.2), Mat.glass(Color(0.15, 0.2, 0.25, 0.9)))
+	Mat.box(b, Vector3(2.3, 1.2, 0.05), Vector3(0, 2.2, 5.76), Mat.glass(Color(0.15, 0.2, 0.25, 0.9)))
+	Mat.box(b, Vector3(2.54, 0.3, 11.52), Vector3(0, 0.6, 0), Mat.col(Color(0.95, 0.95, 0.95), 0.4))
+	Mat.label3d(b, "شرکت واحد", Vector3(1.28, 1.2, 0), 64, Color.WHITE, PI / 2)
+	var tire := Mat.col(Color(0.06, 0.06, 0.06), 0.8)
+	for zz in [-3.8, 3.8]:
+		for sx in [-1.0, 1.0]:
+			var w := Mat.cyl(b, 0.5, 0.5, 0.35, Vector3(sx * 1.1, 0.5, zz), tire)
+			w.rotation.z = PI / 2
+
+func _mosque() -> void:
+	var n := Node3D.new()
+	n.position = Vector3(0, SLAB, -69.0)
+	add_child(n)
+	var stone := Mat.tex("grey_plaster", Color(0.92, 0.85, 0.72), 3.0)
+	var tile := Mat.tex("blue_floor_tiles_01", Color(0.35, 0.8, 0.85), 1.2, 0.3)
+	Mat.box(n, Vector3(16, 8, 18), Vector3(0, 4, -9), stone, true)
+	# iwan (portal)
+	Mat.box(n, Vector3(7, 11, 1.2), Vector3(0, 5.5, 0.2), tile, true)
+	Mat.box(n, Vector3(4, 6.5, 0.3), Vector3(0, 3.25, 0.85), Mat.col(Color(0.12, 0.2, 0.3), 0.6))
+	Mat.sphere(n, 2.0, Vector3(0, 6.5, 0.85), Mat.col(Color(0.12, 0.2, 0.3), 0.6), Vector3(1, 1.2, 0.15))
+	# drum + dome
+	Mat.cyl(n, 5.0, 5.0, 2.5, Vector3(0, 9.2, -10), stone, 24)
+	Mat.sphere(n, 5.2, Vector3(0, 10.4, -10), tile, Vector3(1, 1.15, 1), 28)
+	Mat.cyl(n, 0.05, 0.25, 1.8, Vector3(0, 17.2, -10), Mat.col(Color(0.9, 0.75, 0.2), 0.3, 1.0))
+	# minarets
+	for sx in [-1.0, 1.0]:
+		Mat.cyl(n, 0.8, 0.9, 22, Vector3(sx * 4.6, 11, 0.2), tile, 16)
+		Mat.cyl(n, 1.2, 1.0, 0.8, Vector3(sx * 4.6, 18.5, 0.2), stone, 16)
+		Mat.sphere(n, 0.85, Vector3(sx * 4.6, 22.4, 0.2), tile, Vector3(1, 1.4, 1), 12)
+	Mat.label3d(n, "مسجد جامع", Vector3(0, 9.6, 0.82), 72, Color(1, 0.95, 0.8))
+
+# ---------------------------------------------------------------- trees & lamps
+func _trees_and_lamps() -> void:
+	# along the avenue and side roads, on the sidewalk 1.3 m from the kerb
+	for side in [-1.0, 1.0]:
+		var x := -118.0
+		var idx := 0
+		while x < 118.0:
+			var near_x := false
+			for zr in ZROADS:
+				if abs(x - zr[0]) < 9.0:
+					near_x = true
+			if not near_x:
+				var z: float = side * 8.3
+				if idx % 2 == 0:
+					_lamp(Vector3(x, SLAB, z), Vector3(0, 0, -side), true)
+				else:
+					_tree(Vector3(x, SLAB, z))
+				idx += 1
+			x += 12.0
+	for zr in ZROADS:
+		for side in [-1.0, 1.0]:
+			var z2 := -88.0
+			var j := 0
+			while z2 < 88.0:
+				var near := false
+				for xr in XROADS:
+					if abs(z2 - xr[0]) < 10.0:
+						near = true
+				if not near:
+					var p := Vector3(zr[0] + side * 6.3, SLAB, z2)
+					if j % 3 == 0:
+						_lamp(p, Vector3(-side, 0, 0), false)
+					else:
+						_tree(p)
+					j += 1
+				z2 += 12.0
+
+func _tree(p: Vector3) -> void:
+	var s := rng.randf_range(0.85, 1.25)
+	trunk_t.append(Transform3D(Basis().scaled(Vector3(s, s, s)), p + Vector3(0, 1.6 * s, 0)))
+	for i in 4:
+		var off := Vector3(rng.randf_range(-0.9, 0.9), 3.6 + rng.randf_range(0, 1.4), rng.randf_range(-0.9, 0.9)) * s
+		var ls := rng.randf_range(1.2, 1.7) * s
+		leaf_t.append(Transform3D(Basis().scaled(Vector3(ls, ls * 0.85, ls)), p + off))
+		leaf_c.append(Color(0.22, 0.38, 0.14).lerp(Color(0.35, 0.5, 0.18), rng.randf()))
+	Mat.add_box_collider(self, Vector3(0.35, 3.0, 0.35), p + Vector3(0, 1.5, 0))
+
+func _lamp(p: Vector3, toward: Vector3, light: bool) -> void:
+	lamp_pole_t.append(Transform3D(Basis(), p + Vector3(0, 3.5, 0)))
+	var b := Basis(Vector3.UP, atan2(toward.x, toward.z))
+	lamp_head_t.append(Transform3D(b, p + Vector3(0, 7.0, 0) + toward * 0.9))
+	Mat.add_box_collider(self, Vector3(0.25, 7.0, 0.25), p + Vector3(0, 3.5, 0))
+	if light:
+		var l := OmniLight3D.new()
+		l.position = p + Vector3(0, 6.6, 0) + toward * 1.2
+		l.omni_range = 16.0
+		l.light_energy = 0.0
+		l.light_color = Color(1.0, 0.82, 0.55)
+		add_child(l)
+		lamp_lights.append(l)
+
+# ---------------------------------------------------------------- perimeter / landmarks
+func _perimeter() -> void:
+	# invisible walls at the edge of the playable area
+	Mat.add_box_collider(self, Vector3(2, 30, LIMZ * 2 + 4), Vector3(LIMX + 1, 15, 0))
+	Mat.add_box_collider(self, Vector3(2, 30, LIMZ * 2 + 4), Vector3(-LIMX - 1, 15, 0))
+	Mat.add_box_collider(self, Vector3(LIMX * 2 + 4, 30, 2), Vector3(0, 15, LIMZ + 1))
+	Mat.add_box_collider(self, Vector3(LIMX * 2 + 4, 30, 2), Vector3(0, 15, -LIMZ - 1))
+	# real buildings closing the road ends
+	for xr in XROADS:
+		_generic(Vector3(LIMX + 1.0, 0, xr[0]), -PI / 2, xr[1] + 2.0, 8.0, rng.randi_range(4, 8))
+		_generic(Vector3(-LIMX - 1.0, 0, xr[0]), PI / 2, xr[1] + 2.0, 8.0, rng.randi_range(4, 8))
+	for zr in ZROADS:
+		_generic(Vector3(zr[0], 0, LIMZ + 1.0), PI, zr[1] + 2.0, 8.0, rng.randi_range(4, 8))
+		_generic(Vector3(zr[0], 0, -LIMZ - 1.0), 0.0, zr[1] + 2.0, 8.0, rng.randi_range(4, 8))
+	# distant skyline silhouettes (one draw call)
+	for i in 260:
+		var ang := rng.randf() * TAU
+		var dist := rng.randf_range(170.0, 420.0)
+		var p := Vector3(cos(ang) * dist, 0, sin(ang) * dist)
+		if p.z < -150.0 and rng.randf() < 0.6:
+			continue
+		var h := rng.randf_range(8.0, 45.0)
+		var w := rng.randf_range(10.0, 26.0)
+		sil_t.append(Transform3D(Basis(Vector3.UP, rng.randf() * PI).scaled(Vector3(w, h, w * rng.randf_range(0.6, 1.2))), p + Vector3(0, h / 2.0, 0)))
+		sil_c.append(Color(0.62, 0.6, 0.58).lerp(Color(0.8, 0.76, 0.7), rng.randf()))
+
+func _landmarks() -> void:
+	# Alborz mountains to the north
+	var rock := Mat.col(Color(0.45, 0.4, 0.36), 1.0)
+	var snow := Mat.col(Color(0.95, 0.96, 1.0), 0.8)
+	for i in 14:
+		var x := -900.0 + i * 135.0 + rng.randf_range(-40, 40)
+		var h := rng.randf_range(260.0, 520.0)
+		var r := rng.randf_range(260.0, 380.0)
+		var z := -1100.0 + rng.randf_range(-120, 80)
+		var m := Mat.cyl(self, 0.0, r, h, Vector3(x, h / 2.0 - 5.0, z), rock, 7)
+		m.rotation.y = rng.randf() * TAU
+		var sh := h * 0.28
+		var cap := Mat.cyl(self, 0.0, r * 0.28 * 1.02, sh, Vector3(x, h - sh / 2.0 - 5.0 + 0.5, z), snow, 7)
+		cap.rotation.y = m.rotation.y
+	# Milad tower (north-west)
+	var c := Mat.col(Color(0.75, 0.76, 0.78), 0.5, 0.3)
+	var mp := Vector3(-420, 0, -380)
+	Mat.cyl(self, 4.0, 9.0, 300, mp + Vector3(0, 150, 0), c, 12)
+	Mat.cyl(self, 22.0, 18.0, 30, mp + Vector3(0, 255, 0), Mat.col(Color(0.35, 0.4, 0.5), 0.3, 0.6), 16)
+	Mat.sphere(self, 23.0, mp + Vector3(0, 268, 0), c, Vector3(1, 0.4, 1), 16)
+	Mat.cyl(self, 0.5, 2.5, 110, mp + Vector3(0, 335, 0), c, 8)
+
+# ---------------------------------------------------------------- v3: dead-end alley (gun seller)
+## A narrow dead-end alley off Chenar street (x = -30). The browser version's tip says the gun
+## seller hides here. Range targets at the end let the player practise without hurting anyone.
+func _alley() -> void:
+	# flanking buildings on the street (fill the gap the reservation left)
+	_generic(Vector3(-39.0, SLAB, -36.5), PI / 2, 4.8, 12.0, 4)
+	_generic(Vector3(-39.0, SLAB, -26.5), PI / 2, 6.8, 12.0, 6)
+	var wall := Mat.tex("grey_plaster", Color(0.78, 0.74, 0.68), 3.0)
+	var brick := Mat.tex("brick_4", Color(0.85, 0.72, 0.62), 2.5)
+	# side walls beyond the flankers + end wall
+	Mat.box(self, Vector3(7.5, 7.0, 0.4), Vector3(-54.75, 3.5 + SLAB, -34.2), brick, true)
+	Mat.box(self, Vector3(7.5, 7.0, 0.4), Vector3(-54.75, 3.5 + SLAB, -29.8), brick, true)
+	Mat.box(self, Vector3(0.4, 7.0, 4.8), Vector3(-58.7, 3.5 + SLAB, -32.0), wall, true)
+	# alley floor: cracked concrete + a puddle
+	Mat.box(self, Vector3(19.5, 0.02, 4.0), Vector3(-48.6, SLAB + 0.01, -32.0), Mat.tex("concrete_floor_02", Color(0.6, 0.6, 0.6), 2.0, 0.9))
+	Mat.box(self, Vector3(1.6, 0.012, 1.0), Vector3(-47.0, SLAB + 0.025, -31.4), Mat.col(Color(0.15, 0.18, 0.22, 0.85), 0.05, 0.4))
+	# dumpster, crates, broken cooler
+	Mat.box(self, Vector3(1.8, 1.2, 1.0), Vector3(-44.0, SLAB + 0.6, -33.3), Mat.col(Color(0.15, 0.35, 0.2), 0.7, 0.4), true)
+	Mat.box(self, Vector3(1.9, 0.08, 1.1), Vector3(-44.0, SLAB + 1.24, -33.3), Mat.col(Color(0.1, 0.25, 0.15), 0.7, 0.4))
+	Mat.box(self, Vector3(0.7, 0.7, 0.7), Vector3(-50.5, SLAB + 0.35, -33.5), Mat.tex("wood_floor", Color(0.5, 0.38, 0.25), 1.0), true)
+	Mat.box(self, Vector3(1.0, 1.1, 0.6), Vector3(-41.2, SLAB + 0.55, -30.5), Mat.col(Color(0.75, 0.75, 0.72), 0.6, 0.3), true)
+	# graffiti + "dead end" sign
+	Mat.label3d(self, "بن‌بست", Vector3(-38.2, 2.6 + SLAB, -29.65), 40, Color.WHITE, PI / 2, 4)
+	Mat.box(self, Vector3(0.05, 0.5, 0.7), Vector3(-38.25, 2.6 + SLAB, -29.65), Mat.col(Color(0.1, 0.3, 0.7), 0.4))
+	Mat.label3d(self, "عشق یعنی تهران", Vector3(-53.0, 2.4 + SLAB, -34.0 + 0.21), 70, Color(0.9, 0.3, 0.6), 0, 0)
+	Mat.label3d(self, "کوچه ۱۴", Vector3(-55.0, 3.4 + SLAB, -29.8 - 0.21), 56, Color(0.95, 0.85, 0.3), PI, 0)
+	# one weak lamp
+	var l := OmniLight3D.new()
+	l.position = Vector3(-49.0, 4.5 + SLAB, -32.0)
+	l.omni_range = 9.0
+	l.light_energy = 0.0
+	l.light_color = Color(1.0, 0.7, 0.4)
+	add_child(l)
+	lamp_lights.append(l)
+	# gun seller stall (south wall) + practice targets at the end wall
+	props.append(Prop.create("gun_dealer", self, Vector3(-48.5, SLAB, -30.9), PI))
+	for i in 3:
+		props.append(Prop.create("target", self, Vector3(-58.0, SLAB, -33.2 + i * 1.2), PI / 2))
+	props.append(Prop.create("atm", self, Vector3(-38.4, SLAB, -24.0), PI / 2))
+	points["alley"] = Vector3(-40.0, SLAB, -32.0)
+	points["gun_dealer"] = Vector3(-48.5, SLAB, -32.2)
+	var zone := Area3D.new()
+	zone.collision_layer = 0
+	zone.collision_mask = 2
+	var zc := CollisionShape3D.new()
+	var zb := BoxShape3D.new()
+	zb.size = Vector3(19.0, 4.0, 3.6)
+	zc.shape = zb
+	zone.add_child(zc)
+	zone.position = Vector3(-48.6, 2.0, -32.0)
+	zone.set_meta("building", "alley")
+	zone.set_meta("title", "کوچه بن‌بست")
+	add_child(zone)
+	interactables.append(zone)
+
+# ---------------------------------------------------------------- v3: Laleh park
+func _park() -> void:
+	var r := Rect2(35, 65, 50, 30)
+	var c := Vector3(r.position.x + r.size.x / 2.0, SLAB, r.position.y + r.size.y / 2.0)
+	Mat.box(self, Vector3(r.size.x - 2.0, 0.05, r.size.y - 2.0), c + Vector3(0, 0.025, 0), Mat.col(Color(0.27, 0.48, 0.2), 1.0))
+	var path := Mat.tex("rectangular_paving", Color(0.9, 0.82, 0.7), 2.0, 0.8)
+	Mat.box(self, Vector3(r.size.x - 2.0, 0.06, 3.0), c + Vector3(0, 0.03, 0), path)
+	Mat.box(self, Vector3(3.0, 0.06, r.size.y - 2.0), c + Vector3(0, 0.03, 0), path)
+	# fountain (pool + jets)
+	Mat.cyl(self, 4.0, 4.2, 0.6, c + Vector3(0, 0.3, 0), Mat.tex("marble_01", Color(0.9, 0.9, 0.88), 2.0, 0.4), 28)
+	Mat.cyl(self, 3.7, 3.7, 0.05, c + Vector3(0, 0.58, 0), Mat.col(Color(0.2, 0.5, 0.65, 0.85), 0.05, 0.3), 28)
+	Mat.cyl(self, 0.4, 0.6, 1.6, c + Vector3(0, 0.8, 0), Mat.tex("blue_floor_tiles_01", Color(0.35, 0.8, 0.85), 1.0, 0.3), 12)
+	Mat.add_box_collider(self, Vector3(8.0, 0.6, 8.0), c + Vector3(0, 0.3, 0))
+	var jets := CPUParticles3D.new()
+	jets.amount = 40
+	jets.lifetime = 1.1
+	jets.direction = Vector3(0, 1, 0)
+	jets.spread = 18.0
+	jets.initial_velocity_min = 3.0
+	jets.initial_velocity_max = 3.8
+	var dm := SphereMesh.new()
+	dm.radius = 0.05
+	dm.height = 0.1
+	dm.radial_segments = 6
+	dm.rings = 3
+	jets.mesh = dm
+	jets.material_override = Mat.col(Color(0.8, 0.92, 1.0, 0.6), 0.1)
+	jets.position = c + Vector3(0, 1.6, 0)
+	jets.set_meta("dynamic", true)
+	add_child(jets)
+	# trees, benches, low fence, gate sign
+	for i in 28:
+		var tp := Vector3(rng.randf_range(r.position.x + 3, r.end.x - 3), SLAB, rng.randf_range(r.position.y + 3, r.end.y - 3))
+		if abs(tp.x - c.x) < 3.5 or abs(tp.z - c.z) < 3.5 or tp.distance_to(c) < 6.5:
+			continue
+		_tree(tp)
+	var wood := Mat.tex("wood_floor", Color(0.6, 0.4, 0.25), 1.0)
+	for b in [[-9, -2.4, 0.0], [9, -2.4, 0.0], [-9, 2.4, PI], [9, 2.4, PI], [-2.4, 8, PI / 2], [2.4, -8, -PI / 2]]:
+		var bn := Node3D.new()
+		bn.position = c + Vector3(b[0], 0, b[1])
+		bn.rotation.y = b[2]
+		add_child(bn)
+		Mat.box(bn, Vector3(2.0, 0.08, 0.5), Vector3(0, 0.48, 0), wood)
+		Mat.box(bn, Vector3(2.0, 0.45, 0.06), Vector3(0, 0.78, -0.24), wood)
+		Mat.box(bn, Vector3(0.08, 0.46, 0.45), Vector3(-0.9, 0.23, 0), Mat.col(Color(0.2, 0.2, 0.2), 0.5, 0.7))
+		Mat.box(bn, Vector3(0.08, 0.46, 0.45), Vector3(0.9, 0.23, 0), Mat.col(Color(0.2, 0.2, 0.2), 0.5, 0.7))
+	var fence := Mat.col(Color(0.15, 0.3, 0.2), 0.5, 0.6)
+	var fl: float = r.size.x / 2.0 - 4.0
+	for sx in [-1.0, 1.0]:
+		Mat.box(self, Vector3(fl, 0.8, 0.08), Vector3(c.x + sx * (3.0 + fl / 2.0), SLAB + 0.4, r.position.y + 1.0), fence)
+	Mat.label3d(self, "بوستان لاله", Vector3(c.x, SLAB + 3.0, r.position.y + 0.8), 90, Color("#FDE9B5"), PI, 6)
+	Mat.box(self, Vector3(5.0, 1.2, 0.2), Vector3(c.x, SLAB + 3.0, r.position.y + 0.95), Mat.col(Color(0.15, 0.4, 0.25), 0.6))
+	for sx in [-2.6, 2.6]:
+		Mat.box(self, Vector3(0.3, 3.6, 0.3), Vector3(c.x + sx, SLAB + 1.8, r.position.y + 0.95), Mat.col(Color(0.85, 0.82, 0.75), 0.7), true)
+	# swings
+	var steel := Mat.col(Color(0.8, 0.3, 0.15), 0.5, 0.6)
+	var sp := c + Vector3(15, 0, 8)
+	for sx in [-1.6, 1.6]:
+		Mat.box(self, Vector3(0.1, 2.4, 0.1), sp + Vector3(sx, 1.2, 0), steel)
+	Mat.box(self, Vector3(3.3, 0.1, 0.1), sp + Vector3(0, 2.4, 0), steel)
+	for sx in [-0.7, 0.7]:
+		Mat.box(self, Vector3(0.5, 0.05, 0.25), sp + Vector3(sx, 0.55, 0), Mat.col(Color(0.2, 0.3, 0.7), 0.5))
+	points["park"] = c + Vector3(0, 0, -9)
+
+# ---------------------------------------------------------------- v3: jub (water channels) along the streets
+func _jub() -> void:
+	# avenue: both sides, 0.75 m from the kerb, broken at the side-street mouths
+	for xr in XROADS:
+		var z0: float = xr[0]
+		var half: float = xr[1] / 2.0
+		for side in [-1.0, 1.0]:
+			var z: float = z0 + side * (half + 0.75)
+			var x := -LIMX + 1.0
+			while x < LIMX - 1.0:
+				var near := false
+				for zr in ZROADS:
+					if abs(x + 1.5 - zr[0]) < zr[1] / 2.0 + 1.6:
+						near = true
+				if not near:
+					_jub_seg(Vector3(x + 1.5, SLAB, z), true)
+				x += 3.0
+	for zr in ZROADS:
+		var x0: float = zr[0]
+		var halfx: float = zr[1] / 2.0
+		for side in [-1.0, 1.0]:
+			var xx: float = x0 + side * (halfx + 0.75)
+			var zz := -LIMZ + 1.0
+			while zz < LIMZ - 1.0:
+				var near2 := false
+				for xr in XROADS:
+					if abs(zz + 1.5 - xr[0]) < xr[1] / 2.0 + 1.6:
+						near2 = true
+				if not near2:
+					_jub_seg(Vector3(xx, SLAB, zz + 1.5), false)
+				zz += 3.0
+
+func _jub_seg(p: Vector3, along_x: bool) -> void:
+	var b := Basis() if along_x else Basis(Vector3.UP, PI / 2)
+	jub_w.append(Transform3D(b, p + Vector3(0, 0.004, 0)))
+	jub_e.append(Transform3D(b, p + b * Vector3(0, 0.04, 0.33)))
+	jub_e.append(Transform3D(b, p + b * Vector3(0, 0.04, -0.33)))
+
+# ---------------------------------------------------------------- v3: kiosks, ATMs, street-name plates, bus stop poles
+const STREET_X := {-90.0: "خیابان فلسطین", -30.0: "خیابان چنار", 30.0: "خیابان بهار", 90.0: "خیابان سهروردی"}
+const STREET_Z := {-60.0: "کوچه یاس", 0.0: "خیابان ولیعصر", 60.0: "کوچه نسترن"}
+
+func _street_furniture() -> void:
+	props.append(Prop.create("kiosk", self, Vector3(20.0, SLAB, 10.3), PI))
+	props.append(Prop.create("kiosk", self, Vector3(-16.0, SLAB, -10.3), 0.0))
+	props.append(Prop.create("atm", self, Vector3(-40.0, SLAB, 10.0), PI))
+	props.append(Prop.create("atm", self, Vector3(16.0, SLAB, -9.8), 0.0))
+	var plate := Mat.col(Color(0.06, 0.25, 0.6), 0.4, 0.1)
+	var pole := Mat.col(Color(0.35, 0.36, 0.38), 0.4, 0.7)
+	for zr in ZROADS:
+		for xr in XROADS:
+			var cx: float = zr[0] + zr[1] / 2.0 + 1.2
+			var cz: float = xr[0] + xr[1] / 2.0 + 1.2
+			var pp := Vector3(cx, SLAB, cz)
+			Mat.box(self, Vector3(0.08, 3.0, 0.08), pp + Vector3(0, 1.5, 0), pole)
+			# plate along x names the z-road, plate along z names the x-road
+			Mat.box(self, Vector3(1.9, 0.42, 0.04), pp + Vector3(-0.95, 2.85, 0), plate)
+			Mat.label3d(self, STREET_Z.get(xr[0], "خیابان"), pp + Vector3(-0.95, 2.85, 0.025), 26, Color.WHITE, 0, 0)
+			Mat.label3d(self, STREET_Z.get(xr[0], "خیابان"), pp + Vector3(-0.95, 2.85, -0.025), 26, Color.WHITE, PI, 0)
+			Mat.box(self, Vector3(0.04, 0.42, 1.9), pp + Vector3(0, 2.4, -0.95), plate)
+			Mat.label3d(self, STREET_X.get(zr[0], "خیابان"), pp + Vector3(0.025, 2.4, -0.95), 26, Color.WHITE, PI / 2, 0)
+			Mat.label3d(self, STREET_X.get(zr[0], "خیابان"), pp + Vector3(-0.025, 2.4, -0.95), 26, Color.WHITE, -PI / 2, 0)
+
+# ---------------------------------------------------------------- v3: traffic lights (one shared phase)
+func _traffic_lights() -> void:
+	for zr in ZROADS:
+		for xr in XROADS:
+			xings.append(Vector3(zr[0], 0, xr[0]))
+	for k in ["x_r", "x_y", "x_g", "z_r", "z_y", "z_g"]:
+		light_lamps[k] = []
+		var col: Color = {"r": Color(1, 0.12, 0.08), "y": Color(1, 0.75, 0.1), "g": Color(0.15, 1, 0.35)}[k.substr(2, 1)]
+		var m := StandardMaterial3D.new()
+		m.albedo_color = col.darkened(0.6)
+		m.emission_enabled = true
+		m.emission = col
+		m.emission_energy_multiplier = 0.1
+		light_mats[k] = m
+	var pole := Mat.col(Color(0.2, 0.21, 0.22), 0.4, 0.7)
+	var housing := Mat.col(Color(0.08, 0.08, 0.08), 0.5, 0.3)
+	for xi in xings:
+		var hw := 0.0
+		var hz := 0.0
+		for zr in ZROADS:
+			if abs(zr[0] - xi.x) < 0.1:
+				hw = zr[1] / 2.0
+		for xr in XROADS:
+			if abs(xr[0] - xi.z) < 0.1:
+				hz = xr[1] / 2.0
+		# two poles on opposite corners, each with a head for each axis
+		for corner in [Vector3(-1, 0, -1), Vector3(1, 0, 1)]:
+			var pp := Vector3(xi.x + corner.x * (hw + 1.0), SLAB, xi.z + corner.z * (hz + 1.0))
+			Mat.box(self, Vector3(0.14, 3.6, 0.14), pp + Vector3(0, 1.8, 0), pole)
+			Mat.add_box_collider(self, Vector3(0.2, 3.6, 0.2), pp + Vector3(0, 1.8, 0))
+			# head facing traffic that moves along x (seen from -corner.x side)
+			var hx := pp + Vector3(0, 3.0, 0)
+			Mat.box(self, Vector3(0.22, 0.75, 0.3), hx, housing)
+			for i in 3:
+				var key: String = "x_" + ["r", "y", "g"][i]
+				light_lamps[key].append(Transform3D(Basis(), hx + Vector3(-corner.x * 0.12, 0.24 - i * 0.24, 0)))
+			var hz3 := pp + Vector3(0, 2.1, 0)
+			Mat.box(self, Vector3(0.3, 0.75, 0.22), hz3, housing)
+			for i in 3:
+				var key2: String = "z_" + ["r", "y", "g"][i]
+				light_lamps[key2].append(Transform3D(Basis(), hz3 + Vector3(0, 0.24 - i * 0.24, -corner.z * 0.12)))
+		# zebra crossings on the side streets too
+		if hz < 6.0:
+			for side in [-1.0, 1.0]:
+				for i in 5:
+					zebra_t.append(Transform3D(Basis(), Vector3(xi.x + side * (hw + 2.2), 0.013, xi.z - 4.0 + i * 2.0)))
+
+func _process(delta: float) -> void:
+	light_t = fmod(light_t + delta, LIGHT_CYCLE)
+	if light_mats.is_empty():
+		return
+	var ph := light_state()
+	for ax in ["x", "z"]:
+		var st: String = ph[ax]
+		for c in ["r", "y", "g"]:
+			(light_mats[ax + "_" + c] as StandardMaterial3D).emission_energy_multiplier = 3.0 if st == c else 0.08
+
+## {"x": "g"|"y"|"r", "z": ...} for the shared signal phase.
+func light_state() -> Dictionary:
+	var t := light_t
+	if t < 10.0:
+		return {"x": "g", "z": "r"}
+	if t < 12.0:
+		return {"x": "y", "z": "r"}
+	if t < 22.0:
+		return {"x": "r", "z": "g"}
+	return {"x": "r", "z": "y"}
+
+## AI traffic asks: may I keep going toward the next intersection?
+func light_green_for(pos: Vector3, fwd: Vector3) -> bool:
+	var ax := "x" if abs(fwd.x) > abs(fwd.z) else "z"
+	if light_state()[ax] == "g":
+		return true
+	for xi in xings:
+		var d: Vector3 = xi - pos
+		d.y = 0
+		var along := d.dot(fwd)
+		if along > 7.0 and along < 15.0 and (d - fwd * along).length() < 9.0:
+			return false
+	return true
+
+# ---------------------------------------------------------------- v3: hostel kitchen + lounge
+func _hostel_home(n: Node3D, W: float, D: float) -> void:
+	# kitchen corner on the left wall: fridge, worktop with toaster + kettle
+	var top := Mat.tex("marble_01", Color(0.85, 0.85, 0.82), 1.0, 0.3)
+	var cab := Mat.col(Color(0.92, 0.9, 0.85), 0.6)
+	var fr := Prop.create("fridge", n, Vector3(-W / 2.0 + 0.75, 0.0, -2.0), PI / 2)
+	props.append(fr)
+	Mat.box(n, Vector3(0.65, 0.88, 2.4), Vector3(-W / 2.0 + 0.68, 0.44, -4.0), cab, true)
+	Mat.box(n, Vector3(0.7, 0.05, 2.45), Vector3(-W / 2.0 + 0.68, 0.905, -4.0), top)
+	Mat.box(n, Vector3(0.02, 0.8, 2.4), Vector3(-W / 2.0 + 0.32, 1.35, -4.0), Mat.tex("blue_floor_tiles_01", Color(0.9, 0.95, 1.0), 0.5, 0.3))
+	props.append(Prop.create("toaster", n, Vector3(-W / 2.0 + 0.68, 0.93, -3.4), PI / 2))
+	props.append(Prop.create("kettle", n, Vector3(-W / 2.0 + 0.68, 0.93, -4.6), PI / 2))
+	Mat.label3d(n, "آشپزخانه", Vector3(-W / 2.0 + 0.33, 2.2, -4.0), 34, Color(0.25, 0.2, 0.15), PI / 2, 0)
+	# lounge on the right: TV + console facing a sofa
+	var tv := Prop.create("tv", n, Vector3(W / 2.0 - 0.6, 0.0, -7.0), -PI / 2)
+	props.append(tv)
+	var con := Prop.create("console", n, Vector3(W / 2.0 - 0.6, 0.5, -6.55), -PI / 2)
+	con.link = tv
+	props.append(con)
+	props.append(Prop.create("sofa", n, Vector3(W / 2.0 - 3.6, 0.0, -7.0), PI / 2))
+	Mat.box(n, Vector3(1.0, 0.4, 0.6), Vector3(W / 2.0 - 2.3, 0.2, -7.0), Mat.tex("wood_floor", Color(0.4, 0.28, 0.18), 1.0), true)
+	# the first bed is a real interactive bed
+	props.append(Prop.create("bed", n, Vector3(-W / 2.0 + 1.8, 0.0, -D + 1.6), 0.0))
+
+# ---------------------------------------------------------------- batches
+func _flush_batches() -> void:
+	var glass := Mat.col(Color(0.12, 0.16, 0.2), 0.08, 0.7)
+	Mat.multibox(self, Vector3(1.4, 1.7, 0.08), win_t, [], glass)
+	var lit := Mat.multibox(self, Vector3(1.3, 1.6, 0.02), win_lit_t, [], Mat.col(Color(1, 0.85, 0.55), 0.8, 0, Color(1, 0.78, 0.45), 1.6))
+	night_nodes.append(lit)
+	Mat.multibox(self, Vector3(1.7, 0.12, 0.25), sill_t, [], Mat.col(Color(0.82, 0.8, 0.76), 0.8))
+	Mat.multibox(self, Vector3(2.4, 0.18, 1.1), balc_t, [], Mat.col(Color(0.78, 0.76, 0.72), 0.8))
+	Mat.multibox(self, Vector3(2.4, 0.9, 0.05), rail_t, [], Mat.col(Color(0.2, 0.22, 0.25), 0.4, 0.7))
+	Mat.multibox(self, Vector3(0.8, 0.55, 0.4), ac_t, [], Mat.col(Color(0.9, 0.9, 0.88), 0.5, 0.2))
+	var tank := CylinderMesh.new()
+	tank.top_radius = 0.55
+	tank.bottom_radius = 0.55
+	tank.height = 1.4
+	tank.radial_segments = 10
+	Mat.multimesh(self, tank, tank_t, [], Mat.col(Color(0.75, 0.78, 0.8), 0.4, 0.6))
+	var trunk := CylinderMesh.new()
+	trunk.top_radius = 0.12
+	trunk.bottom_radius = 0.2
+	trunk.height = 3.2
+	trunk.radial_segments = 7
+	Mat.multimesh(self, trunk, trunk_t, [], Mat.col(Color(0.35, 0.27, 0.2), 0.95))
+	var leaf := SphereMesh.new()
+	leaf.radius = 1.0
+	leaf.height = 2.0
+	leaf.radial_segments = 8
+	leaf.rings = 5
+	Mat.multimesh(self, leaf, leaf_t, leaf_c, Mat.col(Color.WHITE, 0.9))
+	var pole := CylinderMesh.new()
+	pole.top_radius = 0.07
+	pole.bottom_radius = 0.12
+	pole.height = 7.0
+	pole.radial_segments = 8
+	Mat.multimesh(self, pole, lamp_pole_t, [], Mat.col(Color(0.25, 0.27, 0.28), 0.4, 0.7))
+	var lamp_heads := Mat.multibox(self, Vector3(0.35, 0.15, 1.9), lamp_head_t, [], Mat.col(Color(0.9, 0.85, 0.7), 0.4, 0, Color(1, 0.85, 0.6), 0.2))
+	lamp_heads.set_meta("lamp_heads", true)
+	night_nodes.append(lamp_heads)
+	Mat.multibox(self, Vector3(3.0, 0.02, 0.15), dash_t, [], Mat.col(Color(0.92, 0.92, 0.9), 0.7))
+	Mat.multibox(self, Vector3(3.0, 0.02, 0.12), yellow_t, [], Mat.col(Color(0.95, 0.75, 0.1), 0.7))
+	Mat.multibox(self, Vector3(4.0, 0.02, 1.0), zebra_t, [], Mat.col(Color(0.92, 0.92, 0.9), 0.7))
+	var sil := BoxMesh.new()
+	sil.size = Vector3.ONE
+	Mat.multimesh(self, sil, sil_t, sil_c, Mat.col(Color.WHITE, 1.0))
+	# v3 batches
+	Mat.multibox(self, Vector3(3.0, 0.02, 0.5), jub_w, [], Mat.col(Color(0.16, 0.24, 0.27), 0.05, 0.3))
+	Mat.multibox(self, Vector3(3.0, 0.1, 0.14), jub_e, [], Mat.col(Color(0.62, 0.6, 0.57), 0.9))
+	Mat.multibox(self, Vector3(1.6, 1.9, 0.04), frame_t, [], Mat.col(Color(0.92, 0.9, 0.86), 0.7))
+	if band_t.size() > 0:
+		Mat.multibox(self, Vector3(1.0, 0.28, 0.16), band_t, band_c, Mat.col(Color.WHITE, 0.85))
+	Mat.multibox(self, Vector3(0.35, 0.4, 0.3), plant_t, [], Mat.col(Color(0.22, 0.45, 0.18), 0.9))
+	var dish := CylinderMesh.new()
+	dish.top_radius = 0.45
+	dish.bottom_radius = 0.05
+	dish.height = 0.2
+	dish.radial_segments = 10
+	Mat.multimesh(self, dish, dish_t, [], Mat.col(Color(0.88, 0.88, 0.86), 0.4, 0.3))
+	var lamp_m := SphereMesh.new()
+	lamp_m.radius = 0.09
+	lamp_m.height = 0.18
+	lamp_m.radial_segments = 8
+	lamp_m.rings = 4
+	for k in light_lamps:
+		if light_lamps[k].size() > 0:
+			var mmi := Mat.multimesh(self, lamp_m, light_lamps[k], [], light_mats[k])
+			mmi.material_override = light_mats[k]
+
+func _make_loops() -> void:
+	# sidewalk loops (pedestrians): rectangle 2 m inside each block edge
+	for r: Rect2 in _block_ranges():
+		var inner: Rect2 = r.grow(-2.0)
+		if r.position.x <= -LIMX + 1 or r.end.x >= LIMX - 1 or r.position.y <= -LIMZ + 1 or r.end.y >= LIMZ - 1:
+			continue
+		sidewalk_loops.append([
+			Vector3(inner.position.x, SLAB, inner.position.y), Vector3(inner.end.x, SLAB, inner.position.y),
+			Vector3(inner.end.x, SLAB, inner.end.y), Vector3(inner.position.x, SLAB, inner.end.y)])
+	# traffic loops (right-hand traffic, right turns around block groups)
+	traffic_loops.append(_loop(-90, 30, 0, 60))
+	traffic_loops.append(_loop(-30, 90, -60, 0))
+	traffic_loops.append(_loop(-90, 90, -60, 60))
+
+func _off(road_z: float) -> float:
+	return 1.9 if abs(road_z) < 0.1 else 2.5
+
+## Lanes on the side of each road nearest the enclosed block(s).
+func _loop(xl: float, xr: float, zt: float, zb: float) -> Array:
+	return [
+		Vector3(xl + 2.5, 0, zt + _off(zt)), Vector3(xr - 2.5, 0, zt + _off(zt)),
+		Vector3(xr - 2.5, 0, zb - _off(zb)), Vector3(xl + 2.5, 0, zb - _off(zb))]

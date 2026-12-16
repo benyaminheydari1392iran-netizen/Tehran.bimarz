@@ -1,0 +1,2319 @@
+{
+  "vehicles": [
+    {
+      "name": "ambulance",
+      "persian_name": "آمبولانس",
+      "file": "ambulance.glb",
+      "style": "van",
+      "triangles": 4828,
+      "dimensions_m": {
+        "length_z": 5.47,
+        "width_x": 2.27,
+        "height_y": 2.597
+      },
+      "body_length_m": 5.4,
+      "body_width_m": 2.0,
+      "wheelbase_m": 3.2,
+      "wheel_radius_m": 0.36,
+      "wheel_centres_godot": {
+        "wheel_fl": [
+          -0.842,
+          0.36,
+          -1.6
+        ],
+        "wheel_fr": [
+          0.842,
+          0.36,
+          -1.6
+        ],
+        "wheel_rl": [
+          -0.842,
+          0.36,
+          1.6
+        ],
+        "wheel_rr": [
+          0.842,
+          0.36,
+          1.6
+        ]
+      },
+      "nodes": [
+        "body",
+        "decal_ambu",
+        "details",
+        "door_l",
+        "door_l_glass",
+        "door_r",
+        "door_r_glass",
+        "extras",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "lightbar",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "top_level_nodes": [
+        "body",
+        "decal_ambu",
+        "details",
+        "door_l",
+        "door_r",
+        "extras",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "lightbar",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "doors": [
+        {
+          "node": "door_l",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -68.0,
+          "hinge_m_godot": [
+            -1.0,
+            1.535,
+            -1.114
+          ],
+          "length_m": 0.44
+        },
+        {
+          "node": "door_r",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 68.0,
+          "hinge_m_godot": [
+            1.0,
+            1.535,
+            -1.114
+          ],
+          "length_m": 0.44
+        }
+      ],
+      "steering_node": "steering_wheel",
+      "materials": [
+        "accent",
+        "chrome",
+        "decal",
+        "glass",
+        "interior",
+        "light_beacon",
+        "light_head",
+        "light_tail",
+        "paint",
+        "rim",
+        "trim",
+        "tyre"
+      ],
+      "paint_material": "paint",
+      "paint_colour_variants": [
+        "#F2F2F2 white + #D81B22 red stripe",
+        "#F2F2F2 white + #F28C18 orange stripe"
+      ],
+      "build_seconds": 0.1
+    },
+    {
+      "name": "beemer",
+      "persian_name": "بیمر",
+      "file": "beemer.glb",
+      "style": "sedan",
+      "triangles": 5536,
+      "dimensions_m": {
+        "length_z": 4.77,
+        "width_x": 2.12,
+        "height_y": 1.439
+      },
+      "body_length_m": 4.7,
+      "body_width_m": 1.85,
+      "wheelbase_m": 2.85,
+      "wheel_radius_m": 0.33,
+      "wheel_centres_godot": {
+        "wheel_fl": [
+          -0.776,
+          0.33,
+          -1.425
+        ],
+        "wheel_fr": [
+          0.776,
+          0.33,
+          -1.425
+        ],
+        "wheel_rl": [
+          -0.776,
+          0.33,
+          1.425
+        ],
+        "wheel_rr": [
+          0.776,
+          0.33,
+          1.425
+        ]
+      },
+      "nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_l_glass",
+        "door_r",
+        "door_r_glass",
+        "door_rl",
+        "door_rl_glass",
+        "door_rr",
+        "door_rr_glass",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "top_level_nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_r",
+        "door_rl",
+        "door_rr",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "doors": [
+        {
+          "node": "door_l",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -68.0,
+          "hinge_m_godot": [
+            -0.925,
+            0.9,
+            -0.694
+          ],
+          "length_m": 1.165
+        },
+        {
+          "node": "door_r",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 68.0,
+          "hinge_m_godot": [
+            0.925,
+            0.9,
+            -0.694
+          ],
+          "length_m": 1.165
+        },
+        {
+          "node": "door_rl",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -65.0,
+          "hinge_m_godot": [
+            -0.925,
+            0.9,
+            0.581
+          ],
+          "length_m": 0.73
+        },
+        {
+          "node": "door_rr",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 65.0,
+          "hinge_m_godot": [
+            0.925,
+            0.9,
+            0.581
+          ],
+          "length_m": 0.73
+        }
+      ],
+      "steering_node": "steering_wheel",
+      "materials": [
+        "chrome",
+        "decal",
+        "glass",
+        "interior",
+        "light_head",
+        "light_tail",
+        "paint",
+        "rim",
+        "trim",
+        "tyre"
+      ],
+      "paint_material": "paint",
+      "paint_colour_variants": [
+        "#1A3A73 blue",
+        "#C7CBD0 silver",
+        "#111214 black",
+        "#9C1B1F red",
+        "#E9EAEA white"
+      ],
+      "build_seconds": 0.1
+    },
+    {
+      "name": "bus",
+      "persian_name": "اتوبوس",
+      "file": "bus.glb",
+      "style": "bus",
+      "triangles": 6250,
+      "dimensions_m": {
+        "length_z": 12.085,
+        "width_x": 2.768,
+        "height_y": 3.167
+      },
+      "body_length_m": 12.0,
+      "body_width_m": 2.55,
+      "wheelbase_m": 6.4,
+      "wheel_radius_m": 0.52,
+      "wheel_centres_godot": {
+        "wheel_fl": [
+          -1.02,
+          0.52,
+          -3.2
+        ],
+        "wheel_fr": [
+          1.02,
+          0.52,
+          -3.2
+        ],
+        "wheel_rl": [
+          -1.02,
+          0.52,
+          3.2
+        ],
+        "wheel_rr": [
+          1.02,
+          0.52,
+          3.2
+        ]
+      },
+      "nodes": [
+        "body",
+        "decal_busside",
+        "details",
+        "door_l",
+        "door_l_glass",
+        "door_r",
+        "door_r_glass",
+        "door_rr",
+        "door_rr_glass",
+        "extras",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "top_level_nodes": [
+        "body",
+        "decal_busside",
+        "details",
+        "door_l",
+        "door_r",
+        "door_rr",
+        "extras",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "doors": [
+        {
+          "node": "door_l",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -68.0,
+          "hinge_m_godot": [
+            -1.275,
+            1.975,
+            -5.544
+          ],
+          "length_m": 0.8
+        },
+        {
+          "node": "door_r",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 68.0,
+          "hinge_m_godot": [
+            1.275,
+            1.975,
+            -5.394
+          ],
+          "length_m": 1.2
+        },
+        {
+          "node": "door_rr",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 65.0,
+          "hinge_m_godot": [
+            1.275,
+            1.975,
+            -1.094
+          ],
+          "length_m": 1.3
+        }
+      ],
+      "steering_node": "steering_wheel",
+      "materials": [
+        "accent",
+        "chrome",
+        "decal",
+        "decal_lit",
+        "glass",
+        "interior",
+        "light_head",
+        "light_tail",
+        "paint",
+        "rim",
+        "trim",
+        "tyre"
+      ],
+      "paint_material": "paint",
+      "paint_colour_variants": [
+        "#CC1722 BRT red + white band",
+        "#F2A81C city orange",
+        "#1C6FB5 suburban blue"
+      ],
+      "build_seconds": 0.1
+    },
+    {
+      "name": "donya",
+      "persian_name": "دنیا",
+      "file": "donya.glb",
+      "style": "sedan",
+      "triangles": 5416,
+      "dimensions_m": {
+        "length_z": 4.59,
+        "width_x": 2.02,
+        "height_y": 1.498
+      },
+      "body_length_m": 4.52,
+      "body_width_m": 1.75,
+      "wheelbase_m": 2.67,
+      "wheel_radius_m": 0.31,
+      "wheel_centres_godot": {
+        "wheel_fl": [
+          -0.739,
+          0.31,
+          -1.335
+        ],
+        "wheel_fr": [
+          0.739,
+          0.31,
+          -1.335
+        ],
+        "wheel_rl": [
+          -0.739,
+          0.31,
+          1.335
+        ],
+        "wheel_rr": [
+          0.739,
+          0.31,
+          1.335
+        ]
+      },
+      "nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_l_glass",
+        "door_r",
+        "door_r_glass",
+        "door_rl",
+        "door_rl_glass",
+        "door_rr",
+        "door_rr_glass",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "top_level_nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_r",
+        "door_rl",
+        "door_rr",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "doors": [
+        {
+          "node": "door_l",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -68.0,
+          "hinge_m_godot": [
+            -0.875,
+            0.931,
+            -0.574
+          ],
+          "length_m": 0.985
+        },
+        {
+          "node": "door_r",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 68.0,
+          "hinge_m_godot": [
+            0.875,
+            0.931,
+            -0.574
+          ],
+          "length_m": 0.985
+        },
+        {
+          "node": "door_rl",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -65.0,
+          "hinge_m_godot": [
+            -0.875,
+            0.931,
+            0.521
+          ],
+          "length_m": 0.7
+        },
+        {
+          "node": "door_rr",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 65.0,
+          "hinge_m_godot": [
+            0.875,
+            0.931,
+            0.521
+          ],
+          "length_m": 0.7
+        }
+      ],
+      "steering_node": "steering_wheel",
+      "materials": [
+        "chrome",
+        "decal",
+        "glass",
+        "interior",
+        "light_head",
+        "light_tail",
+        "paint",
+        "rim",
+        "trim",
+        "tyre"
+      ],
+      "paint_material": "paint",
+      "paint_colour_variants": [
+        "#1A1E26 black",
+        "#D9DBDE pearl",
+        "#2B5FAE blue",
+        "#8E1B22 red",
+        "#7E858C titanium"
+      ],
+      "build_seconds": 0.1
+    },
+    {
+      "name": "hodai",
+      "persian_name": "هُدای",
+      "file": "hodai.glb",
+      "style": "sedan",
+      "triangles": 5468,
+      "dimensions_m": {
+        "length_z": 4.11,
+        "width_x": 2.0,
+        "height_y": 1.488
+      },
+      "body_length_m": 4.04,
+      "body_width_m": 1.73,
+      "wheelbase_m": 2.58,
+      "wheel_radius_m": 0.3,
+      "wheel_centres_godot": {
+        "wheel_fl": [
+          -0.729,
+          0.3,
+          -1.29
+        ],
+        "wheel_fr": [
+          0.729,
+          0.3,
+          -1.29
+        ],
+        "wheel_rl": [
+          -0.729,
+          0.3,
+          1.29
+        ],
+        "wheel_rr": [
+          0.729,
+          0.3,
+          1.29
+        ]
+      },
+      "nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_l_glass",
+        "door_r",
+        "door_r_glass",
+        "door_rl",
+        "door_rl_glass",
+        "door_rr",
+        "door_rr_glass",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "top_level_nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_r",
+        "door_rl",
+        "door_rr",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "doors": [
+        {
+          "node": "door_l",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -68.0,
+          "hinge_m_godot": [
+            -0.865,
+            0.92,
+            -0.494
+          ],
+          "length_m": 0.905
+        },
+        {
+          "node": "door_r",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 68.0,
+          "hinge_m_godot": [
+            0.865,
+            0.92,
+            -0.494
+          ],
+          "length_m": 0.905
+        },
+        {
+          "node": "door_rl",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -65.0,
+          "hinge_m_godot": [
+            -0.865,
+            0.92,
+            0.521
+          ],
+          "length_m": 0.665
+        },
+        {
+          "node": "door_rr",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 65.0,
+          "hinge_m_godot": [
+            0.865,
+            0.92,
+            0.521
+          ],
+          "length_m": 0.665
+        }
+      ],
+      "steering_node": "steering_wheel",
+      "materials": [
+        "chrome",
+        "decal",
+        "glass",
+        "interior",
+        "light_head",
+        "light_tail",
+        "paint",
+        "rim",
+        "trim",
+        "tyre"
+      ],
+      "paint_material": "paint",
+      "paint_colour_variants": [
+        "#B8232A red",
+        "#D7DADD silver",
+        "#1B1D22 black",
+        "#2F6FB0 blue",
+        "#EFEFEA white"
+      ],
+      "build_seconds": 0.1
+    },
+    {
+      "name": "lander",
+      "persian_name": "لندر",
+      "file": "lander.glb",
+      "style": "suv",
+      "triangles": 5944,
+      "dimensions_m": {
+        "length_z": 5.185,
+        "width_x": 2.25,
+        "height_y": 1.97
+      },
+      "body_length_m": 4.95,
+      "body_width_m": 1.98,
+      "wheelbase_m": 2.85,
+      "wheel_radius_m": 0.385,
+      "wheel_centres_godot": {
+        "wheel_fl": [
+          -0.824,
+          0.385,
+          -1.425
+        ],
+        "wheel_fr": [
+          0.824,
+          0.385,
+          -1.425
+        ],
+        "wheel_rl": [
+          -0.824,
+          0.385,
+          1.425
+        ],
+        "wheel_rr": [
+          0.824,
+          0.385,
+          1.425
+        ]
+      },
+      "nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_l_glass",
+        "door_r",
+        "door_r_glass",
+        "door_rl",
+        "door_rl_glass",
+        "door_rr",
+        "door_rr_glass",
+        "extras",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "top_level_nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_r",
+        "door_rl",
+        "door_rr",
+        "extras",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "doors": [
+        {
+          "node": "door_l",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -68.0,
+          "hinge_m_godot": [
+            -0.99,
+            1.23,
+            -0.794
+          ],
+          "length_m": 1.045
+        },
+        {
+          "node": "door_r",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 68.0,
+          "hinge_m_godot": [
+            0.99,
+            1.23,
+            -0.794
+          ],
+          "length_m": 1.045
+        },
+        {
+          "node": "door_rl",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -65.0,
+          "hinge_m_godot": [
+            -0.99,
+            1.23,
+            0.361
+          ],
+          "length_m": 0.845
+        },
+        {
+          "node": "door_rr",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 65.0,
+          "hinge_m_godot": [
+            0.99,
+            1.23,
+            0.361
+          ],
+          "length_m": 0.845
+        }
+      ],
+      "steering_node": "steering_wheel",
+      "materials": [
+        "chrome",
+        "decal",
+        "glass",
+        "interior",
+        "light_head",
+        "light_tail",
+        "paint",
+        "rim",
+        "trim",
+        "tyre"
+      ],
+      "paint_material": "paint",
+      "paint_colour_variants": [
+        "#E8E8E4 white",
+        "#2A2C30 black",
+        "#5B6A52 olive",
+        "#8A8D92 silver",
+        "#6B4B2E sand"
+      ],
+      "build_seconds": 0.1
+    },
+    {
+      "name": "mersedeh",
+      "persian_name": "مرسده",
+      "file": "mersedeh.glb",
+      "style": "sedan",
+      "triangles": 5744,
+      "dimensions_m": {
+        "length_z": 5.07,
+        "width_x": 2.17,
+        "height_y": 1.508
+      },
+      "body_length_m": 5.0,
+      "body_width_m": 1.9,
+      "wheelbase_m": 3.0,
+      "wheel_radius_m": 0.33,
+      "wheel_centres_godot": {
+        "wheel_fl": [
+          -0.801,
+          0.33,
+          -1.5
+        ],
+        "wheel_fr": [
+          0.801,
+          0.33,
+          -1.5
+        ],
+        "wheel_rl": [
+          -0.801,
+          0.33,
+          1.5
+        ],
+        "wheel_rr": [
+          0.801,
+          0.33,
+          1.5
+        ]
+      },
+      "nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_l_glass",
+        "door_r",
+        "door_r_glass",
+        "door_rl",
+        "door_rl_glass",
+        "door_rr",
+        "door_rr_glass",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "top_level_nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_r",
+        "door_rl",
+        "door_rr",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "doors": [
+        {
+          "node": "door_l",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -68.0,
+          "hinge_m_godot": [
+            -0.95,
+            0.95,
+            -0.774
+          ],
+          "length_m": 1.225
+        },
+        {
+          "node": "door_r",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 68.0,
+          "hinge_m_godot": [
+            0.95,
+            0.95,
+            -0.774
+          ],
+          "length_m": 1.225
+        },
+        {
+          "node": "door_rl",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -65.0,
+          "hinge_m_godot": [
+            -0.95,
+            0.95,
+            0.561
+          ],
+          "length_m": 0.825
+        },
+        {
+          "node": "door_rr",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 65.0,
+          "hinge_m_godot": [
+            0.95,
+            0.95,
+            0.561
+          ],
+          "length_m": 0.825
+        }
+      ],
+      "steering_node": "steering_wheel",
+      "materials": [
+        "chrome",
+        "decal",
+        "glass",
+        "interior",
+        "light_head",
+        "light_tail",
+        "paint",
+        "rim",
+        "trim",
+        "tyre"
+      ],
+      "paint_material": "paint",
+      "paint_colour_variants": [
+        "#0E0E10 black",
+        "#C8CBCF silver",
+        "#20303F midnight",
+        "#F0EFEA white",
+        "#4A3B2E bronze"
+      ],
+      "build_seconds": 0.1
+    },
+    {
+      "name": "motor",
+      "persian_name": "موتور ۱۲۵",
+      "file": "motor.glb",
+      "style": "bike",
+      "triangles": 3492,
+      "dimensions_m": {
+        "length_z": 1.86,
+        "width_x": 0.695,
+        "height_y": 1.235
+      },
+      "body_length_m": 1.95,
+      "body_width_m": 0.72,
+      "wheelbase_m": 1.26,
+      "wheel_radius_m": 0.3,
+      "wheel_centres_godot": {
+        "wheel_fl": [
+          0.0,
+          0.3,
+          -0.63
+        ],
+        "wheel_rl": [
+          0.0,
+          0.3,
+          0.63
+        ]
+      },
+      "nodes": [
+        "body",
+        "details",
+        "glass",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_rl"
+      ],
+      "top_level_nodes": [
+        "body",
+        "details",
+        "glass",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_rl"
+      ],
+      "doors": [],
+      "steering_node": "steering_wheel",
+      "materials": [
+        "chrome",
+        "decal",
+        "glass",
+        "interior",
+        "light_head",
+        "light_tail",
+        "paint",
+        "trim",
+        "tyre"
+      ],
+      "paint_material": "paint",
+      "paint_colour_variants": [
+        "#BF1F22 red",
+        "#1B1C20 black",
+        "#1E5FA8 blue",
+        "#D8D9DB silver"
+      ],
+      "build_seconds": 0.1
+    },
+    {
+      "name": "parandeh",
+      "persian_name": "پرنده",
+      "file": "parandeh.glb",
+      "style": "sedan",
+      "triangles": 5032,
+      "dimensions_m": {
+        "length_z": 3.77,
+        "width_x": 1.87,
+        "height_y": 1.459
+      },
+      "body_length_m": 3.7,
+      "body_width_m": 1.6,
+      "wheelbase_m": 2.4,
+      "wheel_radius_m": 0.275,
+      "wheel_centres_godot": {
+        "wheel_fl": [
+          -0.664,
+          0.275,
+          -1.2
+        ],
+        "wheel_fr": [
+          0.664,
+          0.275,
+          -1.2
+        ],
+        "wheel_rl": [
+          -0.664,
+          0.275,
+          1.2
+        ],
+        "wheel_rr": [
+          0.664,
+          0.275,
+          1.2
+        ]
+      },
+      "nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_l_glass",
+        "door_r",
+        "door_r_glass",
+        "door_rl",
+        "door_rl_glass",
+        "door_rr",
+        "door_rr_glass",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "top_level_nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_r",
+        "door_rl",
+        "door_rr",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "doors": [
+        {
+          "node": "door_l",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -68.0,
+          "hinge_m_godot": [
+            -0.8,
+            0.889,
+            -0.454
+          ],
+          "length_m": 0.705
+        },
+        {
+          "node": "door_r",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 68.0,
+          "hinge_m_godot": [
+            0.8,
+            0.889,
+            -0.454
+          ],
+          "length_m": 0.705
+        },
+        {
+          "node": "door_rl",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -65.0,
+          "hinge_m_godot": [
+            -0.8,
+            0.889,
+            0.361
+          ],
+          "length_m": 0.725
+        },
+        {
+          "node": "door_rr",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 65.0,
+          "hinge_m_godot": [
+            0.8,
+            0.889,
+            0.361
+          ],
+          "length_m": 0.725
+        }
+      ],
+      "steering_node": "steering_wheel",
+      "materials": [
+        "chrome",
+        "decal",
+        "glass",
+        "interior",
+        "light_head",
+        "light_tail",
+        "paint",
+        "rim",
+        "trim",
+        "tyre"
+      ],
+      "paint_material": "paint",
+      "paint_colour_variants": [
+        "#DCDEE2 silver",
+        "#2C6FB5 blue",
+        "#B9C0C6 grey",
+        "#E8E6E0 white",
+        "#1E2A33 dark"
+      ],
+      "build_seconds": 0.3
+    },
+    {
+      "name": "pars_no",
+      "persian_name": "پارس‌نو",
+      "file": "pars_no.glb",
+      "style": "sedan",
+      "triangles": 5172,
+      "dimensions_m": {
+        "length_z": 4.47,
+        "width_x": 1.96,
+        "height_y": 1.479
+      },
+      "body_length_m": 4.4,
+      "body_width_m": 1.69,
+      "wheelbase_m": 2.52,
+      "wheel_radius_m": 0.29,
+      "wheel_centres_godot": {
+        "wheel_fl": [
+          -0.71,
+          0.29,
+          -1.26
+        ],
+        "wheel_fr": [
+          0.71,
+          0.29,
+          -1.26
+        ],
+        "wheel_rl": [
+          -0.71,
+          0.29,
+          1.26
+        ],
+        "wheel_rr": [
+          0.71,
+          0.29,
+          1.26
+        ]
+      },
+      "nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_l_glass",
+        "door_r",
+        "door_r_glass",
+        "door_rl",
+        "door_rl_glass",
+        "door_rr",
+        "door_rr_glass",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "top_level_nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_r",
+        "door_rl",
+        "door_rr",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "doors": [
+        {
+          "node": "door_l",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -68.0,
+          "hinge_m_godot": [
+            -0.845,
+            0.908,
+            -0.554
+          ],
+          "length_m": 0.905
+        },
+        {
+          "node": "door_r",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 68.0,
+          "hinge_m_godot": [
+            0.845,
+            0.908,
+            -0.554
+          ],
+          "length_m": 0.905
+        },
+        {
+          "node": "door_rl",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -65.0,
+          "hinge_m_godot": [
+            -0.845,
+            0.908,
+            0.461
+          ],
+          "length_m": 0.685
+        },
+        {
+          "node": "door_rr",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 65.0,
+          "hinge_m_godot": [
+            0.845,
+            0.908,
+            0.461
+          ],
+          "length_m": 0.685
+        }
+      ],
+      "steering_node": "steering_wheel",
+      "materials": [
+        "chrome",
+        "decal",
+        "glass",
+        "interior",
+        "light_head",
+        "light_tail",
+        "paint",
+        "rim",
+        "trim",
+        "tyre"
+      ],
+      "paint_material": "paint",
+      "paint_colour_variants": [
+        "#C9CDD2 silver",
+        "#1C3F7A navy",
+        "#8C1F24 maroon",
+        "#EDEDE8 white",
+        "#3A4A3F green"
+      ],
+      "build_seconds": 0.1
+    },
+    {
+      "name": "paykanak",
+      "persian_name": "پیکانک",
+      "file": "paykanak.glb",
+      "style": "sedan",
+      "triangles": 5304,
+      "dimensions_m": {
+        "length_z": 4.24,
+        "width_x": 1.87,
+        "height_y": 1.508
+      },
+      "body_length_m": 4.17,
+      "body_width_m": 1.6,
+      "wheelbase_m": 2.49,
+      "wheel_radius_m": 0.3,
+      "wheel_centres_godot": {
+        "wheel_fl": [
+          -0.664,
+          0.3,
+          -1.245
+        ],
+        "wheel_fr": [
+          0.664,
+          0.3,
+          -1.245
+        ],
+        "wheel_rl": [
+          -0.664,
+          0.3,
+          1.245
+        ],
+        "wheel_rr": [
+          0.664,
+          0.3,
+          1.245
+        ]
+      },
+      "nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_l_glass",
+        "door_r",
+        "door_r_glass",
+        "door_rl",
+        "door_rl_glass",
+        "door_rr",
+        "door_rr_glass",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "top_level_nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_r",
+        "door_rl",
+        "door_rr",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "doors": [
+        {
+          "node": "door_l",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -68.0,
+          "hinge_m_godot": [
+            -0.8,
+            0.93,
+            -0.614
+          ],
+          "length_m": 0.895
+        },
+        {
+          "node": "door_r",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 68.0,
+          "hinge_m_godot": [
+            0.8,
+            0.93,
+            -0.614
+          ],
+          "length_m": 0.895
+        },
+        {
+          "node": "door_rl",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -65.0,
+          "hinge_m_godot": [
+            -0.8,
+            0.93,
+            0.391
+          ],
+          "length_m": 0.74
+        },
+        {
+          "node": "door_rr",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 65.0,
+          "hinge_m_godot": [
+            0.8,
+            0.93,
+            0.391
+          ],
+          "length_m": 0.74
+        }
+      ],
+      "steering_node": "steering_wheel",
+      "materials": [
+        "chrome",
+        "decal",
+        "glass",
+        "interior",
+        "light_head",
+        "light_tail",
+        "paint",
+        "rim",
+        "trim",
+        "tyre"
+      ],
+      "paint_material": "paint",
+      "paint_colour_variants": [
+        "#EADFA8 cream",
+        "#D8DDE0 white",
+        "#2E5E3A green",
+        "#8FB4D6 sky",
+        "#6B4A2A brown"
+      ],
+      "build_seconds": 0.1
+    },
+    {
+      "name": "police",
+      "persian_name": "پلیس",
+      "file": "police.glb",
+      "style": "sedan",
+      "triangles": 5428,
+      "dimensions_m": {
+        "length_z": 4.57,
+        "width_x": 2.0,
+        "height_y": 1.66
+      },
+      "body_length_m": 4.5,
+      "body_width_m": 1.73,
+      "wheelbase_m": 2.67,
+      "wheel_radius_m": 0.3,
+      "wheel_centres_godot": {
+        "wheel_fl": [
+          -0.729,
+          0.3,
+          -1.335
+        ],
+        "wheel_fr": [
+          0.729,
+          0.3,
+          -1.335
+        ],
+        "wheel_rl": [
+          -0.729,
+          0.3,
+          1.335
+        ],
+        "wheel_rr": [
+          0.729,
+          0.3,
+          1.335
+        ]
+      },
+      "nodes": [
+        "body",
+        "decal_police",
+        "details",
+        "door_l",
+        "door_l_glass",
+        "door_r",
+        "door_r_glass",
+        "door_rl",
+        "door_rl_glass",
+        "door_rr",
+        "door_rr_glass",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "lightbar",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "top_level_nodes": [
+        "body",
+        "decal_police",
+        "details",
+        "door_l",
+        "door_r",
+        "door_rl",
+        "door_rr",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "lightbar",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "doors": [
+        {
+          "node": "door_l",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -68.0,
+          "hinge_m_godot": [
+            -0.865,
+            0.94,
+            -0.594
+          ],
+          "length_m": 0.965
+        },
+        {
+          "node": "door_r",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 68.0,
+          "hinge_m_godot": [
+            0.865,
+            0.94,
+            -0.594
+          ],
+          "length_m": 0.965
+        },
+        {
+          "node": "door_rl",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -65.0,
+          "hinge_m_godot": [
+            -0.865,
+            0.94,
+            0.481
+          ],
+          "length_m": 0.74
+        },
+        {
+          "node": "door_rr",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 65.0,
+          "hinge_m_godot": [
+            0.865,
+            0.94,
+            0.481
+          ],
+          "length_m": 0.74
+        }
+      ],
+      "steering_node": "steering_wheel",
+      "materials": [
+        "accent",
+        "chrome",
+        "decal",
+        "glass",
+        "interior",
+        "light_beacon",
+        "light_head",
+        "light_tail",
+        "paint",
+        "rim",
+        "trim",
+        "tyre"
+      ],
+      "paint_material": "paint",
+      "paint_colour_variants": [
+        "#F2F2F0 white + #126E3C green (standard NAJA)",
+        "#126E3C green body (highway patrol)"
+      ],
+      "build_seconds": 0.1
+    },
+    {
+      "name": "porche",
+      "persian_name": "پورچه",
+      "file": "porche.glb",
+      "style": "sedan",
+      "triangles": 4948,
+      "dimensions_m": {
+        "length_z": 4.52,
+        "width_x": 2.13,
+        "height_y": 1.329
+      },
+      "body_length_m": 4.45,
+      "body_width_m": 1.86,
+      "wheelbase_m": 2.46,
+      "wheel_radius_m": 0.32,
+      "wheel_centres_godot": {
+        "wheel_fl": [
+          -0.767,
+          0.32,
+          -1.23
+        ],
+        "wheel_fr": [
+          0.767,
+          0.32,
+          -1.23
+        ],
+        "wheel_rl": [
+          -0.767,
+          0.32,
+          1.23
+        ],
+        "wheel_rr": [
+          0.767,
+          0.32,
+          1.23
+        ]
+      },
+      "nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_l_glass",
+        "door_r",
+        "door_r_glass",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "top_level_nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_r",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "doors": [
+        {
+          "node": "door_l",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -68.0,
+          "hinge_m_godot": [
+            -0.93,
+            0.825,
+            -0.454
+          ],
+          "length_m": 1.06
+        },
+        {
+          "node": "door_r",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 68.0,
+          "hinge_m_godot": [
+            0.93,
+            0.825,
+            -0.454
+          ],
+          "length_m": 1.06
+        }
+      ],
+      "steering_node": "steering_wheel",
+      "materials": [
+        "chrome",
+        "decal",
+        "glass",
+        "interior",
+        "light_head",
+        "light_tail",
+        "paint",
+        "rim",
+        "trim",
+        "tyre"
+      ],
+      "paint_material": "paint",
+      "paint_colour_variants": [
+        "#D9A41A yellow",
+        "#B0121A red",
+        "#15161A black",
+        "#DADDE0 silver",
+        "#2C6E4B green"
+      ],
+      "build_seconds": 0.1
+    },
+    {
+      "name": "saman",
+      "persian_name": "سمن",
+      "file": "saman.glb",
+      "style": "sedan",
+      "triangles": 5388,
+      "dimensions_m": {
+        "length_z": 4.57,
+        "width_x": 2.0,
+        "height_y": 1.508
+      },
+      "body_length_m": 4.5,
+      "body_width_m": 1.73,
+      "wheelbase_m": 2.67,
+      "wheel_radius_m": 0.3,
+      "wheel_centres_godot": {
+        "wheel_fl": [
+          -0.729,
+          0.3,
+          -1.335
+        ],
+        "wheel_fr": [
+          0.729,
+          0.3,
+          -1.335
+        ],
+        "wheel_rl": [
+          -0.729,
+          0.3,
+          1.335
+        ],
+        "wheel_rr": [
+          0.729,
+          0.3,
+          1.335
+        ]
+      },
+      "nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_l_glass",
+        "door_r",
+        "door_r_glass",
+        "door_rl",
+        "door_rl_glass",
+        "door_rr",
+        "door_rr_glass",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "top_level_nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_r",
+        "door_rl",
+        "door_rr",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "doors": [
+        {
+          "node": "door_l",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -68.0,
+          "hinge_m_godot": [
+            -0.865,
+            0.93,
+            -0.594
+          ],
+          "length_m": 0.965
+        },
+        {
+          "node": "door_r",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 68.0,
+          "hinge_m_godot": [
+            0.865,
+            0.93,
+            -0.594
+          ],
+          "length_m": 0.965
+        },
+        {
+          "node": "door_rl",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -65.0,
+          "hinge_m_godot": [
+            -0.865,
+            0.93,
+            0.481
+          ],
+          "length_m": 0.74
+        },
+        {
+          "node": "door_rr",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 65.0,
+          "hinge_m_godot": [
+            0.865,
+            0.93,
+            0.481
+          ],
+          "length_m": 0.74
+        }
+      ],
+      "steering_node": "steering_wheel",
+      "materials": [
+        "chrome",
+        "decal",
+        "glass",
+        "interior",
+        "light_head",
+        "light_tail",
+        "paint",
+        "rim",
+        "trim",
+        "tyre"
+      ],
+      "paint_material": "paint",
+      "paint_colour_variants": [
+        "#E6E8EA white",
+        "#9AA3AB silver",
+        "#30455C steel",
+        "#6E1F2A wine",
+        "#20262B graphite"
+      ],
+      "build_seconds": 0.1
+    },
+    {
+      "name": "taxi",
+      "persian_name": "تاکسی",
+      "file": "taxi.glb",
+      "style": "sedan",
+      "triangles": 5404,
+      "dimensions_m": {
+        "length_z": 4.57,
+        "width_x": 2.0,
+        "height_y": 1.645
+      },
+      "body_length_m": 4.5,
+      "body_width_m": 1.73,
+      "wheelbase_m": 2.67,
+      "wheel_radius_m": 0.3,
+      "wheel_centres_godot": {
+        "wheel_fl": [
+          -0.729,
+          0.3,
+          -1.335
+        ],
+        "wheel_fr": [
+          0.729,
+          0.3,
+          -1.335
+        ],
+        "wheel_rl": [
+          -0.729,
+          0.3,
+          1.335
+        ],
+        "wheel_rr": [
+          0.729,
+          0.3,
+          1.335
+        ]
+      },
+      "nodes": [
+        "body",
+        "decal_taxi",
+        "details",
+        "door_l",
+        "door_l_glass",
+        "door_r",
+        "door_r_glass",
+        "door_rl",
+        "door_rl_glass",
+        "door_rr",
+        "door_rr_glass",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "taxi_sign",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "top_level_nodes": [
+        "body",
+        "decal_taxi",
+        "details",
+        "door_l",
+        "door_r",
+        "door_rl",
+        "door_rr",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "taxi_sign",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "doors": [
+        {
+          "node": "door_l",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -68.0,
+          "hinge_m_godot": [
+            -0.865,
+            0.93,
+            -0.594
+          ],
+          "length_m": 0.965
+        },
+        {
+          "node": "door_r",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 68.0,
+          "hinge_m_godot": [
+            0.865,
+            0.93,
+            -0.594
+          ],
+          "length_m": 0.965
+        },
+        {
+          "node": "door_rl",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -65.0,
+          "hinge_m_godot": [
+            -0.865,
+            0.93,
+            0.481
+          ],
+          "length_m": 0.74
+        },
+        {
+          "node": "door_rr",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 65.0,
+          "hinge_m_godot": [
+            0.865,
+            0.93,
+            0.481
+          ],
+          "length_m": 0.74
+        }
+      ],
+      "steering_node": "steering_wheel",
+      "materials": [
+        "chrome",
+        "decal",
+        "decal_lit",
+        "glass",
+        "interior",
+        "light_head",
+        "light_tail",
+        "paint",
+        "rim",
+        "trim",
+        "tyre"
+      ],
+      "paint_material": "paint",
+      "paint_colour_variants": [
+        "#F2B707 taxi yellow",
+        "#F2E707 lemon (airport)",
+        "#1C8A4B green (telephone taxi)"
+      ],
+      "build_seconds": 0.1
+    },
+    {
+      "name": "vanti",
+      "persian_name": "وانتی",
+      "file": "vanti.glb",
+      "style": "pickup",
+      "triangles": 4684,
+      "dimensions_m": {
+        "length_z": 4.27,
+        "width_x": 1.89,
+        "height_y": 1.498
+      },
+      "body_length_m": 4.2,
+      "body_width_m": 1.62,
+      "wheelbase_m": 2.6,
+      "wheel_radius_m": 0.285,
+      "wheel_centres_godot": {
+        "wheel_fl": [
+          -0.674,
+          0.285,
+          -1.3
+        ],
+        "wheel_fr": [
+          0.674,
+          0.285,
+          -1.3
+        ],
+        "wheel_rl": [
+          -0.674,
+          0.285,
+          1.3
+        ],
+        "wheel_rr": [
+          0.674,
+          0.285,
+          1.3
+        ]
+      },
+      "nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_l_glass",
+        "door_r",
+        "door_r_glass",
+        "extras",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "top_level_nodes": [
+        "body",
+        "details",
+        "door_l",
+        "door_r",
+        "extras",
+        "glasshouse",
+        "interior",
+        "light_head",
+        "light_tail",
+        "steering_wheel",
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "doors": [
+        {
+          "node": "door_l",
+          "side": "left",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": -68.0,
+          "hinge_m_godot": [
+            -0.81,
+            0.915,
+            -0.694
+          ],
+          "length_m": 0.92
+        },
+        {
+          "node": "door_r",
+          "side": "right",
+          "hinge_edge": "front",
+          "axis": "Y (vertical)",
+          "open_angle_deg": 68.0,
+          "hinge_m_godot": [
+            0.81,
+            0.915,
+            -0.694
+          ],
+          "length_m": 0.92
+        }
+      ],
+      "steering_node": "steering_wheel",
+      "materials": [
+        "chrome",
+        "decal",
+        "glass",
+        "interior",
+        "light_head",
+        "light_tail",
+        "paint",
+        "rim",
+        "trim",
+        "tyre"
+      ],
+      "paint_material": "paint",
+      "paint_colour_variants": [
+        "#DDE0E3 white",
+        "#2E6DA4 blue",
+        "#9AA0A6 grey",
+        "#7A1F23 red",
+        "#2F3A33 green"
+      ],
+      "build_seconds": 0.1
+    }
+  ],
+  "generated": "2026-12-16 07:26",
+  "units": "metres",
+  "orientation": "glTF/Godot: +Y up, vehicle front faces -Z, +X = vehicle right",
+  "texture": "atlas.png (256x256, embedded in each GLB)",
+  "door_rotation": "rotate the door node about its local Y; open_angle_deg is rotation.y in degrees (negative = left side swings to -X)",
+  "files": [
+    "ambulance.glb",
+    "beemer.glb",
+    "bus.glb",
+    "donya.glb",
+    "hodai.glb",
+    "lander.glb",
+    "mersedeh.glb",
+    "motor.glb",
+    "parandeh.glb",
+    "pars_no.glb",
+    "paykanak.glb",
+    "police.glb",
+    "porche.glb",
+    "saman.glb",
+    "taxi.glb",
+    "vanti.glb"
+  ],
+  "tri_budget": {
+    "cars": "3000-8000",
+    "bus": "<=12000",
+    "actual": {
+      "ambulance": 4828,
+      "beemer": 5536,
+      "bus": 6250,
+      "donya": 5416,
+      "hodai": 5468,
+      "lander": 5944,
+      "mersedeh": 5744,
+      "motor": 3492,
+      "parandeh": 5032,
+      "pars_no": 5172,
+      "paykanak": 5304,
+      "police": 5428,
+      "porche": 4948,
+      "saman": 5388,
+      "taxi": 5404,
+      "vanti": 4684
+    }
+  },
+  "node_contract": {
+    "body": "lower shell (use its AABB for collision)",
+    "glasshouse": "pillars/roof/fixed glass",
+    "wheel_fl/fr/rl/rr": "origin at wheel centre, axle along X (motor: wheel_fl + wheel_rl only)",
+    "door_l/door_r": "front doors, origin on front hinge edge; child <door>_glass (window + handle)",
+    "door_rl/door_rr": "rear doors on 4-door cars (bus: door_rr = middle passenger door)",
+    "steering_wheel": "origin at hub (motor: whole fork/handlebar assembly, origin at steering head)",
+    "light_head/light_tail": "emissive lamp meshes",
+    "lightbar": "police/ambulance",
+    "taxi_sign": "taxi",
+    "interior": "floor, seats, dash, side cards",
+    "details": "bumpers, plates, grille, mirrors"
+  },
+  "materials_note": "paint = recolourable body paint (one per GLB); glass alphaMode BLEND double-sided; light_head/light_tail/light_beacon emissive (KHR_materials_emissive_strength)"
+}
