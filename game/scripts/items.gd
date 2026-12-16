@@ -18,6 +18,8 @@ const DEFS := {
 	"milk":    {"name": "شیر", "kind": "drink", "food": 12, "drink": 20, "price": 7000, "pose": "hold"},
 	"juice":   {"name": "آب‌میوه", "kind": "drink", "food": 6, "drink": 35, "price": 9000, "pose": "hold"},
 	"doogh":   {"name": "دوغ", "kind": "drink", "food": 6, "drink": 40, "price": 5000, "pose": "hold"},
+	"medkit":  {"name": "جعبه کمک‌های اولیه", "kind": "med", "heal": 40, "price": 15000, "pose": "hold"},
+	"painkiller": {"name": "قرص مسکن", "kind": "med", "heal": 15, "energy": 5, "price": 4000, "pose": "hold"},
 	"tea":     {"name": "چای داغ", "kind": "drink", "drink": 30, "energy": 12, "price": 0, "pose": "hold"},
 	"phone":   {"name": "گوشی", "kind": "phone", "price": 0, "pose": "phone"},
 	"wallet":  {"name": "کیف پول", "kind": "wallet", "price": 0, "pose": "wallet"},
@@ -42,7 +44,7 @@ static func name_fa(id: String) -> String:
 	return str(def(id).get("name", id))
 
 static func is_consumable(id: String) -> bool:
-	return def(id).get("kind", "") in ["food", "drink"]
+	return def(id).get("kind", "") in ["food", "drink", "med"]
 
 ## GLB file names used by the asset agents for each item id (first found wins).
 const GLB_NAMES := {"pistol": ["weapon_pistol"], "smg": ["weapon_smg"], "revolver": ["weapon_revolver"],

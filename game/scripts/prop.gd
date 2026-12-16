@@ -454,6 +454,8 @@ func _b_kiosk() -> void:
 
 # ------------------------------------------------------------------ interaction
 ## Context actions offered when the player is near: [[id, label], ...]; first = main button.
+const FRIDGE_IDS := ["bread", "cheese", "water", "milk", "juice", "apple"]
+
 func actions(main) -> Array:
 	match kind:
 		"fridge":
@@ -463,6 +465,12 @@ func actions(main) -> Array:
 			for id in ["bread", "cheese", "water", "milk", "juice", "apple"]:
 				if GameState.fridge.get(id, 0) > 0:
 					a.append(["take_" + id, "برداشتن " + Items.name_fa(id)])
+			var can_store := false
+			for id in FRIDGE_IDS:
+				if GameState.count(id) > 0:
+					can_store = true
+			if can_store:
+				a.append(["store", "گذاشتن خریدها در یخچال"])
 			a.append(["close", "بستن در یخچال"])
 			return a
 		"toaster":
@@ -508,6 +516,17 @@ func do_action(id: String, main) -> void:
 				_set_fridge(true)
 			elif id == "close":
 				_set_fridge(false)
+			elif id == "store":
+				var n := 0
+				for fid in FRIDGE_IDS:
+					while GameState.count(fid) > 0:
+						if GameState.held == fid and GameState.count(fid) == 1:
+							main.stow_item(true)
+						GameState.take(fid)
+						GameState.fridge[fid] = int(GameState.fridge.get(fid, 0)) + 1
+						n += 1
+				refresh_fridge_stock()
+				main.hud.show_toast(GameState.fa_num(n) + " قلم در یخچال گذاشتی.")
 			elif id.begins_with("take_"):
 				var it := id.substr(5)
 				if GameState.fridge.get(it, 0) > 0:

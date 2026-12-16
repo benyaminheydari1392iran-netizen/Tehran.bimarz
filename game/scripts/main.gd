@@ -57,22 +57,28 @@ const QUESTIONS := [
 	{"q": "چراغ زرد چشمک‌زن یعنی:", "a": ["با احتیاط عبور کن", "ایست کامل", "دور بزن"]},
 ]
 
+## v0.4 shop audit: every item does something. Groceries, takeaway, medicine go into the bag;
+## eat-in dishes are eaten at the counter; SIM top-up adds messages; the inn sells nights and a week.
 const SHOP_ITEMS := {
 	"supermarket": [
-		{"id": "bread", "name": "نان سنگک", "price": 4000, "food": 20},
+		{"id": "bread", "name": "نان سنگک", "price": 4000, "food": 20, "desc": "در کیف؛ توی یخچال خانه هم می‌شود گذاشت"},
 		{"id": "water", "name": "آب معدنی", "price": 3000, "food": 2, "drink": 45},
 		{"id": "milk", "name": "شیر", "price": 7000, "food": 12, "drink": 20},
 		{"id": "juice", "name": "آب‌میوه", "price": 9000, "food": 6, "drink": 35},
 		{"id": "cheese", "name": "پنیر و نان", "price": 12000, "food": 28},
+		{"id": "apple", "name": "سیب", "price": 3000, "food": 10, "drink": 5},
 		{"id": "beans", "name": "کنسرو لوبیا", "price": 15000, "food": 35},
+		{"id": "chips", "name": "چیپس", "price": 7000, "food": 10},
 		{"id": "puff", "name": "پفک", "price": 6000, "food": 8},
+		{"id": "painkiller", "name": "قرص مسکن", "price": 4000, "desc": "+۱۵ سلامتی"},
 	],
 	"restaurant": [
-		{"id": "koobideh", "name": "چلوکباب کوبیده", "price": 35000, "food": 75},
-		{"id": "joojeh", "name": "جوجه‌کباب", "price": 32000, "food": 70},
-		{"id": "ghormeh", "name": "قورمه‌سبزی", "price": 28000, "food": 65},
-		{"id": "falafel", "name": "ساندویچ فلافل", "price": 12000, "food": 35},
-		{"id": "doogh", "name": "دوغ", "price": 5000, "food": 6, "drink": 40},
+		{"id": "koobideh", "name": "چلوکباب کوبیده", "price": 35000, "food": 75, "desc": "همین‌جا می‌خوری"},
+		{"id": "joojeh", "name": "جوجه‌کباب", "price": 32000, "food": 70, "desc": "همین‌جا می‌خوری"},
+		{"id": "ghormeh", "name": "قورمه‌سبزی", "price": 28000, "food": 65, "desc": "همین‌جا می‌خوری"},
+		{"id": "chai", "name": "چای و قند", "price": 3000, "drink": 25, "energy": 10, "desc": "+انرژی"},
+		{"id": "falafel", "name": "ساندویچ فلافل (بیرون‌بر)", "price": 12000, "food": 35, "desc": "در کیف"},
+		{"id": "doogh", "name": "دوغ (بیرون‌بر)", "price": 5000, "food": 6, "drink": 40, "desc": "در کیف"},
 	],
 	"clothes": [
 		{"id": "s_red", "name": "تی‌شرت قرمز", "price": 25000, "shirt": "bf1f1f", "item": "tshirt"},
@@ -85,15 +91,18 @@ const SHOP_ITEMS := {
 		{"id": "p_khaki", "name": "شلوار کرم", "price": 35000, "pants": "a08a60"},
 	],
 	"phone": [
-		{"id": "smart", "name": "گوشی هوشمند گلکسی", "desc": "نقشه کوچک روی صفحه فعال می‌شود", "price": 180000},
-		{"id": "sim", "name": "شارژ سیم‌کارت", "price": 5000},
-		{"id": "hands", "name": "هندزفری", "price": 25000},
+		{"id": "smart", "name": "گوشی هوشمند گلکسی", "desc": "نقشهٔ کوچک روی صفحه فعال می‌شود", "price": 180000},
+		{"id": "sim", "name": "شارژ سیم‌کارت", "desc": "+۳۰ پیامک برای مخاطب‌ها", "price": 5000},
+		{"id": "sim_big", "name": "بستهٔ شارژ بزرگ", "desc": "+۱۵۰ پیامک (ارزان‌تر)", "price": 20000},
 	],
 	"hospital": [
 		{"id": "heal", "name": "درمان کامل", "desc": "سلامتی به ۱۰۰ برمی‌گردد", "price": 8000},
+		{"id": "medkit", "name": "جعبه کمک‌های اولیه", "desc": "در کیف؛ +۴۰ سلامتی هر جا لازم شد", "price": 15000},
+		{"id": "painkiller", "name": "قرص مسکن", "desc": "در کیف؛ +۱۵ سلامتی", "price": 4000},
 	],
 	"hostel": [
 		{"id": "bed", "name": "یک شب اقامت", "desc": "امشب اینجا می‌خوابی و صبح همین‌جا بیدار می‌شوی", "price": 12000},
+		{"id": "week", "name": "اجارهٔ هفتگی", "desc": "۷ شب، با تخفیف؛ آشپزخانه و یخچال هم مال توست", "price": 70000},
 	],
 }
 
@@ -779,7 +788,7 @@ func _interact(kind: String) -> void:
 		"school":
 			_school_menu()
 		"hostel_bed":
-			if GameState.hostel_paid_day == _night_id():
+			if GameState.has_room(_night_id()):
 				_ask_sleep("hostel")
 			else:
 				hud.show_toast("اول باید در پذیرش هزینه یک شب را بدهی.")
@@ -793,7 +802,8 @@ func _buy(it: Dictionary, kind: String) -> void:
 	if not GameState.pay(int(it.price), it.name):
 		return
 	log_tx("خرید " + it.name + "  -" + GameState.fa_money(int(it.price)))
-	if kind == "supermarket" and Items.is_consumable(str(it.id)):
+	var to_bag: bool = Items.is_consumable(str(it.id)) and (kind in ["supermarket", "hospital"] or str(it.get("desc", "")).contains("کیف"))
+	if to_bag:
 		# v3: groceries go into the bag; eat them later with the «خوردن» button
 		GameState.give(str(it.id))
 		hud.show_toast(it.name + " در کیفت گذاشته شد.")
@@ -806,6 +816,10 @@ func _buy(it: Dictionary, kind: String) -> void:
 			hud.show_toast("نوش جان! " + it.name + " خوردی.")
 		if it.has("drink"):
 			GameState.thirst = clamp(GameState.thirst + float(it.drink), 0.0, 100.0)
+			if not it.has("food"):
+				hud.show_toast("نوش جان! " + it.name)
+		if it.has("energy"):
+			GameState.energy = clamp(GameState.energy + float(it.energy), 0.0, 100.0)
 	if it.has("item"):
 		GameState.own(it.item)
 		GameState.appearance[Dresser.SLOT_KEYS[Wardrobe.item(it.item)[0]][0]] = it.item
@@ -821,14 +835,20 @@ func _buy(it: Dictionary, kind: String) -> void:
 		"smart":
 			GameState.phone_model = "smart"
 			GameState.send_message("موبایل پارسیان", "گوشی جدیدت مبارک! نقشه کوچک گوشه صفحه فعال شد.")
-		"sim":
-			GameState.send_message("همراه اول", "شارژ سیم‌کارت شما با موفقیت انجام شد.")
+		"sim", "sim_big":
+			var add := 30 if it.id == "sim" else 150
+			GameState.sim_credit += add
+			GameState.send_message("همراه اول", "شارژ شد: " + GameState.fa_num(add) + " پیامک. موجودی: " + GameState.fa_num(GameState.sim_credit))
 		"heal":
 			GameState.health = 100.0
 			hud.show_toast("درمان شدی. سلامتی کامل شد.")
 		"bed":
 			GameState.hostel_paid_day = _night_id()
-			hud.show_toast("تخت امشب رزرو شد. برو کنار تخت‌ها و «خوابیدن» را بزن.")
+			hud.show_toast("تخت امشب رزرو شد. از در «اتاق خواب» برو و «خوابیدن» را بزن.")
+		"week":
+			GameState.hostel_paid_until = _night_id() + 6
+			GameState.hostel_paid_day = _night_id()
+			hud.show_toast("۷ شب اجاره کردی. اتاق خواب و آشپزخانه تا یک هفته مال توست.")
 	hud.close_menu()
 	if kind != "hostel" and kind != "hospital":
 		hud.open_menu(_shop_title(kind), "", SHOP_ITEMS[kind], _buy.bind(kind))
@@ -874,7 +894,7 @@ func go_to_sleep(forced: bool, where := "") -> void:
 		return
 	sleeping = true
 	if where == "":
-		where = "hostel" if GameState.hostel_paid_day == _night_id() else "bus"
+		where = "hostel" if GameState.has_room(_night_id()) else "bus"
 	var msg := "از خستگی خوابت برد..." if forced else "خوابیدی..."
 	hud.do_fade(func():
 		if player.vehicle:
@@ -1229,9 +1249,12 @@ func _update_v3(delta: float) -> void:
 		match str(Items.def(h).get("kind", "")):
 			"food": use_lbl = "خوردن"
 			"drink": use_lbl = "نوشیدن"
+			"med": use_lbl = "مصرف"
 			"phone": use_lbl = "گوشی"
 			"wallet": use_lbl = "کیف پول"
 	hud.set_button("use", use_lbl != "", use_lbl)
+	var use_icons := {"خوردن": "eat", "نوشیدن": "drop", "مصرف": "plus", "گوشی": "phone", "کیف پول": "cash"}
+	hud.set_icon("use", str(use_icons.get(use_lbl, "eat")))
 	hud.set_button("stow", h != "" and not in_car, "در کیف")
 	hud.update_combat(weapons.ammo_text() if gun else "", gun or (weap and player.aiming))
 	if not GameState.ui_blocking and not sleeping:
@@ -1345,7 +1368,7 @@ func stow_item(silent := false) -> void:
 func use_held() -> void:
 	var id := GameState.held
 	match str(Items.def(id).get("kind", "")):
-		"food", "drink":
+		"food", "drink", "med":
 			if _eating:
 				return
 			_eating = true
@@ -1368,7 +1391,11 @@ func consume_item(id: String) -> bool:
 	GameState.eat(float(d.get("food", 0)))
 	GameState.thirst = clamp(GameState.thirst + float(d.get("drink", 0)), 0.0, 100.0)
 	GameState.energy = clamp(GameState.energy + float(d.get("energy", 0)), 0.0, 100.0)
-	hud.show_toast("نوش جان! " + Items.name_fa(id))
+	if d.get("kind", "") == "med":
+		GameState.health = clamp(GameState.health + float(d.get("heal", 0)), 0.0, 100.0)
+		hud.show_toast(Items.name_fa(id) + " — سلامتی: " + GameState.fa_num(int(GameState.health)))
+	else:
+		hud.show_toast("نوش جان! " + Items.name_fa(id))
 	if GameState.held == id and GameState.count(id) <= 0:
 		stow_item(true)
 	return true
@@ -1393,7 +1420,7 @@ func sit_on(pr: Prop) -> void:
 	hud.show_toast("نشستی. برای بلند شدن «بلند شو» را بزن.")
 
 func sleep_in_bed(_pr: Prop) -> void:
-	if GameState.hostel_paid_day == _night_id():
+	if GameState.has_room(_night_id()):
 		_ask_sleep("hostel")
 	else:
 		hud.show_toast("این تخت مال مسافرخانه است؛ اول در پذیرش هزینه یک شب را بده.")

@@ -821,7 +821,7 @@ func open_status(tab := "info") -> void:
 			body.add_child(_row("شغل", job + " — انتخاب شغل", true, func(): open_jobs()))
 			body.add_child(_row("سفرهای اسنپ", GameState.fa_num(GameState.snap_rides)))
 			body.add_child(_row("روز زندگی", GameState.fa_num(GameState.day)))
-			body.add_child(_row("محل خواب امشب", "مسافرخانه" if GameState.hostel_paid_day == (main._night_id() if main else -9) else "نیمکت ایستگاه"))
+			body.add_child(_row("محل خواب امشب", "مسافرخانه" if GameState.has_room(main._night_id() if main else -9) else "نیمکت ایستگاه"))
 			body.add_child(_row("محل زندگی", "محلهٔ چنار، تهران"))
 		"skills":
 			body.add_child(_row("آیین‌نامه رانندگی", "قبول" if GameState.theory_passed else "هنوز نه"))
@@ -969,33 +969,93 @@ func _console() -> void:
 		g.add_child(b)
 
 # ------------------------------------------------------------ generic menu (shops)
+## v0.4 shop sheet: wallet chip, shopkeeper line in a speech bubble, products as a 2-column grid of
+## cards (icon tile, name, short description, gold price pill, big buy button), RTL throughout.
+static func item_icon(id: String) -> Array:
+	var food := ["bread", "cheese", "beans", "puff", "chips", "apple", "falafel", "koobideh", "joojeh", "ghormeh"]
+	var drink := ["water", "milk", "juice", "doogh", "chai", "tea"]
+	if id in food: return ["bread" if id in ["bread", "cheese", "beans", "puff", "chips", "apple"] else "eat", Color("#D98B2B")]
+	if id in drink: return ["drop", Color("#3B8FD9")]
+	if id in ["heal", "medkit", "painkiller"]: return ["plus", Color("#DC4A3E")]
+	if id in ["smart", "sim", "sim_big"]: return ["phone" if id == "smart" else "chat", Color("#5B6EE1")]
+	if id in ["bed", "week"]: return ["bed", Color("#8A5A3C")]
+	if id.begins_with("ammo"): return ["reload", Color("#6B6B6B")]
+	if Items.def(id).get("kind", "") == "weapon": return ["aim", Color("#4A4A4A")]
+	if id.begins_with("s_") or id.begins_with("p_"): return ["shirt", Color("#3FA66B")]
+	return ["bag", Color("#E9A93A")]
+
 func open_menu(title: String, subtitle: String, items: Array, on_buy: Callable) -> void:
-	var body := _open_sheet(title, "bag")
+	var body := _open_sheet(title, "cart")
+	var top := UiKit.hrow(10)
+	top.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	body.add_child(top)
 	if subtitle != "":
-		body.add_child(UiKit.lbl(subtitle, 20, UiKit.CREAM_DIM))
-	body.add_child(UiKit.lbl("موجودی: " + GameState.fa_money(GameState.money), 20, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true))
+		var bub := PanelContainer.new()
+		bub.add_theme_stylebox_override("panel", UiKit.sb(Color(0.24, 0.18, 0.15, 1), 18, 14, UiKit.LINE, 1))
+		bub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bub.add_child(UiKit.lbl(subtitle, 19, UiKit.CREAM_DIM))
+		top.add_child(bub)
+	else:
+		var sp := Control.new()
+		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(sp)
+	var wal := PanelContainer.new()
+	wal.add_theme_stylebox_override("panel", UiKit.sb(Color(0.1, 0.075, 0.065, 1), 22, 14, UiKit.GOLD.darkened(0.3), 2))
+	var wr := UiKit.hrow(6)
+	wr.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	var wic := UiIcon.new("cash", UiKit.GOLD)
+	wic.custom_minimum_size = Vector2(30, 30)
+	wr.add_child(wic)
+	var cash_only: bool = items.size() > 0 and str(items[0].get("button", "")) == "خرید نقدی"
+	wr.add_child(UiKit.lbl(GameState.fa_money(GameState.cash if cash_only else GameState.money), 20, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true))
+	wal.add_child(wr)
+	top.add_child(wal)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(grid)
 	for it in items:
 		var p := PanelContainer.new()
-		p.add_theme_stylebox_override("panel", UiKit.sb(Color(0.2, 0.15, 0.13, 0.95), 22, 16, UiKit.LINE, 1))
-		body.add_child(p)
+		p.add_theme_stylebox_override("panel", UiKit.sb(Color(0.21, 0.16, 0.135, 0.97), 22, 14, UiKit.LINE, 1))
+		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		p.custom_minimum_size = Vector2(0, 118)
+		grid.add_child(p)
 		var row := UiKit.hrow(12)
 		row.layout_direction = Control.LAYOUT_DIRECTION_RTL
 		p.add_child(row)
+		var ii := item_icon(str(it.get("id", "")))
+		var tile := UiIcon.new(ii[0], Color.WHITE)
+		tile.bg = (ii[1] as Color)
+		tile.bg_radius = 18
+		tile.custom_minimum_size = Vector2(72, 72)
+		tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if it.has("color"):
-			var sw := ColorRect.new()
-			sw.color = Color.html(it.color)
-			sw.custom_minimum_size = Vector2(36, 36)
-			sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			row.add_child(sw)
-		var nm := UiKit.lbl(it.name + ("\n" + it.desc if it.has("desc") else ""), 22, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true)
-		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(nm)
-		var price := UiKit.lbl(GameState.fa_money(it.price) if it.price > 0 else "", 20, UiKit.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
-		price.custom_minimum_size = Vector2(170, 0)
-		row.add_child(price)
-		var b := UiKit.btn(it.get("button", "خرید"), func(): on_buy.call(it), 22, "red")
-		b.custom_minimum_size = Vector2(120, 54)
-		row.add_child(b)
+			tile.bg = Color.html(it.color)
+		row.add_child(tile)
+		var col := UiKit.vcol(4)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(col)
+		col.add_child(UiKit.lbl(it.name, 21, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+		if it.has("desc"):
+			col.add_child(UiKit.lbl(it.desc, 16, UiKit.CREAM_DIM))
+		var brow := UiKit.hrow(8)
+		brow.layout_direction = Control.LAYOUT_DIRECTION_RTL
+		col.add_child(brow)
+		if int(it.price) > 0:
+			var pp := PanelContainer.new()
+			pp.add_theme_stylebox_override("panel", UiKit.sb(Color(0.95, 0.72, 0.25, 0.16), 14, 10, UiKit.GOLD.darkened(0.2), 1))
+			pp.add_child(UiKit.lbl(GameState.fa_money(int(it.price)), 17, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true))
+			pp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			brow.add_child(pp)
+		var spc := Control.new()
+		spc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		brow.add_child(spc)
+		var b := UiKit.btn(it.get("button", "خرید"), func(): on_buy.call(it), 19, "red")
+		b.custom_minimum_size = Vector2(104, 50)
+		brow.add_child(b)
 
 func close_menu() -> void:
 	if menu_panel:
@@ -1379,7 +1439,7 @@ func _bag_items_into(body: VBoxContainer) -> void:
 		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(nm)
 		if Items.is_consumable(id):
-			var e := UiKit.btn("نوشیدن" if d.get("kind", "") == "drink" else "خوردن", func():
+			var e := UiKit.btn({"drink": "نوشیدن", "med": "مصرف"}.get(d.get("kind", ""), "خوردن"), func():
 				close_menu()
 				main.consume_item(id)
 				main._play_eat_anim(), 19, "gold")
@@ -1611,7 +1671,7 @@ func _app_chat(i: int) -> void:
 			p.add_child(t)
 			phone_content.add_child(p)
 			m.read = true
-	phone_content.add_child(UiKit.lbl("پیام بفرست:", 18, UiKit.CREAM_DIM))
+	phone_content.add_child(UiKit.lbl("پیام بفرست (شارژ: " + GameState.fa_num(GameState.sim_credit) + " پیامک):", 18, UiKit.CREAM_DIM))
 	for q in ["سلام، خوبی؟", "کجایی؟", "یه کمکی می‌کنی؟"]:
 		var b := UiKit.btn(q, func(): _send_chat(i, q), 20, "chip")
 		b.custom_minimum_size = Vector2(0, 52)
@@ -1619,6 +1679,10 @@ func _app_chat(i: int) -> void:
 
 func _send_chat(i: int, q: String) -> void:
 	var c: Array = CONTACTS[i]
+	if GameState.sim_credit <= 0:
+		show_toast("شارژ سیم‌کارت تمام شده؛ از «موبایل پارسیان» شارژ بخر.")
+		return
+	GameState.sim_credit -= 1
 	var mine := {"from": "من → " + c[0], "text": q, "day": GameState.day, "time": GameState.clock_text(), "read": true}
 	GameState.messages.push_front(mine)
 	_app_chat(i)

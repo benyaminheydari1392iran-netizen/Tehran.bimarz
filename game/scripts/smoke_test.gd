@@ -180,9 +180,12 @@ func smoke(part1 := false) -> void:
 	await wait(1.3)
 	ok("water: hold + drink animation raises thirst ring", GameState.thirst > 70.0 and GameState.held == "", "thirst=%.0f" % GameState.thirst)
 	m.hud.close_menu()
-	GameState.money = 21000
-	m._buy(m.SHOP_ITEMS["restaurant"][3], "restaurant")
-	ok("restaurant buy", GameState.money == 46000 - 25000 - 12000, str(GameState.money))
+	GameState.money = 50000
+	GameState.hunger = 20.0
+	var fal0 := GameState.count("falafel")
+	m._buy(m.SHOP_ITEMS["restaurant"][4], "restaurant")
+	m._buy(m.SHOP_ITEMS["restaurant"][0], "restaurant")
+	ok("restaurant buy: takeaway to bag + eat in", GameState.money == 50000 - 12000 - 35000 and GameState.count("falafel") == fal0 + 1 and GameState.hunger > 80.0, str(GameState.money))
 	GameState.money = 300000
 	m._buy(m.SHOP_ITEMS["phone"][0], "phone")
 	ok("phone shop: smartphone bought", GameState.phone_model == "smart")
@@ -559,6 +562,23 @@ func _go_to_prop(p: Prop, back := 1.0) -> void:
 
 func smoke_v3() -> void:
 	GameState.wanted = 0
+	# v0.4 shop audit: every item has an effect
+	GameState.money = 3000000
+	GameState.health = 40.0
+	m._buy(m.SHOP_ITEMS["hospital"][1], "hospital")
+	ok("hospital sells a medkit into the bag", GameState.count("medkit") == 1)
+	m.consume_item("medkit")
+	ok("medkit heals +40", GameState.health >= 79.0, "health=%d" % GameState.health)
+	var sc0 := GameState.sim_credit
+	m._buy(m.SHOP_ITEMS["phone"][1], "phone")
+	ok("SIM top-up adds message credit", GameState.sim_credit == sc0 + 30)
+	m._buy(m.SHOP_ITEMS["restaurant"][4], "restaurant")
+	ok("kebab shop takeaway falafel goes to the bag", GameState.count("falafel") >= 1)
+	m._buy(m.SHOP_ITEMS["hostel"][1], "hostel")
+	ok("inn weekly rent covers 7 nights", GameState.has_room(m._night_id()) and GameState.has_room(m._night_id() + 6) and not GameState.has_room(m._night_id() + 7))
+	GameState.hostel_paid_until = -1
+	GameState.hostel_paid_day = -1
+	m.hud.close_menu()
 	GameState.money = 3000000
 	# creator: start button on screen at 1280x720
 	m.hud.open_creation(func(_l): pass, func(_l): pass)
@@ -625,6 +645,12 @@ func smoke_v3() -> void:
 			if ba.grow(-0.002).intersects((boxes_f[b] as AABB).grow(-0.002)):
 				overl += 1
 	ok("fridge stock packed without overlaps", boxes_f.size() >= 8 and overl == 0 and outside == 0, "items=%d overlaps=%d outside=%d" % [boxes_f.size(), overl, outside])
+	# v0.4: groceries from the bag can be stored in the fridge
+	GameState.give("milk", 2)
+	var milk0 := int(GameState.fridge.get("milk", 0))
+	ok("fridge offers 'store groceries'", "store" in m.hud.context_actions() or fr.actions(m).any(func(a): return a[0] == "store"))
+	m.do_prop_action(fr, "store")
+	ok("store moves bag food into the fridge", GameState.count("milk") == 0 and int(GameState.fridge.get("milk", 0)) == milk0 + 2)
 	GameState.fridge["bread"] = 2
 	m.do_prop_action(fr, "take_bread")
 	await frames(3)
