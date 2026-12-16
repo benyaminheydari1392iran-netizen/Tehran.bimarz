@@ -98,6 +98,10 @@ const SHOP_ITEMS := {
 }
 
 func _ready() -> void:
+	if Network.is_server_mode():
+		# dedicated server: the Network autoload already listens; no city, HUD or graphics here
+		print("[server] تهران بی‌مرز dedicated server, protocol ", Network.PROTOCOL)
+		return
 	var args := OS.get_cmdline_user_args()
 	var auto := "smoke" in args or "shots" in args
 	_setup_input()
@@ -109,11 +113,14 @@ func _ready() -> void:
 		hud.show_splash()
 		for i in 3:
 			await get_tree().process_frame
+	hud.set_splash_progress(18, "در حال بارگذاری فونت‌ها و نقشه…")
+	if not auto:
+		await get_tree().create_timer(0.4).timeout
 	city = City.new()
 	city.name = "City"
 	add_child(city)
 	city.build()
-	hud.set_splash_progress(55)
+	hud.set_splash_progress(55, "در حال چیدن خیابان‌ها و مغازه‌ها…")
 	if not auto:
 		await get_tree().process_frame
 	npcs = NPCs.new()
@@ -125,7 +132,7 @@ func _ready() -> void:
 	_optimize(city)
 	_make_pickup_points()
 	_make_target_beam()
-	hud.set_splash_progress(85)
+	hud.set_splash_progress(85, "در حال آوردن مردم و ماشین‌ها…")
 	map_markers = {
 		"school": Vector3(0, 0, -12), "super": Vector3(-8, 0, 12), "phone": Vector3(10, 0, 12),
 		"rest": Vector3(-70, 0, -12), "clothes": Vector3(-50, 0, -12), "hospital": Vector3(60, 0, 12),
@@ -145,16 +152,21 @@ func _ready() -> void:
 	player.teleport(city.points["bus"], city.points["bus_yaw"])
 	Net.world = self
 	Net.local_player = player
+	_online_hook()
 	hud.minimap.main = self
 	if auto:
+		print("MAIN ready msec ", Time.get_ticks_msec())
+		if "shots" in args:
+			add_child(load("res://tools_dev/fps_probe.gd").new())
 		var t = load("res://scripts/smoke_test.gd").new()
 		add_child(t)
 		t.run(self, args)
 		return
-	hud.set_splash_progress(100)
+	hud.set_splash_progress(100, "در حال چیدن شهر…")
 	_start_menu_camera()
-	await get_tree().create_timer(0.6).timeout
+	await get_tree().create_timer(0.8).timeout
 	hud.hide_splash()
+	await hud.splash_done
 	hud.open_main_menu(GameState.has_save(), _continue_game, _new_game)
 	player.pitch = -0.12
 
@@ -423,6 +435,7 @@ func _begin_after_creation() -> void:
 		GameState.tutorial_step = 1
 		playing = true
 		save_now(false)
+		Network.update_profile(GameState.player_name, GameState.appearance)
 	, "روز اول — ایستگاه اتوبوس\nبا ۵۰٬۰۰۰ تومان در جیب از خواب بیدار شدی...")
 	get_tree().create_timer(4.0).timeout.connect(func(): hud.show_tip("به تهران بی‌مرز خوش آمدی، " + GameState.player_name + "!\nاین آموزش قدم‌به‌قدم سیستم‌های بازی را نشانت می‌دهد. هدف فعلی همیشه بالای صفحه نوشته شده."))
 
@@ -435,6 +448,7 @@ func _continue_game() -> void:
 		p = city.points["bus"]
 	player.teleport(p + Vector3(0, 0.3, 0), 0.0)
 	playing = true
+	Network.update_profile(GameState.player_name, GameState.appearance)
 	if GameState.tutorial_step <= 0:
 		GameState.tutorial_step = 1
 	hud.show_toast("بازی بارگذاری شد — روز " + GameState.fa_num(GameState.day))
@@ -470,6 +484,7 @@ func _process(delta: float) -> void:
 	if player == null or hud == null:
 		return
 	_update_menu_camera(delta)
+	_update_online(delta)
 	_update_env(delta)
 	hud.refresh_status()
 	_face_shopkeepers()
@@ -810,6 +825,7 @@ func _on_wardrobe_done(look: Dictionary, cost: int, d) -> void:
 		GameState.own(id)
 	GameState.appearance = look
 	player.model.apply_appearance(GameState.appearance)
+	Network.update_profile(GameState.player_name, GameState.appearance)
 	hud.close_menu()
 	hud.show_toast("لباس جدید پوشیدی!" if cost > 0 else "لباس عوض شد.")
 	save_now(false)
@@ -1514,3 +1530,73 @@ func take_photo() -> String:
 	img.save_png(p)
 	_tip_once("photo", "عکس گرفتی! همه عکس‌ها در «گالری» گوشی هستند.")
 	return p
+
+
+# ============================================================ v3: experimental online (Network autoload)
+## Other players: peer id -> Humanoid with a name label. Only position, rotation, animation
+## state and outfit are synced; money, items, jobs and everything else stay local.
+var remote := {}
+
+func _online_hook() -> void:
+	Network.player_joined.connect(_on_remote_joined)
+	Network.player_left.connect(_on_remote_left)
+	Network.snapshot_received.connect(_on_snapshot)
+	Network.status_changed.connect(func(t): if hud: hud.on_online_status(t))
+
+func _on_remote_joined(id: int, pname: String, look: Dictionary) -> void:
+	var h: Humanoid = remote.get(id, null)
+	if h == null:
+		h = Humanoid.new()
+		h.name = "Remote_%d" % id
+		add_child(h)
+		var lbl := Label3D.new()
+		lbl.name = "NameLabel"
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lbl.position = Vector3(0, 2.15, 0)
+		lbl.font_size = 44
+		lbl.outline_size = 10
+		lbl.modulate = Color(1, 0.95, 0.65)
+		lbl.no_depth_test = true
+		lbl.fixed_size = false
+		h.add_child(lbl)
+		remote[id] = h
+		h.position = city.points["bus"] if city else Vector3.ZERO
+	h.apply_appearance(Humanoid.normalize(look))
+	(h.get_node("NameLabel") as Label3D).text = pname
+	h.set_meta("pname", pname)
+
+func _on_remote_left(id: int) -> void:
+	if remote.has(id):
+		hud.show_toast(str(remote[id].get_meta("pname", "بازیکن")) + " از شهر رفت")
+		remote[id].queue_free()
+		remote.erase(id)
+
+func _on_snapshot(states: Dictionary) -> void:
+	for id in states:
+		var h: Humanoid = remote.get(id, null)
+		if h == null:
+			continue
+		var st: Array = states[id]
+		h.set_meta("target", st[0])
+		h.set_meta("tyaw", float(st[1]))
+		h.walk_speed = float(st[2])
+		var fl: int = int(st[3]) if st.size() > 3 else 0
+		h.sitting = fl & Network.FLAG_SIT != 0
+		h.driving = fl & Network.FLAG_DRIVE != 0
+		h.visible = fl & Network.FLAG_HIDDEN == 0
+
+func _update_online(delta: float) -> void:
+	if not Network.is_active():
+		return
+	for id in remote:
+		var h: Humanoid = remote[id]
+		if h.has_meta("target"):
+			var t: Vector3 = h.get_meta("target")
+			h.position = t if h.position.distance_to(t) > 12.0 else h.position.lerp(t, min(1.0, 10.0 * delta))
+			h.rotation.y = lerp_angle(h.rotation.y, float(h.get_meta("tyaw")), min(1.0, 10.0 * delta))
+	if player:
+		var fl := 0
+		if player.sit_prop != null: fl |= Network.FLAG_SIT
+		if player.vehicle != null: fl |= Network.FLAG_DRIVE
+		if not playing: fl |= Network.FLAG_HIDDEN
+		Network.set_local_state(player.global_position, player.model.global_rotation.y, player.model.walk_speed, fl)

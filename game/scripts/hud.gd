@@ -124,50 +124,28 @@ func _icon_button(icon: String, cb: Callable, label := "", sz := Vector2(66, 66)
 	return b
 
 # ------------------------------------------------------------ splash (red loader)
+signal splash_done
+
 func show_splash() -> void:
-	splash = Control.new()
-	splash.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(splash)
-	var bg := ColorRect.new()
-	bg.color = UiKit.RED
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	splash.add_child(bg)
-	var vs := get_viewport().get_visible_rect().size
-	var logo := TextureRect.new()
-	logo.texture = UiKit.logo_tex()
-	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	logo.size = Vector2(min(560.0, vs.x * 0.5), min(400.0, vs.y * 0.52))
-	logo.position = Vector2(vs.x / 2 - logo.size.x / 2, vs.y * 0.12)
-	splash.add_child(logo)
-	var tag := UiKit.lbl("یک شهر · هزار زندگی", 30, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
-	tag.position = Vector2(0, logo.position.y + logo.size.y + 6)
-	tag.size = Vector2(vs.x, 44)
-	splash.add_child(tag)
-	splash_bar = ProgressBar.new()
-	splash_bar.show_percentage = false
-	splash_bar.position = Vector2(vs.x / 2 - 180, vs.y - 110)
-	splash_bar.size = Vector2(360, 12)
-	splash_bar.add_theme_stylebox_override("background", UiKit.sb(Color(0.45, 0.12, 0.1, 0.7), 8, 0))
-	splash_bar.add_theme_stylebox_override("fill", UiKit.sb(UiKit.CREAM, 8, 0))
-	splash.add_child(splash_bar)
-	var sub := UiKit.lbl("در حال ساختن محلهٔ چنار...", 20, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER)
-	sub.position = Vector2(0, vs.y - 92)
-	sub.size = Vector2(vs.x, 34)
-	splash.add_child(sub)
+	var l := Loader.new()
+	l.name = "Loader"
+	splash = l
+	root.add_child(l)
 
-func set_splash_progress(v: float) -> void:
-	if splash_bar:
-		splash_bar.value = v
+func set_splash_progress(v: float, text := "") -> void:
+	if splash is Loader:
+		(splash as Loader).set_progress(v, text)
 
+## Starts the city reveal (the 3D flyover must already be running) and emits splash_done.
 func hide_splash() -> void:
 	if splash == null:
+		splash_done.emit.call_deferred()
 		return
-	var s := splash
-	splash = null
-	var tw := create_tween()
-	tw.tween_property(s, "modulate:a", 0.0, 0.5)
-	tw.tween_callback(s.queue_free)
+	var s := splash as Loader
+	s.finished.connect(func():
+		splash = null
+		splash_done.emit())
+	s.reveal()
 
 # ------------------------------------------------------------ HUD: profile chip + rings + top buttons
 func _build_status() -> void:
@@ -449,7 +427,7 @@ func _input(event: InputEvent) -> void:
 # ------------------------------------------------------------ per-frame
 func refresh_status() -> void:
 	var in_menus := main_menu != null or creation_panel != null or splash != null
-	joystick.visible = not GameState.ui_blocking
+	joystick.visible = not GameState.ui_blocking and not in_menus
 	var show_hud := not in_menus and not phone_panel.visible
 	chip.visible = show_hud
 	for r in rings.values():
@@ -460,7 +438,7 @@ func refresh_status() -> void:
 	for c in side_btns.values():
 		c.visible = show_hud and not GameState.ui_blocking and GameState.in_vehicle == null
 	objective_panel.visible = objective_lbl.text != "" and not in_menus
-	if GameState.ui_blocking or phone_panel.visible:
+	if GameState.ui_blocking or phone_panel.visible or in_menus:
 		for k in buttons:
 			buttons[k].visible = false
 	_refresh_v3(show_hud)
@@ -620,18 +598,7 @@ func _settings_into(box: VBoxContainer) -> void:
 	box.add_child(UiKit.btn("ذخیره بازی", func(): main.save_now(), 22))
 	box.add_child(UiKit.btn("تغییر دوربین (اول‌شخص/سوم‌شخص)", func(): main.player.toggle_camera(), 20))
 	box.add_child(UiKit.btn("گرافیک بالا/پایین (برای گوشی‌های ضعیف)", func(): main.toggle_gfx(), 20))
-	box.add_child(UiKit.lbl("چندنفره محلی (آزمایشی — فقط جای بازیکن‌ها در یک وای‌فای؛ بخش آنلاین هنوز آماده نیست)", 18, Color(1, 0.65, 0.45)))
-	var st := UiKit.lbl("وضعیت: " + ("فعال" if Net.active else "آفلاین"), 18)
-	box.add_child(st)
-	box.add_child(UiKit.btn("میزبان شو", func(): st.text = Net.host(), 20))
-	var ip := LineEdit.new()
-	ip.placeholder_text = "192.168.1.5"
-	ip.text_direction = Control.TEXT_DIRECTION_LTR
-	box.add_child(ip)
-	box.add_child(UiKit.btn("اتصال به میزبان", func(): st.text = Net.join(ip.text), 20))
-	box.add_child(UiKit.btn("قطع اتصال", func(): Net.leave(); st.text = "آفلاین", 20))
-	if not Net.status_changed.is_connected(_net_status):
-		Net.status_changed.connect(_net_status)
+	box.add_child(UiKit.btn("آنلاین (آزمایشی)", open_online, 20, "gold"))
 	box.add_child(UiKit.btn("بازی جدید (پاک کردن ذخیره)", func(): main.new_game_confirm(), 20))
 
 func _net_status(t: String) -> void:
@@ -1030,7 +997,7 @@ func open_main_menu(has_save: bool, on_continue: Callable, on_new: Callable) -> 
 	tag.position = Vector2(logo.position.x, logo.position.y + logo.size.y)
 	tag.size = Vector2(logo.size.x, 40)
 	main_menu.add_child(tag)
-	var ver := UiKit.lbl("نسخه ۰٫۲ — تک‌نفره (بخش آنلاین بزودی)", 18, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	var ver := UiKit.lbl("نسخه ۰٫۳ — تک‌نفره + آنلاین آزمایشی", 18, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_CENTER)
 	ver.position = Vector2(logo.position.x, tag.position.y + 40)
 	ver.size = Vector2(logo.size.x, 30)
 	main_menu.add_child(ver)
@@ -1082,6 +1049,9 @@ func _build_auth_card(has_save: bool) -> void:
 	var gb := UiKit.btn(guest_txt, _auth_guest, 22, "outline")
 	gb.custom_minimum_size = Vector2(0, 56)
 	v.add_child(gb)
+	var ob := UiKit.btn("آنلاین (آزمایشی)" + ("  ● وصل" if Network.is_active() else ""), open_online, 20, "chip")
+	ob.custom_minimum_size = Vector2(0, 50)
+	v.add_child(ob)
 
 func _field(v: VBoxContainer, label: String, secret: bool) -> LineEdit:
 	v.add_child(UiKit.lbl(label, 18, UiKit.CREAM_DIM))
@@ -1220,6 +1190,7 @@ func _build_v3() -> void:
 	root.add_child(crosshair)
 	ammo_lbl = UiKit.lbl("", 30, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
 	ammo_lbl.name = "Ammo"
+	ammo_lbl.text_direction = Control.TEXT_DIRECTION_LTR
 	ammo_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	ammo_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
 	ammo_lbl.add_theme_constant_override("outline_size", 6)
@@ -1265,7 +1236,7 @@ func _refresh_v3(show_hud: bool) -> void:
 		stars.queue_redraw()
 	# keep the context row just above the buttons whatever its height
 	var vs := get_viewport().get_visible_rect().size
-	ctx_box.position.y = vs.y - 130 - ctx_box.size.y
+	ctx_box.position.y = vs.y - 24 - ctx_box.size.y
 
 ## Context actions for the prop the player stands next to: [[id, label], ...]
 func set_context(acts: Array, cb: Callable) -> void:
@@ -1376,6 +1347,8 @@ var _cg := {}
 func open_console_game(on_done: Callable) -> void:
 	close_console_game()
 	close_menu()
+	tip_panel.visible = false
+	_tip_queue.clear()
 	GameState.ui_blocking = true
 	var vs := get_viewport().get_visible_rect().size
 	console_panel = Control.new()
@@ -1386,18 +1359,23 @@ func open_console_game(on_done: Callable) -> void:
 	bg.color = Color(0.03, 0.04, 0.1, 0.94)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	console_panel.add_child(bg)
-	var head := UiKit.hrow(12)
-	head.layout_direction = Control.LAYOUT_DIRECTION_RTL
-	head.position = Vector2(30, 18)
-	head.size = Vector2(vs.x - 60, 60)
-	console_panel.add_child(head)
-	var title := UiKit.lbl("شکار ستاره", 30, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(title)
-	var info := UiKit.lbl("", 26, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
-	info.custom_minimum_size = Vector2(380, 0)
-	head.add_child(info)
-	head.add_child(UiKit.btn("خروج", func(): _console_end(true), 22, "red"))
+	var title := UiKit.lbl("شکار ستاره", 32, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true)
+	title.position = Vector2(vs.x - 430, 20)
+	title.size = Vector2(400, 50)
+	console_panel.add_child(title)
+	var info := UiKit.lbl("", 28, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
+	info.autowrap_mode = TextServer.AUTOWRAP_OFF
+	info.position = Vector2(vs.x / 2 - 220, 22)
+	info.size = Vector2(440, 50)
+	console_panel.add_child(info)
+	var ex := UiKit.btn("خروج", func(): _console_end(true), 22, "red")
+	ex.position = Vector2(30, 18)
+	ex.size = Vector2(130, 56)
+	console_panel.add_child(ex)
+	var hint := UiKit.lbl("روی ستاره‌ها بزن!", 20, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_CENTER)
+	hint.position = Vector2(0, vs.y - 50)
+	hint.size = Vector2(vs.x, 36)
+	console_panel.add_child(hint)
 	var star := Button.new()
 	star.custom_minimum_size = Vector2(96, 96)
 	star.size = Vector2(96, 96)
@@ -1553,3 +1531,40 @@ func _send_chat(i: int, q: String) -> void:
 	GameState.send_message(c[0], replies[randi() % replies.size()])
 	if phone_panel.visible and phone_title.text == c[0]:
 		_app_chat(i)
+
+
+# ---------------------------------------------------------------- experimental online sheet
+var _online_status: Label
+var _online_addr: LineEdit
+
+func on_online_status(t: String) -> void:
+	if _online_status and is_instance_valid(_online_status):
+		_online_status.text = "وضعیت: " + t
+	show_toast(t)
+
+func open_online() -> void:
+	var body := _open_sheet("آنلاین (آزمایشی)", "phone")
+	body.add_child(UiKit.lbl("فقط جای بازیکن‌ها، حرکت و لباس‌شان همگام می‌شود؛ پول، وسایل و کارها هنوز روی گوشی خودت است. بازی تک‌نفره همیشه بدون اینترنت کار می‌کند.", 18, Color(1, 0.7, 0.5)))
+	_online_status = UiKit.lbl("وضعیت: " + Network.last_status, 21, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true)
+	body.add_child(_online_status)
+	if Network.is_active():
+		body.add_child(UiKit.lbl("بازیکن‌های آنلاین: " + GameState.fa_num(max(1, Network.online_count())), 20))
+	var hb := UiKit.btn("میزبان شو (همین وای‌فای، پورت ۷۸۶۰)", func():
+		Network.host_game(GameState.player_name, GameState.appearance), 22, "red")
+	hb.custom_minimum_size = Vector2(0, 60)
+	body.add_child(hb)
+	body.add_child(UiKit.lbl("یا وصل شو به یک سرور:", 19, UiKit.CREAM_DIM))
+	_online_addr = LineEdit.new()
+	_online_addr.text = ""
+	_online_addr.placeholder_text = "ws://192.168.1.5:7860  یا  wss://USERNAME-SPACENAME.hf.space"
+	_online_addr.text_direction = Control.TEXT_DIRECTION_LTR
+	_online_addr.custom_minimum_size = Vector2(0, 58)
+	_online_addr.add_theme_font_size_override("font_size", 20)
+	body.add_child(_online_addr)
+	var jb := UiKit.btn("وصل شو", func():
+		Network.connect_to(_online_addr.text, GameState.player_name, GameState.appearance), 22, "gold")
+	jb.custom_minimum_size = Vector2(0, 60)
+	body.add_child(jb)
+	var lb := UiKit.btn("قطع اتصال (برگشت به تک‌نفره)", func(): Network.disconnect_from_server(), 20, "outline")
+	lb.custom_minimum_size = Vector2(0, 54)
+	body.add_child(lb)

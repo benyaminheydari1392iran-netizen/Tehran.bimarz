@@ -222,6 +222,8 @@ static func items_for(slot: String, gender: String) -> Array:
 	for id in ITEMS:
 		var it: Array = ITEMS[id]
 		if it[0] == slot and (it[5] == "" or it[5] == gender):
+			if gender == "m" and is_long(id):
+				continue        # long robe-like coats are worn only by women (and by roles in role_look)
 			out.append(id)
 	return out
 

@@ -21,7 +21,15 @@ func frames(n: int) -> void:
 func run(main_node, args: Array) -> void:
 	m = main_node
 	await frames(5)
-	if "v2" in args:
+	var v3g := ""
+	for a in args:
+		if str(a).begins_with("v3"):
+			v3g = str(a)
+	if "netclient" in args:
+		await net_client(args)
+	elif v3g != "":
+		await shots_v3(v3g)
+	elif "v2" in args:
 		await shots_v2()
 	elif "shots" in args:
 		var g := "all"
@@ -29,8 +37,10 @@ func run(main_node, args: Array) -> void:
 			if str(a).begins_with("g"):
 				g = str(a)
 		await shots(g)
+	elif "part2" in args:
+		await smoke_part2()
 	else:
-		await smoke()
+		await smoke("part1" in args)
 	get_tree().quit()
 
 func _start() -> void:
@@ -42,7 +52,15 @@ func _start() -> void:
 	m.playing = true
 	GameState.tutorial_step = 1
 
-func smoke() -> void:
+func smoke_part2() -> void:
+	_start()
+	GameState.money = 3000000
+	await wait(1.0)
+	await smoke_v3()
+	await smoke_online_local()
+	_summary()
+
+func smoke(part1 := false) -> void:
 	_start()
 	await wait(1.5)
 	var p: Vector3 = m.player.global_position
@@ -127,7 +145,7 @@ func smoke() -> void:
 		if not (k is Humanoid) or k._meshes.size() < 30:
 			keeper_ok = false
 	ok("shopkeepers are modular characters", keeper_ok and m.city.shopkeepers.size() >= 7)
-	var acc_name := "smoke_%d" % (Time.get_ticks_msec() % 100000)
+	var acc_name := "smoke_%d_%d" % [Time.get_ticks_msec(), randi() % 1000000]
 	var e1 := GameState.register_account(acc_name, "1234pw")
 	GameState.use_account("")
 	var e2 := GameState.login_account(acc_name, "1234pw")
@@ -221,7 +239,9 @@ func smoke() -> void:
 	m.injure(150, "test")
 	await wait(3.5)
 	ok("injury respawns in hospital", m.player.global_position.distance_to(m.city.points["hospital"]) < 2.5 and GameState.health > 0)
-	await smoke_v3()
+	if not part1:
+		await smoke_v3()
+		await smoke_online_local()
 	# day/night
 	GameState.minutes = 22 * 60.0
 	m._env_t = 0
@@ -253,6 +273,9 @@ func smoke() -> void:
 			cnt[k] = cnt.get(k, 0) + 1
 		stack.append_array(nd.get_children())
 	print("INFO renderables in scene: ", mi, "  ", cnt, "  lamps: ", m.city.lamp_lights.size())
+	_summary()
+
+func _summary() -> void:
 	var passed := 0
 	for r in results:
 		if r[1]:
@@ -261,7 +284,10 @@ func smoke() -> void:
 	GameState.delete_save()
 
 func _snap(name: String) -> void:
-	await frames(8)
+	if not "tip" in name and m.hud.tip_panel:
+		m.hud._tip_queue.clear()
+		m.hud.tip_panel.visible = false
+	await frames(4)
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(shot_dir + name + ".png")
 	print("shot ", name, "  draw_calls=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
@@ -531,6 +557,27 @@ func smoke_v3() -> void:
 	var ph := Items.make("phone")
 	ok("hand items use Blender GLBs (phone, pistol, sangak)", ph.get_child_count() > 0 and AssetHook.path_for("item", "phone_mid") != "" and AssetHook.path_for("item", "weapon_pistol") != "" and AssetHook.path_for("item", "food_sangak") != "")
 	ph.free()
+	# job uniforms
+	var cop_ok := false
+	for pp in m.npcs.police:
+		var lk: Dictionary = pp.h.look
+		if lk.get("top", "") == "uniform" or lk.get("jacket", "") == "uniformmanteau":
+			cop_ok = true
+	ok("police NPCs wear the new uniform", cop_ok)
+	var uni := 0
+	for w in m.npcs.walkers:
+		if w.h.look.get("role", "") != "":
+			uni += 1
+	ok("street has uniformed pedestrians", uni >= 4, "uniformed=%d" % uni)
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	var long_m := 0
+	for i in 300:
+		var lk2: Dictionary = Humanoid.normalize(Humanoid.random_look(r, 0.0))
+		if Wardrobe.is_long(str(lk2.jacket)):
+			long_m += 1
+	ok("random male looks never get long coats", long_m == 0)
+	ok("uniforms listed in the wardrobe", "policecap" in Wardrobe.items_for("hat", "m") and "scrubs" in Wardrobe.items_for("top", "f") and Wardrobe.ROLE_OUTFITS.size() == 21)
 	# kitchen: fridge -> toaster -> toast
 	var fr := _prop("fridge")
 	await _go_to_prop(fr, 1.0)
@@ -694,3 +741,252 @@ func smoke_v3() -> void:
 	await frames(2)
 	ok("wallet sheet shows card + cash", m.hud.menu_panel != null)
 	m.hud.close_menu()
+
+
+# ---------------------------------------------------------------- v3 screenshot tour
+func shots_v3(g: String) -> void:
+	shot_dir = "/workspace/output/tehran-bimarz-screenshots/v3/"
+	DirAccess.make_dir_recursive_absolute(shot_dir)
+	print("T start ", Time.get_ticks_msec())
+	if g == "v3" or g == "v3a":
+		await _v3a()
+	if g == "v3" or g == "v3b":
+		await _v3_setup()
+		await _v3b()
+	if g == "v3" or g == "v3c":
+		await _v3_setup()
+		await _v3c()
+	if g == "v3" or g == "v3d":
+		await _v3_setup()
+		await _v3d()
+	if g == "v3" or g == "v3f":
+		await _v3_setup()
+		GameState.give("bread", 2)
+		GameState.give("water")
+		GameState.cash = 120000
+		await _v3f()
+	if g == "v3" or g == "v3e":
+		await _v3_setup()
+		await _v3e()
+
+func _v3a() -> void:
+	GameState.delete_save()
+	m.hud.show_splash()
+	m.hud.set_splash_progress(62, "در حال چیدن خیابان‌ها و مغازه‌ها…")
+	await wait(1.6)
+	await _snap("01_loader")
+	m._start_menu_camera()
+	m.hud.hide_splash()
+	await wait(1.4)
+	await _snap("02_loader_city_reveal")
+	await m.hud.splash_done
+	m.hud.open_main_menu(false, func(): pass, func(): pass)
+	await wait(0.5)
+	await _snap("03_login_card")
+	m.hud._close_main_menu()
+	m._new_game()
+	await wait(0.8)
+	await _snap("04_creator_start_button")
+
+func _v3_setup() -> void:
+	if m.hud.creation_panel:
+		m.hud.creation_panel.queue_free()
+		m.hud.creation_panel = null
+	m.stop_menu_camera()
+	_start()
+	GameState.ui_blocking = false
+	GameState.money = 3000000
+	GameState.minutes = 11 * 60.0
+	await wait(0.3)
+
+func _v3b() -> void:
+	# HUD on the street with uniformed NPCs
+	m.player.teleport(Vector3(-30.0, City.SLAB + 0.1, 9.0), 0)
+	m.player.yaw = PI * 0.55
+	m.player.pitch = -0.12
+	await wait(1.0)
+	await _snap("05_hud_street_uniformed_npcs")
+	# close-up line-up of job uniforms
+	var base := Vector3(-24.0, City.SLAB, 14.5)
+	var roles := ["police", "traffic", "doctor", "nurse", "chef", "firefighter", "courier", "construction", "mechanic", "soldier"]
+	var r := RandomNumberGenerator.new()
+	r.seed = 3
+	var line := []
+	for i in roles.size():
+		var h := Humanoid.new()
+		m.add_child(h)
+		h.apply_appearance(Wardrobe.role_look(roles[i], r))
+		h.position = base + Vector3(i * 0.85 - 3.8, 0, 0)
+		h.rotation.y = PI
+		line.append(h)
+	m.player.teleport(base + Vector3(0, 0.1, -4.2), 0)
+	m.player.model.visible = false
+	m.player.yaw = PI
+	m.player.pitch = -0.05
+	await wait(1.0)
+	await _snap("06_job_uniforms_lineup")
+	for h in line:
+		h.queue_free()
+	m.player.model.visible = true
+
+func _v3c() -> void:
+	# kitchen
+	var fr := _prop("fridge")
+	await _go_to_prop(fr, 1.6)
+	m.player.yaw = fr.global_rotation.y + 0.5
+	m.player.pitch = -0.25
+	m.do_prop_action(fr, "open")
+	await wait(1.0)
+	await _snap("07_kitchen_fridge_open_tip")
+	m.do_prop_action(fr, "take_bread")
+	var ts := _prop("toaster")
+	await _go_to_prop(ts, 1.0)
+	m.player.yaw = ts.global_rotation.y + 0.3
+	m.do_prop_action(ts, "insert")
+	m.do_prop_action(ts, "press")
+	await wait(1.0)
+	await _snap("08_kitchen_toaster")
+	var tv := _prop("tv")
+	m.do_prop_action(tv, "tv")
+	m.sit_on(_prop("sofa"))
+	await wait(1.0)
+	await _snap("09_lounge_sofa_tv")
+	m.player.stand_up()
+	m.open_console_game(_prop("console"))
+	await wait(0.6)
+	await _snap("10_console_game")
+	m.hud._console_end(true)
+
+func _v3d() -> void:
+	# gun alley
+	m.atm_withdraw(500000)
+	m.atm_withdraw(500000)
+	m.player.teleport(m.city.points["gun_dealer"] + Vector3(0, 0.1, -1.4), 0)
+	m.player.yaw = PI
+	m.player.pitch = -0.15
+	await wait(0.6)
+	m.open_gun_shop()
+	await wait(0.5)
+	await _snap("11_gun_dealer_shop")
+	m._buy_gun({"id": "pistol"})
+	m.hud.close_menu()
+	m._buy_gun({"id": "ammo_pistol"})
+	m.hud.close_menu()
+	var tg := _prop("target")
+	m.player.teleport(Vector3(tg.global_position.x + 6.0, City.SLAB + 0.1, tg.global_position.z), 0)
+	m.player.set_aim(true)
+	var to: Vector3 = tg.global_position + Vector3(0, 1.25, 0) - m.player.camera.global_position
+	m.player.yaw = atan2(-to.x, -to.z)
+	m.player.pitch = 0.0
+	await wait(0.8)
+	m.weapons.trigger()
+	await frames(2)
+	await _snap("12_gun_alley_aim_crosshair_ammo")
+	m.player.set_aim(false)
+	m.weapons._crime(2)
+	await wait(1.5)
+	await _snap("13_wanted_stars_police")
+	GameState.wanted = 0
+	m.npcs.call_off_police()
+	m.stow_item(true)
+	# phone UI
+	m.hud.toggle_phone()
+	await wait(0.4)
+	await _snap("14_phone_home")
+	m.hud._app_bank()
+	await wait(0.3)
+	await _snap("15_phone_bank_wallet")
+	m.hud.toggle_phone()
+
+func _v3f() -> void:
+	m.hud.toggle_phone()
+	m.hud._app_contacts()
+	m.hud._send_chat(0, "سلام، خوبی؟")
+	await wait(1.6)
+	await _snap("16_phone_chat")
+	m.hud.toggle_phone()
+	m.hud.open_wallet()
+	await wait(0.3)
+	await _snap("17_wallet")
+	m.hud.close_menu()
+	m.hud.open_bag()
+	await wait(0.3)
+	await _snap("18_bag_inventory")
+	m.hud.close_menu()
+
+func _v3e() -> void:
+	# car with open door
+	var car: Car = m.cars[1]
+	m.player.teleport(car.global_position + car.global_transform.basis.x * 3.5 + car.global_transform.basis.z * 2.5 + Vector3(0, 0.2, 0), 0)
+	var to2: Vector3 = car.global_position - m.player.global_position
+	m.player.yaw = atan2(-to2.x, -to2.z)
+	m.player.pitch = -0.2
+	for d in car.doors:
+		car.swing_door(d, true, 0.2)
+	await wait(0.8)
+	await _snap("19_car_doors_open")
+	m.player.teleport(Vector3(-30.0, City.SLAB + 0.1, -2.0), 0)
+	m.player.yaw = PI / 2
+	m.player.pitch = -0.1
+	await wait(1.0)
+	await _snap("20_traffic_blender_cars")
+	m.hud.open_online()
+	await wait(0.3)
+	await _snap("21_online_experimental_sheet")
+	m.hud.close_menu()
+
+
+# ---------------------------------------------------------------- online (experimental)
+func smoke_online_local() -> void:
+	ok("offline by default (no network peer)", not Network.is_active() and m.remote.is_empty())
+	Network.connect_to("ws://127.0.0.1:7999", "تست", GameState.appearance)
+	await wait(3.0)
+	ok("failed connect: clear message, no crash, back offline", not Network.is_active() and Network.last_status.contains("ناموفق"), Network.last_status)
+	Network.connect_to("", "تست", {})
+	ok("empty address rejected with a message", not Network.is_active() and Network.last_status.contains("آدرس"))
+	ok("address normalisation", Network.normalize_url("192.168.1.5") == "ws://192.168.1.5:7860" and Network.normalize_url("abc-def.hf.space") == "wss://abc-def.hf.space" and Network.normalize_url("ws://1.2.3.4:7860") == "ws://1.2.3.4:7860")
+	var e := Network.host_game("میزبان", GameState.appearance, 7861)
+	await wait(0.3)
+	ok("host (listen server) starts inside the game", e == OK and Network.hosting and Network.players.has(1), Network.last_status)
+	Network.disconnect_from_server()
+	await frames(2)
+	ok("leave online -> single-player again", not Network.is_active())
+
+## Headless client used by tools_dev/net_smoke.sh: connect, walk, check that the other client is visible.
+func net_client(args: Array) -> void:
+	var nm := "A"
+	var url := "ws://127.0.0.1:7860"
+	for a in args:
+		if str(a).begins_with("name="): nm = str(a).substr(5)
+		if str(a).begins_with("url="): url = str(a).substr(4)
+	_start()
+	GameState.player_name = "بازیکن-" + nm
+	GameState.appearance["shirt"] = "bf1f1f" if nm == "A" else "1f6fa8"
+	m.player.teleport(m.city.points["bus"] + Vector3(2.0 if nm == "A" else -2.0, 0, 0), 0)
+	var err: int
+	if "nethost" in args:
+		err = Network.host_game(GameState.player_name, GameState.appearance)
+	else:
+		err = Network.connect_to(url, GameState.player_name, GameState.appearance)
+	print("NET ", nm, " connect err=", err)
+	var seen := false
+	var moved := false
+	var other_name := ""
+	var other_shirt := ""
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 40000:
+		await wait(0.5)
+		m.hud.joystick.value = Vector2(0, 1) if int((Time.get_ticks_msec() - t0) / 2000) % 2 == 0 else Vector2(0, -1)
+		for id in m.remote:
+			var h: Humanoid = m.remote[id]
+			other_name = str(h.get_meta("pname", ""))
+			other_shirt = str(h.look.get("shirt", ""))
+			if other_name.begins_with("بازیکن-") and other_name != GameState.player_name:
+				seen = true
+				if h.has_meta("target") and h.walk_speed > 0.1:
+					moved = true
+		if seen and moved and Time.get_ticks_msec() - t0 > 12000:
+			break
+	m.hud.joystick.value = Vector2.ZERO
+	print("NETRESULT ", nm, " online=", Network.is_online() or Network.hosting, " seen=", seen, " moved=", moved, " other=", other_name, " shirt=", other_shirt, " remotes=", m.remote.size())
+	Network.disconnect_from_server()
