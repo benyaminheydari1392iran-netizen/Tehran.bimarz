@@ -1236,6 +1236,25 @@ func _v4_ui() -> void:
 	await wait(0.5)
 	await _snap("16_ui_bag")
 	m.hud.close_menu()
+	# phone apps
+	for ap in ["_app_messages", "_app_snap", "_app_bank", "_app_settings", "_app_contacts", "_app_gallery"]:
+		if m.hud.has_method(ap):
+			if not m.hud.phone_panel.visible:
+				m.hud.toggle_phone()
+			await wait(0.3)
+			m.hud.call(ap)
+			await wait(0.5)
+			await _snap("30" + ap)
+			if m.hud.phone_panel.visible:
+				m.hud.toggle_phone()
+			await wait(0.3)
+	# other shop menus
+	for sk in ["restaurant", "clothes", "hospital", "hostel", "phone"]:
+		m._interact(sk)
+		await wait(0.5)
+		await _snap("40_shop_" + sk)
+		m.hud.close_menu()
+		await wait(0.2)
 	# more sheets for the UI audit
 	for d in [["open_status", "18_ui_status"], ["open_map", "19_ui_map"], ["open_game_menu", "20_ui_game_menu"],
 			["open_wallet", "21_ui_wallet"], ["open_atm", "22_ui_atm"], ["open_jobs", "23_ui_jobs"]]:

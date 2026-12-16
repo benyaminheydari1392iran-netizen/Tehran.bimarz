@@ -673,10 +673,29 @@ func _phone_home() -> void:
 		cell.add_child(b)
 		cell.add_child(UiKit.lbl(a[0], 17, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true))
 
+## Empty-state block used by phone apps: big tinted icon, title, hint, optional action.
+func _empty_state(icon: String, col: Color, title: String, hint: String, action := "", cb = null) -> Control:
+	var v := UiKit.vcol(10)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.custom_minimum_size = Vector2(0, 300)
+	var ic := UiIcon.new(icon, Color.WHITE)
+	ic.bg = col
+	ic.bg_radius = 36
+	ic.custom_minimum_size = Vector2(96, 96)
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(ic)
+	v.add_child(UiKit.lbl(title, 24, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true))
+	v.add_child(UiKit.lbl(hint, 18, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_CENTER))
+	if action != "" and cb != null:
+		var b := UiKit.btn(action, cb, 21, "gold")
+		b.custom_minimum_size = Vector2(0, 58)
+		v.add_child(b)
+	return v
+
 func _app_messages() -> void:
 	_clear_phone("پیام‌ها")
 	if GameState.messages.is_empty():
-		phone_content.add_child(UiKit.lbl("پیامی نداری.", 22))
+		phone_content.add_child(_empty_state("chat", Color("#3FA66B"), "پیامی نداری", "پیام‌های دوستان و کارفرماها اینجا می‌آید."))
 	for m in GameState.messages:
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", UiKit.sb(Color(0.2, 0.15, 0.13, 1), 20, 14))
@@ -694,7 +713,13 @@ func _app_messages() -> void:
 func _app_snap() -> void:
 	_clear_phone("اسنپ — راننده")
 	if not GameState.has_license:
-		phone_content.add_child(UiKit.lbl("برای کار با اسنپ اول باید گواهینامه رانندگی بگیری.\nبرو آموزشگاه رانندگی ایمان (شمال خیابان اصلی).", 22))
+		phone_content.add_child(_empty_state("car", Color("#2FB36B"), "اول گواهینامه بگیر",
+			"برای کار با اسنپ گواهینامهٔ پایه ۳ لازم است. آموزشگاه ایمان شمال خیابان ولیعصر است.",
+			"مسیریابی به آموزشگاه", func():
+				if main:
+					main.set_target(main.map_markers["school"])
+				toggle_phone()
+				show_toast("مسیر آموزشگاه روی نقشه سبز شد")))
 		return
 	var online: bool = main.snap_online if main else false
 	phone_content.add_child(UiKit.lbl("وضعیت: " + ("آنلاین — منتظر مسافر" if online else "آفلاین"), 24, UiKit.GREEN if online else UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_RIGHT, true))
@@ -706,15 +731,30 @@ func _app_snap() -> void:
 
 func _app_bank() -> void:
 	_clear_phone("بانک ملی · کیف پول")
-	phone_content.add_child(UiKit.lbl("موجودی کارت", 20, UiKit.CREAM_DIM))
-	phone_content.add_child(UiKit.lbl(GameState.fa_money(GameState.money), 36, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true))
-	phone_content.add_child(UiKit.lbl("پول نقد در کیف: " + GameState.fa_money(GameState.cash), 22, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
-	phone_content.add_child(UiKit.lbl("پول نقد را از عابربانک بگیر؛ دکه‌ها و فروشندهٔ کوچه فقط نقد می‌گیرند.", 17, UiKit.CREAM_DIM))
-	phone_content.add_child(UiKit.lbl("درآمد از اسنپ: " + GameState.fa_money(GameState.snap_earned), 20))
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UiKit.grad_sb(Color("#2346A8"), Color("#122663"), 24, 18))
+	phone_content.add_child(card)
+	var cv := UiKit.vcol(2)
+	card.add_child(cv)
+	cv.add_child(UiKit.lbl("موجودی کارت", 18, Color(0.85, 0.9, 1.0)))
+	var amt := UiKit.lbl(GameState.fa_money(GameState.money), 34, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true)
+	amt.autowrap_mode = TextServer.AUTOWRAP_OFF
+	cv.add_child(amt)
+	var pan := UiKit.lbl("۶۰۳۷ ۹۹۷۱ •••• ۱۳۹۲", 18, Color(0.85, 0.9, 1.0), HORIZONTAL_ALIGNMENT_LEFT)
+	pan.text_direction = Control.TEXT_DIRECTION_LTR   # card numbers read left-to-right even in Persian
+	cv.add_child(pan)
+	phone_content.add_child(_row("نقد در کیف", GameState.fa_money(GameState.cash)))
+	phone_content.add_child(_row("درآمد اسنپ", GameState.fa_money(GameState.snap_earned)))
+	phone_content.add_child(UiKit.lbl("دکه‌ها و فروشندهٔ کوچه فقط نقد می‌گیرند؛ نقد را از عابربانک بگیر.", 16, UiKit.CREAM_DIM))
 	phone_content.add_child(UiKit.lbl("تراکنش‌ها", 20, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
-	if main:
+	if main == null or main.transactions.is_empty():
+		phone_content.add_child(UiKit.lbl("هنوز تراکنشی نداری.", 17, UiKit.CREAM_DIM))
+	elif main:
 		for t in main.transactions.slice(0, 12):
-			phone_content.add_child(UiKit.lbl(t, 18, UiKit.CREAM_DIM))
+			var tp := PanelContainer.new()
+			tp.add_theme_stylebox_override("panel", UiKit.sb(Color(0.2, 0.15, 0.13, 0.9), 14, 10))
+			tp.add_child(UiKit.lbl(t, 17, UiKit.CREAM))
+			phone_content.add_child(tp)
 
 func _app_map() -> void:
 	_clear_phone("نقشه محله")
@@ -1775,7 +1815,7 @@ func _app_gallery() -> void:
 	files.sort()
 	files.reverse()
 	if files.is_empty():
-		phone_content.add_child(UiKit.lbl("هنوز عکسی نگرفته‌ای. از اپ «دوربین» عکس بگیر.", 20))
+		phone_content.add_child(_empty_state("camera", Color("#5B6EE1"), "گالری خالیه", "با اپ دوربین از شهر عکس بگیر.", "باز کردن دوربین", func(): _app_camera()))
 		return
 	var g := GridContainer.new()
 	g.columns = 2
@@ -1804,11 +1844,12 @@ const CONTACTS := [
 func _app_contacts() -> void:
 	_clear_phone("مخاطب‌ها")
 	phone_content.add_child(UiKit.lbl("بازی هنوز آفلاین است؛ مخاطب‌ها پاسخ خودکار می‌دهند.", 17, UiKit.CREAM_DIM))
+	var cols := [Color("#E9A93A"), Color("#D9483B"), Color("#2FB36B"), Color("#5B6EE1"), Color("#6B7280")]
+	var hints := ["دوست", "خانواده", "پشتیبانی", "آموزشگاه رانندگی", "تعمیرگاه"]
 	for i in CONTACTS.size():
 		var c: Array = CONTACTS[i]
-		var b := UiKit.btn(c[0], func(): _app_chat(i), 22)
-		b.custom_minimum_size = Vector2(0, 60)
-		phone_content.add_child(b)
+		var idx := i
+		phone_content.add_child(_menu_row("person", cols[i % cols.size()], c[0], hints[i % hints.size()], func(): _app_chat(idx)))
 
 func _app_chat(i: int) -> void:
 	var c: Array = CONTACTS[i]
