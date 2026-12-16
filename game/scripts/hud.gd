@@ -152,7 +152,12 @@ func _build_status() -> void:
 	var p := PanelContainer.new()
 	p.name = "Status"
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_theme_stylebox_override("panel", UiKit.grad_sb(UiKit.RED, UiKit.RED_D, 40, 10))
+	# v0.4: dark glass profile card with a red avatar ring and a gold money line
+	var csb := UiKit.sb(Color(0.12, 0.085, 0.075, 0.86), 40, 10, Color(0.86, 0.29, 0.24, 0.85), 2)
+	csb.shadow_color = Color(0, 0, 0, 0.35)
+	csb.shadow_size = 6
+	csb.shadow_offset = Vector2(0, 3)
+	p.add_theme_stylebox_override("panel", csb)
 	root.add_child(p)
 	chip = p
 	var h := UiKit.hrow(10)
@@ -160,9 +165,9 @@ func _build_status() -> void:
 	p.add_child(h)
 	var av := PanelContainer.new()
 	av.custom_minimum_size = Vector2(58, 58)
-	av.add_theme_stylebox_override("panel", UiKit.sb(UiKit.CREAM, 29, 0, Color(1, 1, 1, 0.6), 2))
+	av.add_theme_stylebox_override("panel", UiKit.grad_sb(UiKit.RED, UiKit.RED_D, 29, 0))
 	h.add_child(av)
-	avatar_lbl = UiKit.lbl("؟", 28, UiKit.RED, HORIZONTAL_ALIGNMENT_CENTER, true)
+	avatar_lbl = UiKit.lbl("؟", 28, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
 	avatar_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	avatar_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	av.add_child(avatar_lbl)
@@ -173,9 +178,16 @@ func _build_status() -> void:
 	chip_name.autowrap_mode = TextServer.AUTOWRAP_OFF
 	chip_name.clip_text = true
 	v.add_child(chip_name)
-	status_lbl = UiKit.lbl("", 18, Color(1, 0.93, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
+	var mrow := UiKit.hrow(6)
+	mrow.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	v.add_child(mrow)
+	var mic := UiIcon.new("cash", UiKit.GOLD)
+	mic.custom_minimum_size = Vector2(24, 24)
+	mrow.add_child(mic)
+	status_lbl = UiKit.lbl("", 18, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true)
 	status_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
-	v.add_child(status_lbl)
+	status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mrow.add_child(status_lbl)
 	# need rings
 	var defs := [["health", "heart", UiKit.RED], ["hunger", "bread", UiKit.ORANGE], ["thirst", "drop", UiKit.BLUE], ["energy", "bolt", UiKit.YELLOW]]
 	for d in defs:
@@ -232,7 +244,7 @@ func _build_objective() -> void:
 	st.custom_minimum_size = Vector2(30, 30)
 	st.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(st)
-	objective_lbl = UiKit.lbl("", 21, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true)
+	objective_lbl = UiKit.lbl("", 19, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true)
 	objective_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(objective_lbl)
 	objective_panel.visible = false
@@ -449,13 +461,16 @@ func _layout() -> void:
 	top_btns["map"].position = Vector2(88, 14)
 	top_btns["phone"].position = Vector2(162, 14)
 	clock_chip.position = Vector2(236, 14)
-	clock_chip.size = Vector2(170, 66)
+	clock_chip.size = Vector2(205, 66)
 	side_btns["bag"].position = Vector2(48, vs.y - 400)
 	side_btns["status"].position = Vector2(140, vs.y - 400)
 	speed_lbl.position = Vector2(vs.x / 2 - 140, vs.y - 74)
 	speed_lbl.size = Vector2(280, 50)
-	objective_panel.position = Vector2(vs.x / 2 - 280, 14)
-	objective_panel.size = Vector2(560, 0)
+	# objective sits between the clock chip and the profile card (they overlapped before v0.4)
+	var ol: float = clock_chip.position.x + clock_chip.size.x + 12.0
+	var orr: float = vs.x - 316 - 12.0
+	objective_panel.position = Vector2(ol, 14)
+	objective_panel.size = Vector2(max(300.0, orr - ol), 0)
 	tip_panel.position = Vector2(vs.x / 2 - 300, vs.y * 0.2)
 	tip_panel.size = Vector2(600, 0)
 	notif_lbl.position = Vector2(vs.x / 2 - 320, 84)
@@ -612,28 +627,43 @@ func _phone_home() -> void:
 	_clear_phone("گوشی " + ("هوشمند" if GameState.phone_model == "smart" else "ساده"))
 	phone_content.add_child(UiKit.lbl(GameState.clock_text(), 54, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true))
 	phone_content.add_child(UiKit.lbl("روز " + GameState.fa_num(GameState.day) + " · محلهٔ چنار", 20, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_CENTER))
+	# v0.4: real app icons (squircle tile + vector glyph + name), 3 per row, unread badge on Messages
 	var g := GridContainer.new()
-	g.columns = 2
+	g.columns = 3
 	g.layout_direction = Control.LAYOUT_DIRECTION_RTL
-	g.add_theme_constant_override("h_separation", 10)
-	g.add_theme_constant_override("v_separation", 10)
+	g.add_theme_constant_override("h_separation", 14)
+	g.add_theme_constant_override("v_separation", 14)
+	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	phone_content.add_child(g)
 	var apps := [
-		["پیام‌ها" + ((" (" + GameState.fa_num(GameState.unread_count()) + ")") if GameState.unread_count() > 0 else ""), _app_messages, Color(0.2, 0.55, 0.33)],
-		["اسنپ", _app_snap, Color(0.12, 0.62, 0.38)],
-		["بانک و کیف پول", _app_bank, Color(0.18, 0.32, 0.6)],
-		["نقشه", _app_map, Color(0.62, 0.38, 0.12)],
-		["دوربین", _app_camera, Color(0.25, 0.25, 0.3)],
-		["گالری", _app_gallery, Color(0.55, 0.22, 0.45)],
-		["مخاطب‌ها", _app_contacts, Color(0.15, 0.45, 0.55)],
-		["تنظیمات", _app_settings, Color(0.32, 0.28, 0.26)],
+		["پیام‌ها", _app_messages, Color("#2E9D5B"), "chat", GameState.unread_count()],
+		["اسنپ", _app_snap, Color("#13B26B"), "car", 0],
+		["بانک", _app_bank, Color("#2F5FB3"), "cash", 0],
+		["نقشه", _app_map, Color("#D07B22"), "map", 0],
+		["دوربین", _app_camera, Color("#3A3A44"), "camera", 0],
+		["گالری", _app_gallery, Color("#A8367F"), "star", 0],
+		["مخاطب‌ها", _app_contacts, Color("#1F7F92"), "person", 0],
+		["تنظیمات", _app_settings, Color("#5B524D"), "gear", 0],
 	]
 	for a in apps:
-		var b := UiKit.btn(a[0], a[1], 22)
-		b.custom_minimum_size = Vector2(176, 104)
-		b.add_theme_stylebox_override("normal", UiKit.sb(a[2], 26))
-		b.add_theme_stylebox_override("hover", UiKit.sb(a[2].lightened(0.1), 26))
-		g.add_child(b)
+		var cell := UiKit.vcol(4)
+		cell.custom_minimum_size = Vector2(110, 0)
+		g.add_child(cell)
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(84, 84)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var top_c: Color = a[2]
+		b.add_theme_stylebox_override("normal", UiKit.grad_sb(top_c.lightened(0.12), top_c.darkened(0.18), 24, 0))
+		b.add_theme_stylebox_override("hover", UiKit.grad_sb(top_c.lightened(0.2), top_c.darkened(0.1), 24, 0))
+		b.add_theme_stylebox_override("pressed", UiKit.sb(top_c.darkened(0.25), 24, 0))
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		b.pressed.connect(a[1])
+		var ic := UiIcon.new(a[3], Color.WHITE)
+		ic.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ic.badge = int(a[4])
+		b.add_child(ic)
+		cell.add_child(b)
+		cell.add_child(UiKit.lbl(a[0], 17, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true))
 
 func _app_messages() -> void:
 	_clear_phone("پیام‌ها")

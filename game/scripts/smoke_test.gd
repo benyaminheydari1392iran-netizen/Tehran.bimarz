@@ -276,9 +276,11 @@ func smoke(part1 := false) -> void:
 	GameState.money = 1
 	ok("load game restores state", GameState.load_game() and GameState.money == saved_money and GameState.has_license)
 	# LAN host (experimental)
-	var t: String = Net.host()
-	ok("experimental LAN host starts", Net.active, t)
-	Net.leave()
+	# v0.4: the old ENet `Net` autoload was removed (it fought with `Network` over the same
+	# SceneTree multiplayer peer); the WebSocket `Network` host is the only online path.
+	var herr: int = Network.host_game("تست", GameState.appearance)
+	ok("experimental online host starts (WebSocket 7860)", herr == OK and Network.is_active(), str(herr))
+	Network.disconnect_from_server(false)
 	var mi := 0
 	var cnt := {}
 	var stack: Array = [m]
@@ -1095,7 +1097,7 @@ func shots_v4(g: String) -> void:
 	if m.player.has_method("set_sprint"): m.player.set_sprint(true)
 	var sm: Node3D = m.city.get_node_or_null("Shop_supermarket")
 	if sm:
-		m.player.teleport(sm.global_transform * Vector3(-9.0 + 2.2, 0.3, -4.2), sm.global_rotation.y)
+		m.player.teleport(sm.global_transform * Vector3(-9.0 + 2.2, 0.3, -1.0), sm.global_rotation.y)
 		m.player.yaw = sm.global_rotation.y + PI
 	await wait(1.0)
 	await _snap("02_hud_shop_prompt")
@@ -1104,7 +1106,7 @@ func shots_v4(g: String) -> void:
 	# 3. mosque
 	var mq: Node3D = m.city.get_node_or_null("Mosque")
 	var mp := mq.global_position if mq else Vector3(0, 0.15, -69)
-	_free_cam(mp + Vector3(14, 6, 26), mp + Vector3(0, 7, 0))
+	_free_cam(mp + Vector3(11, 4.5, 15), mp + Vector3(0, 8, -5))
 	await wait(0.8)
 	await _snap("03_mosque")
 	_free_cam(mp + Vector3(-4, 2.2, 16), mp + Vector3(0, 6, 0), 70)
@@ -1151,6 +1153,33 @@ func shots_v4(g: String) -> void:
 			await wait(0.4)
 			await _snap("11_home_fridge_open")
 			break
+	# 8. inn / home: kitchen + living room and bedroom
+	var hs: Node3D = m.city.get_node_or_null("Shop_hostel")
+	if hs:
+		var ht := hs.global_transform
+		_free_cam(ht * Vector3(-0.6, 2.4, -4.4), ht * Vector3(-4.5, 0.6, -9.0), 80)
+		await wait(0.5)
+		await _snap("12_home_kitchen_living")
+		_free_cam(ht * Vector3(0.6, 2.4, -4.4), ht * Vector3(4.0, 0.4, -10.5), 80)
+		await wait(0.5)
+		await _snap("13_home_bedroom")
 	_player_cam()
 	m.player.model.visible = true
+	# 9. UI sheets: shop menu, phone home, bag
+	m.player.teleport(Vector3(-30.0, City.SLAB + 0.1, 9.0), 0)
+	await wait(0.6)
+	m._interact("supermarket")
+	await wait(0.6)
+	await _snap("14_ui_shop_menu")
+	m.hud.close_menu()
+	m.hud.toggle_phone()
+	await wait(0.6)
+	await _snap("15_ui_phone_home")
+	m.hud.toggle_phone()
+	GameState.give("bread", 2)
+	GameState.give("medkit")
+	m.hud.open_bag()
+	await wait(0.5)
+	await _snap("16_ui_bag")
+	m.hud.close_menu()
 	print("v4 shots done -> ", shot_dir)

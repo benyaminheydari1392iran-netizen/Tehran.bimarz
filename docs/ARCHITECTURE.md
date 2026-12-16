@@ -11,7 +11,7 @@
 ```
                     ┌──────────────────────────────┐
    autoload ──────► │ GameState (game_state.gd)    │  وضعیت بازیکن، پول، نیازها، کیف، ذخیره
-                    │ Net       (net.gd)           │  LAN آزمایشی (ENet)
+                    │ Network   (network.gd)       │  آنلاین آزمایشی (WebSocket 7860)
                     └──────────────┬───────────────┘
                                    │ (همه می‌خوانند/می‌نویسند)
  Main.tscn ──► Main (main.gd) ─────┼──────────────────────────────────────────┐
@@ -40,7 +40,7 @@
 | نام | فایل | نقش |
 |---|---|---|
 | `GameState` | `scripts/game_state.gd` | **منبع حقیقت** برای همهٔ وضعیت بازیکن: نام، ظاهر (`appearance`)، پول بانکی (`money`) و نقد (`cash`)، روز و ساعت، `hunger/thirst/energy/health`، گواهینامه، کیف (`inventory`)، آیتم در دست (`held`)، مهمات، ستاره‌های پلیس (`wanted`)، محتوای یخچال، پیام‌ها، tipهای دیده‌شده. همچنین حساب‌های محلی و ذخیره/بارگذاری. |
-| `Net` | `scripts/net.gd` | شبکهٔ **آزمایشی LAN** با ENet روی پورت `24680`، حداکثر ۸ نفر. فقط موقعیت/ظاهر را همگام می‌کند. برای آنلاین واقعی به `docs/ONLINE_GUIDE.md` و `docs/examples/Network.gd` نگاه کنید. |
+| `Network` | `scripts/network.gd` | آنلاین **آزمایشی** با WebSocket روی پورت `7860` (پروتکل ۲): میزبان داخل بازی، اتصال با آدرس، سرور اختصاصی با `-- --server`. موقعیت، جهت، ظاهر و نام را همگام می‌کند؛ بقیه محلی است. (autoload قدیمی `Net`/ENet در 0.4 حذف شد.) |
 
 سیگنال‌های `GameState`: `money_changed(v)`, `message_received(msg)`, `toast(text)`, `stats_changed`.
 
@@ -125,7 +125,7 @@
 | `Car` | `crashed(impact)` | `Main._on_car_crash` (در امتحان رانندگی ۳ تصادف = رد؛ ضربهٔ شدید = آسیب) |
 | `Prop` | `used(prop, action)` | `Main._on_prop_used` (خوردن، خواب، کنسول، ATM، فروشندهٔ سلاح…) |
 | `Dresser` | `finished(look, cost)`, `cancelled` | `Main._on_wardrobe_done` / بستن منو |
-| `Net` | `status_changed(text)` | `HUD._net_status` |
+| `Network` | `status_changed(text)` | `HUD.on_online_status` |
 
 ## ۶. مغازه‌ها، شغل‌ها، نیازها
 

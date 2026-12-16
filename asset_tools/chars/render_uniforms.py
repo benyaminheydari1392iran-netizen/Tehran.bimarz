@@ -10,11 +10,13 @@ OUTDIR = argv[1]
 ONLY = argv[2].split(",") if len(argv) > 2 and argv[2] not in ("", "all") else None
 VIEWS = argv[3].split(",") if len(argv) > 3 else ["front", "34", "walk"]
 G = "m" if GENDER == "male" else "f"
-sys.path.insert(0, "/workspace/work/chars")
+HERE = os.path.dirname(os.path.abspath(__file__))
+GAME = os.environ.get("TB_GODOT_DIR", os.path.join(HERE, "..", "..", "game"))
+sys.path.insert(0, HERE)
 import uniforms_catalog as UC
 
-TEX = "/workspace/work/godot_tehran/assets/chars/tex"     # read only
-WARD = "/workspace/work/godot_tehran/scripts/wardrobe.gd"  # read only
+TEX = os.path.join(GAME, "assets", "chars", "tex")     # read only
+WARD = os.path.join(GAME, "scripts", "wardrobe.gd")  # read only
 SKINS = [(0.82, 0.63, 0.50), (0.76, 0.56, 0.43), (0.68, 0.48, 0.35), (0.57, 0.39, 0.28), (0.45, 0.31, 0.22)]
 HAIRC = [(0.07, 0.055, 0.05), (0.22, 0.13, 0.08), (0.45, 0.30, 0.16), (0.55, 0.53, 0.5), (0.42, 0.12, 0.07)]
 

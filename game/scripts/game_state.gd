@@ -1,6 +1,6 @@
 extends Node
 ## Global game state + save/load. Kept free of scene references so a future
-## networking layer can serialize it (see net.gd).
+## networking layer can serialize it (see network.gd).
 
 signal money_changed(v)
 signal message_received(msg)

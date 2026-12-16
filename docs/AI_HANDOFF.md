@@ -63,7 +63,7 @@ Screenshots/video in a headless Linux box: `xvfb-run -a -s "-screen 0 1920x1080x
 | Script | Role |
 |---|---|
 | `game_state.gd` (autoload `GameState`) | money, needs, licence, inventory, wanted stars, save/load (`user://`, autosave 60 s), local accounts |
-| `net.gd` (autoload `Net`) | experimental multiplayer (WebSocketMultiplayerPeer, port 7860) |
+| `network.gd` (autoload `Network`) | experimental multiplayer (WebSocketMultiplayerPeer, port 7860). The old ENet `Net` autoload was removed in v0.4 |
 | `main.gd` | boots loader → menu → character creator → world; owns game loop & mode switches |
 | `loader.gd` | loading screen (Tehran skyline, rotating tips, progress) |
 | `city.gd` | builds the neighbourhood procedurally (streets, jube, lights, shop facades & interiors) |
@@ -112,7 +112,7 @@ Known issues: some GLB node names vs code mismatches were fixed in v0.3 — re-c
 
 ## 7. Online status (be honest)
 
-- `net.gd` uses Godot `WebSocketMultiplayerPeer`. Tested **locally** (1 server + 2 clients on 127.0.0.1). Not tested across the internet.
+- `network.gd` (autoload `Network`) uses Godot `WebSocketMultiplayerPeer`, protocol 2, port 7860. Tested **locally** (1 server + 2 clients on 127.0.0.1). Not tested across the internet.
 - To play over the internet you need a always-on server. Guide: docs/ONLINE_GUIDE.md (Hugging Face Docker Space → `wss://USERNAME-SPACENAME.hf.space`; may require a paid plan — unverified; alternatives: any VPS running the headless build with `--server`).
 - Accounts are local only (`user://accounts.json`); no server-side accounts yet.
 

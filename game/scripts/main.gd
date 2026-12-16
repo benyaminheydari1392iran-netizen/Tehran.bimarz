@@ -159,8 +159,6 @@ func _ready() -> void:
 	for pr in city.props:
 		pr.used.connect(_on_prop_used)
 	player.teleport(city.points["bus"], city.points["bus_yaw"])
-	Net.world = self
-	Net.local_player = player
 	_online_hook()
 	hud.minimap.main = self
 	if auto:

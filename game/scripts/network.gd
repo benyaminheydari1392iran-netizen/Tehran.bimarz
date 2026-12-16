@@ -12,7 +12,7 @@ extends Node
 ## پول، خرید، آسیب و نقش‌ها هنوز سمت کلاینت‌اند و باید به این الگو منتقل شوند.
 ##
 ## نصب: Project Settings → Autoload → Path: res://scripts/network.gd , Name: Network
-## (autoload قدیمی `Net` = LAN آزمایشی را فعلاً نگه دارید؛ این جایگزین آینده است.)
+## (autoload قدیمی `Net` (ENet، پورت 24680) در 0.4 حذف شد؛ فقط همین `Network` مانده.)
 ##
 ## وضعیت تست: فقط محلی تست شده (Godot 4.3 headless، یک سرور + دو کلاینت روی ws://127.0.0.1:7860:
 ## ورود، snapshot، چت و خروج کار کرد). ⚠️ روی Hugging Face Space واقعی (wss از پشت proxy) تست نشده است.
