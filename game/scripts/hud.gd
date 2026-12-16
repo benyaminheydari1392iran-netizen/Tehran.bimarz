@@ -215,14 +215,15 @@ func _build_status() -> void:
 	ch.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	clock_chip.add_child(ch)
 	clock_icon = UiIcon.new("sun")
-	clock_icon.custom_minimum_size = Vector2(34, 34)
+	clock_icon.custom_minimum_size = Vector2(28, 28)
 	ch.add_child(clock_icon)
-	clock_lbl = UiKit.lbl("", 20, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true)
+	clock_lbl = UiKit.lbl("", 22, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true)
 	clock_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	ch.add_child(clock_lbl)
 	# bag + status above the joystick
-	side_btns["bag"] = _icon_button("bag", open_bag, "کیف", Vector2(78, 78))
-	side_btns["status"] = _icon_button("person", open_status, "وضعیت", Vector2(78, 78))
+	# v0.4 (GTA-SA-style): bag + status live in the top-left row, icon only
+	side_btns["bag"] = _icon_button("bag", open_bag)
+	side_btns["status"] = _icon_button("person", open_status)
 	for k in side_btns:
 		root.add_child(side_btns[k])
 	speed_lbl = UiKit.lbl("", 34, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
@@ -310,18 +311,19 @@ func _next_tip() -> void:
 ## under it (no more plain text in a ring). Toggle buttons (RUN) light up gold when active.
 const BTN_DEFS := [
 	# id, caption, icon, radius, accent
-	["jump", "پرش", "jump", 50, "dark"],
-	["interact", "تعامل", "hand", 60, "red"],
-	["car", "سوار شو", "car", 54, "green"],
-	["cam", "دوربین", "camera", 36, "dark"],
-	["run", "دویدن", "run", 48, "dark"],
-	["handbrake", "ترمزدستی", "brake", 56, "red"],
+	["jump", "پرش", "jump", 42, "dark"],
+	["interact", "تعامل", "hand", 52, "red"],
+	["car", "سوار شو", "car", 46, "green"],
+	["cam", "دوربین", "camera", 28, "dark"],
+	["run", "دویدن", "run", 62, "dark"],
+	["handbrake", "ترمزدستی", "brake", 62, "red"],
 	["fire", "شلیک", "fire", 56, "red"],
 	["aim", "نشانه", "aim", 40, "dark"],
-	["reload", "خشاب", "reload", 36, "dark"],
-	["use", "خوردن", "eat", 44, "gold"],
-	["stow", "در کیف", "bag", 34, "dark"],
+	["reload", "خشاب", "reload", 32, "dark"],
+	["use", "خوردن", "eat", 38, "gold"],
+	["stow", "در کیف", "bag", 30, "dark"],
 ]
+const CAPTIONED := ["interact", "car", "use", "stow"]
 var button_icons := {}
 var button_caps := {}
 var _btn_tex_cache := {}
@@ -410,6 +412,9 @@ func _build_buttons() -> void:
 		button_labels[d[0]] = cap
 		button_icons[d[0]] = ic
 		button_caps[d[0]] = cap
+		# GTA-style: icon only; just the contextual buttons keep a label pill
+		cap.visible = d[0] in CAPTIONED
+		b.modulate = Color(1, 1, 1, 0.86)
 		_place_caption(d[0])
 
 func _place_caption(name: String) -> void:
@@ -454,20 +459,21 @@ func _layout() -> void:
 	var i := 0
 	for k in ["health", "hunger", "thirst", "energy"]:
 		var r: UiIcon = rings[k]
-		r.position = Vector2(vs.x - 72 - i * 68, 98)
-		r.size = Vector2(58, 58)
+		r.position = Vector2(vs.x - 64 - i * 58, 98)
+		r.size = Vector2(50, 50)
 		i += 1
 	top_btns["menu"].position = Vector2(14, 14)
 	top_btns["map"].position = Vector2(88, 14)
 	top_btns["phone"].position = Vector2(162, 14)
-	clock_chip.position = Vector2(236, 14)
-	clock_chip.size = Vector2(205, 66)
-	side_btns["bag"].position = Vector2(48, vs.y - 400)
-	side_btns["status"].position = Vector2(140, vs.y - 400)
+	side_btns["bag"].position = Vector2(236, 14)
+	side_btns["status"].position = Vector2(310, 14)
+	# clock sits under the profile card, left of the need rings (time lives top-right, like GTA)
+	clock_chip.position = Vector2(vs.x - 72 - 3 * 58 - 118, 98)
+	clock_chip.size = Vector2(108, 52)
 	speed_lbl.position = Vector2(vs.x / 2 - 140, vs.y - 74)
 	speed_lbl.size = Vector2(280, 50)
 	# objective sits between the clock chip and the profile card (they overlapped before v0.4)
-	var ol: float = clock_chip.position.x + clock_chip.size.x + 12.0
+	var ol: float = 310.0 + 66.0 + 12.0
 	var orr: float = vs.x - 316 - 12.0
 	objective_panel.position = Vector2(ol, 14)
 	objective_panel.size = Vector2(max(300.0, orr - ol), 0)
@@ -477,20 +483,21 @@ func _layout() -> void:
 	notif_lbl.size = Vector2(640, 40)
 	toast_box.position = Vector2(vs.x / 2 - 280, vs.y * 0.6)
 	toast_box.size = Vector2(560, 0)
+	# v0.4: GTA-SA-mobile style — everything on an arc around the right thumb,
+	# the big primary (run / fire / handbrake) in the corner, context actions above it.
 	var place := {
-		"jump": Vector2(vs.x - 120, vs.y - 120),
-		"interact": Vector2(vs.x - 270, vs.y - 110),
-		"car": Vector2(vs.x - 290, vs.y - 270),
-		"handbrake": Vector2(vs.x - 120, vs.y - 120),
-		"cam": Vector2(vs.x - 82, vs.y - 300),
-		"run": Vector2(vs.x - 180, vs.y - 380),
-		"fire": Vector2(vs.x - 150, vs.y - 240),
-		"aim": Vector2(vs.x - 300, vs.y - 420),
-		"reload": Vector2(vs.x - 400, vs.y - 300),
-		"use": Vector2(vs.x - 400, vs.y - 170),
-		"stow": Vector2(vs.x - 420, vs.y - 62),
+		"run": Vector2(vs.x - 104, vs.y - 104),
+		"handbrake": Vector2(vs.x - 104, vs.y - 104),
+		"jump": Vector2(vs.x - 236, vs.y - 74),
+		"interact": Vector2(vs.x - 236, vs.y - 214),
+		"car": Vector2(vs.x - 96, vs.y - 252),
+		"cam": Vector2(vs.x - 52, vs.y - 362),
+		"fire": Vector2(vs.x - 236, vs.y - 214),
+		"aim": Vector2(vs.x - 356, vs.y - 120),
+		"reload": Vector2(vs.x - 340, vs.y - 260),
+		"use": Vector2(vs.x - 380, vs.y - 60),
+		"stow": Vector2(vs.x - 460, vs.y - 50),
 	}
-	place["cam"] = Vector2(vs.x - 60, vs.y - 335)
 	_layout_v3(vs)
 	for k in buttons:
 		var b: TouchScreenButton = buttons[k]
@@ -559,7 +566,8 @@ func refresh_status() -> void:
 	var hr := int(GameState.minutes / 60.0) % 24
 	clock_icon.icon = "sun" if hr >= 6 and hr < 19 else "moon"
 	clock_icon.queue_redraw()
-	clock_lbl.text = GameState.clock_text() + " · روز " + GameState.fa_num(GameState.day)
+	clock_lbl.text = GameState.clock_text()
+	clock_chip.tooltip_text = "روز " + GameState.fa_num(GameState.day)
 	rings["health"].set_ring(GameState.health)
 	rings["hunger"].set_ring(GameState.hunger)
 	rings["thirst"].set_ring(GameState.thirst)

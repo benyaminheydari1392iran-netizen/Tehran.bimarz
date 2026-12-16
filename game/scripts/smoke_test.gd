@@ -1108,6 +1108,8 @@ func shots_v4(g: String) -> void:
 	await wait(1.0)
 	await _snap("02_hud_shop_prompt")
 	if m.player.has_method("set_sprint"): m.player.set_sprint(false)
+	if g == "v4hud":
+		return
 	m.player.teleport(Vector3(-30.0, City.SLAB + 0.1, 9.0), 0)
 	await wait(0.3)
 	m.player.model.visible = false
