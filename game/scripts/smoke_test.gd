@@ -1109,6 +1109,20 @@ func shots_v4(g: String) -> void:
 	await _snap("02_hud_shop_prompt")
 	if m.player.has_method("set_sprint"): m.player.set_sprint(false)
 	if g == "v4hud":
+		# facade close-ups: stand across the street from a travertine and a brick building
+		for k in [["facade_romi_balc", "03_facade_romi"], ["facade_brick_win", "04_facade_brick"]]:
+			var arr: Array = m.city.bay_t.get(k[0], [])
+			if arr.is_empty():
+				continue
+			var t: Transform3D = arr[arr.size() / 2]
+			var nrm := t.basis.z.normalized()
+			nrm.y = 0
+			nrm = nrm.normalized()
+			var yaw := atan2(nrm.x, nrm.z)
+			m.player.teleport(Vector3(t.origin.x, City.SLAB + 0.1, t.origin.z) + nrm * 15.0, yaw)
+			m.player.yaw = yaw
+			await wait(1.0)
+			await _snap(k[1])
 		return
 	m.player.teleport(Vector3(-30.0, City.SLAB + 0.1, 9.0), 0)
 	await wait(0.3)
@@ -1222,3 +1236,12 @@ func _v4_ui() -> void:
 	await wait(0.5)
 	await _snap("16_ui_bag")
 	m.hud.close_menu()
+	# more sheets for the UI audit
+	for d in [["open_status", "18_ui_status"], ["open_map", "19_ui_map"], ["open_game_menu", "20_ui_game_menu"],
+			["open_wallet", "21_ui_wallet"], ["open_atm", "22_ui_atm"], ["open_jobs", "23_ui_jobs"]]:
+		if m.hud.has_method(d[0]):
+			m.hud.call(d[0])
+			await wait(0.5)
+			await _snap(d[1])
+			m.hud.close_menu()
+			await wait(0.2)

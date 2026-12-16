@@ -43,7 +43,9 @@ var sil_c: Array = []
 var jub_w: Array = []        # water channel strips
 var jub_e: Array = []        # channel kerbs
 var frame_t: Array = []      # window frames
-var band_t: Array = []       # facade bands between floors
+var band_t: Array = []
+# v0.4 Blender facade bays (asset_tools/buildings/build_facades.py), tiled with MultiMesh
+var bay_t := {"facade_romi_win": [], "facade_romi_balc": [], "facade_romi_crown": [], "facade_brick_win": []}       # facade bands between floors
 var band_c: Array = []
 var plant_t: Array = []      # balcony plants
 var dish_t: Array = []       # satellite dishes
@@ -264,6 +266,18 @@ func _generic(pos: Vector3, yaw: float, w: float, d: float, floors: int) -> void
 	add_child(n)
 	var fac: String = FACADES[rng.randi() % FACADES.size()]
 	var tint: Color = TINTS[rng.randi() % TINTS.size()]
+	# facade style, after real Tehran streets: travertine "romi" / 70s brick / plain plaster
+	var style := ""
+	var sr := rng.randf()
+	if floors >= 2 and w >= 5.5 and _has_bays():
+		if sr < 0.32:
+			style = "romi"
+			fac = "painted_plaster_wall"
+			tint = Color(0.95, 0.9, 0.8)
+		elif sr < 0.6:
+			style = "brick"
+			fac = "brick_4"
+			tint = Color(1, 1, 1)
 	var h := 3.8 + floors * 3.1
 	var mat := Mat.tex(fac, tint, 3.0, 0.9)
 	var body := Mat.box(n, Vector3(w, h, d), Vector3(0, h / 2.0, -d / 2.0), mat, true)
@@ -291,6 +305,27 @@ func _generic(pos: Vector3, yaw: float, w: float, d: float, floors: int) -> void
 			Mat.box(n, Vector3(sw - 0.4, 2.5, 0.06), Vector3(0, 1.4, 0.03), Mat.glass(Color(0.25, 0.32, 0.35, 0.85)))
 			var inside := Mat.box(n, Vector3(sw - 0.6, 2.3, 0.02), Vector3(0, 1.4, -0.05), Mat.col(Color(0.9, 0.85, 0.6), 0.9, 0, Color(1, 0.85, 0.55), 0.6))
 			inside.visible = true
+	if style != "":
+		var bcols: int = max(1, int(round((w - 0.4) / 3.0)))
+		var sx: float = (w - 0.4) / (bcols * 3.0)
+		var balc_floor := rng.randi_range(0, 1)
+		for f in floors:
+			for cc in bcols:
+				var x := -((bcols - 1) * 3.0 * sx) / 2.0 + cc * 3.0 * sx
+				var bt := gl * Transform3D(Basis().scaled(Vector3(sx, 1, 1)), Vector3(x, 3.8 + f * 3.1, 0.21))
+				if style == "brick":
+					bay_t["facade_brick_win"].append(bt)
+				elif (f + balc_floor) % 2 == 0 and cc % 2 == (bcols / 2) % 2:
+					bay_t["facade_romi_balc"].append(bt)
+				else:
+					bay_t["facade_romi_win"].append(bt)
+		if style == "romi":
+			for cc in bcols:
+				var x2 := -((bcols - 1) * 3.0 * sx) / 2.0 + cc * 3.0 * sx
+				bay_t["facade_romi_crown"].append(gl * Transform3D(Basis().scaled(Vector3(sx, 1, 1)), Vector3(x2, h - 0.6, 0.21)))
+		for i in rng.randi_range(1, 3):
+			tank_t.append(gl * Transform3D(Basis(), Vector3(rng.randf_range(-w / 3, w / 3), h + 0.7, -rng.randf_range(2, d - 2))))
+		return
 	# facade bands between floors (brick / stone strips typical of Tehran apartments)
 	if rng.randf() < 0.45:
 		var bc: Color = tint.darkened(rng.randf_range(0.15, 0.35))
@@ -1435,7 +1470,45 @@ func _hostel_home(n: Node3D, W: float, D: float) -> void:
 	n.add_child(lamp)
 
 # ---------------------------------------------------------------- batches
+var _bays_ok := -1
+func _has_bays() -> bool:
+	if _bays_ok < 0:
+		_bays_ok = 1 if ResourceLoader.exists("res://assets/v3/buildings/facade_romi_win.glb") else 0
+	return _bays_ok == 1
+
+## One MultiMesh per bay GLB; keeps the GLB's own materials (no override).
+func _flush_bays() -> void:
+	for k in bay_t:
+		var arr: Array = bay_t[k]
+		if arr.is_empty():
+			continue
+		var ps := load("res://assets/v3/buildings/%s.glb" % k) as PackedScene
+		if ps == null:
+			continue
+		var inst := ps.instantiate()
+		var mesh: Mesh = null
+		for c in inst.find_children("*", "MeshInstance3D", true, false):
+			mesh = (c as MeshInstance3D).mesh
+			break
+		inst.free()
+		if mesh == null:
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = arr.size()
+		for i in arr.size():
+			mm.set_instance_transform(i, arr[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "Bays_" + k
+		mmi.multimesh = mm
+		mmi.visibility_range_end = 170.0
+		# the building body already casts the shadow; skipping bay shadows halves their cost
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mmi)
+
 func _flush_batches() -> void:
+	_flush_bays()
 	var glass := Mat.col(Color(0.12, 0.16, 0.2), 0.08, 0.7)
 	Mat.multibox(self, Vector3(1.4, 1.7, 0.08), win_t, [], glass)
 	var lit := Mat.multibox(self, Vector3(1.3, 1.6, 0.02), win_lit_t, [], Mat.col(Color(1, 0.85, 0.55), 0.8, 0, Color(1, 0.78, 0.45), 1.6))
