@@ -6,6 +6,11 @@ This document lets another AI agent (or human) continue this project exactly whe
 
 ---
 
+
+## 0. FIRST: the task board (mandatory)
+
+**docs/TASKS.md is the live task board.** Read it before anything else. Every time you start a task, add it under "In progress"; when it is finished and tested, delete it from "In progress" and add a dated line under "Done" with the commit hash. Never delete unfinished work — update where it stopped. Update TASKS.md in the same commit as the work. This rule is part of the project; keep it in this file and in TASKS.md.
+
 ## 1. What the game is
 
 - 3D open-world life-sim set in Tehran, **Android first**, full **Persian (RTL) UI**. Engine: **Godot 4.3-stable, GL Compatibility renderer** (do not upgrade to 4.4+, do not switch to Forward+/Mobile, do not port to Unity).
@@ -118,7 +123,7 @@ Known issues: some GLB node names vs code mismatches were fixed in v0.3 — re-c
 3. If it needs new models: extend the right `asset_tools/*` script, render a preview sheet, show the owner.
 4. Wire into `game/scripts/*`, add a smoke-test check, run smoke test.
 5. Take screenshots (xvfb) → owner approves → export APK → verify with `apksigner` → note size + SHA-256.
-6. Commit + push; for a release, create a GitHub Release with honest notes (what's tested / not tested).
+6. Update docs/TASKS.md (move the task to Done), then commit + push; for a release, create a GitHub Release with honest notes (what's tested / not tested).
 
 ---
 
@@ -127,7 +132,7 @@ Known issues: some GLB node names vs code mismatches were fixed in v0.3 — re-c
 ```
 You are continuing development of my Godot 4.3 Android game "تهران بی‌مرز" (Tehran Bi-Marz).
 Repository: https://github.com/benyaminheydari1392iran-netizen/Tehran.bimarz
-First read README.md, docs/AI_HANDOFF.md, docs/ARCHITECTURE.md and docs/ROADMAP.md completely.
+First read docs/TASKS.md, README.md, docs/AI_HANDOFF.md, docs/ARCHITECTURE.md and docs/ROADMAP.md completely.
 Follow every rule in section 5 of AI_HANDOFF.md. Always answer me in Persian.
 Stay on Godot 4.3 + GL Compatibility; build 3D models only with the Blender Python scripts in asset_tools/.
 Never say online works unless you tested it between two devices; keep single-player working.
