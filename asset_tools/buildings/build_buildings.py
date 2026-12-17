@@ -133,6 +133,27 @@ def tex_kufic(n=512):
     img[border] = hexc('#E2A93B')
     return img
 
+def tex_carpet(n=512, seed=11):
+    """Persian prayer-carpet rows: red field, navy border, cream medallions, one mihrab arch per 1.2 m."""
+    y, x = np.mgrid[0:n, 0:n] / n
+    img = np.zeros((n, n, 3), np.float32)
+    red = np.array(hexc('#8E1B1B')); navy = np.array(hexc('#16233F')); cream = np.array(hexc('#E8D7AE'))
+    gold = np.array(hexc('#C99A3A'))
+    img[:] = red
+    bx = np.minimum(x, 1 - x); by = np.minimum(y, 1 - y)
+    border = np.minimum(bx, by) < 0.07
+    img[border] = navy
+    img[(np.minimum(bx, by) > 0.075) & (np.minimum(bx, by) < 0.09)] = gold
+    cx, cy = x - 0.5, y - 0.55
+    med = (np.abs(cx) / 0.22) ** 1.5 + (np.abs(cy) / 0.28) ** 1.5 < 1.0
+    img[med & ~border] = cream
+    med2 = (np.abs(cx) / 0.12) ** 1.5 + (np.abs(cy) / 0.16) ** 1.5 < 1.0
+    img[med2] = navy
+    arch = (y > 0.12) & (y < 0.2) & (np.abs(x - 0.5) < 0.3 * (1 - (y - 0.12) / 0.1))
+    img[arch & ~border] = gold
+    img *= (0.9 + 0.1 * fbm(n, n, 16, 3, seed))[..., None]
+    return np.clip(img, 0, 1)
+
 def tex_plaster(n=256, base='#E9DFCB', seed=7):
     img = np.ones((n, n, 3)) * np.array(hexc(base))
     img *= (0.9 + 0.16 * fbm(n, n, 6, 4, seed))[..., None]
@@ -437,9 +458,13 @@ def build_mosque():
     objs = []
 
     # ---- prayer hall (brick body), front plane y=2.0 behind the pishtaq, back y=18
+    # v0.5: the hall is walk-in: a doorway (2.4 m pointed arch) in the front wall lines up with the
+    # portal's door, walls are 0.5 m thick and an interior object (hall_in) dresses the inside.
     hall = MB("hall")
     W = 16.0; D = 16.0; H = 8.0; y0 = 2.0
-    hall.box((0, y0 + D / 2, H / 2), (W, D, H), brick, tile=2.0, skip=('bottom',))
+    hall.box((0, y0 + D / 2, H / 2), (W, D, H), brick, tile=2.0, skip=('bottom', 'front'))
+    hd = wall_with_arch(hall, -W / 2, W / 2, 0.0, H, y0, 2.4, 2.4, 0.9, 0.0, brick, tile=2.0, n=6)
+    arch_reveal(hall, hd, y0, y0 + 0.5, plaster, tile=1.5)
     # tile frieze + kufic band under the roof line on all four sides
     hall.box((0, y0 + D / 2, H - 0.45), (W + 0.06, D + 0.06, 0.7), kufic, tile=2.8, skip=('top', 'bottom'))
     hall.box((0, y0 + D / 2, H + 0.12), (W + 0.4, D + 0.4, 0.24), cream, skip=())
@@ -507,14 +532,34 @@ def build_mosque():
     muqarnas(pk, 0.0, 0.05, pd - 0.45, aw - 0.2, spring - 0.2, rise, turq, cream, tiers=5)
     # inner wall: plaster + doorway (wooden doors) + small arched window above
     back_y = pd - 0.3
-    arch_back(pk, arch, back_y, plaster, tile=1.5)
+    # inner wall with a real doorway: side panels, fan over the door, arch head above springing
     door = pointed_arch(2.4, 2.4, 0.9, 6)
-    dpts = [(-1.2, 0.0)] + door + [(1.2, 0.0)]
-    pk.face([(p[0], back_y - 0.02, p[1]) for p in reversed(dpts)], wood)
-    # door studs
-    for i in range(3):
+    ha = aw / 2
+    pk.face([(-ha, back_y, 0.0), (-1.2, back_y, 0.0), (-1.2, back_y, spring), (-ha, back_y, spring)][::-1], plaster, 1.5)
+    pk.face([(1.2, back_y, 0.0), (ha, back_y, 0.0), (ha, back_y, spring), (1.2, back_y, spring)][::-1], plaster, 1.5)
+    for i in range(len(door) - 1):
+        (xa, za), (xb, zb) = door[i], door[i + 1]
+        pk.face([(xa, back_y, za), (xb, back_y, zb), (xb, back_y, spring), (xa, back_y, spring)][::-1], plaster, 1.5)
+    pk.face([(p[0], back_y, p[1]) for p in arch], plaster, 1.5)
+    # door passage through to the hall (jambs + soffit), tiled
+    arch_reveal(pk, door, back_y, y0 + 0.5, tile, tile=1.0)
+    # two wooden door leaves, hinged at the jambs (objects door_l / door_r, origin on the hinge)
+    wood.use_backface_culling = False
+    left_half = [p for p in door if p[0] <= 1e-6]          # (-1.2, 2.4) .. apex
+    right_half = [p for p in door if p[0] >= -1e-6]        # apex .. (1.2, 2.4)
+    for s2, nm in ((-1, "door_l"), (1, "door_r")):
+        lf = MB(nm)
+        if s2 < 0:
+            pts = [(0.0, 0.0), (1.2, 0.0)] + [(p[0] + 1.2, p[1]) for p in reversed(left_half)]
+        else:
+            pts = [(-1.2, 0.0), (0.0, 0.0)] + [(p[0] - 1.2, p[1]) for p in reversed(right_half)]
+        lf.face([(x, 0.0, z) for (x, z) in pts], wood)
         for j in range(5):
-            pk.box((-0.8 + i * 0.8, back_y - 0.05, 0.5 + j * 0.45), (0.06, 0.04, 0.06), gold)
+            for i in range(2):
+                lf.box((-s2 * (0.3 + i * 0.55), -0.03, 0.5 + j * 0.45), (0.06, 0.03, 0.06), gold)
+        o = lf.obj()
+        o.location = (s2 * 1.2, back_y + 0.04, 0.0)
+        objs.append(o)
     win = pointed_arch(1.4, 4.0, 0.8, 6)
     wpts = [(-0.7, 3.2)] + win + [(0.7, 3.2)]
     pk.face([(p[0], back_y - 0.02, p[1]) for p in reversed(wpts)], glass)
@@ -547,6 +592,62 @@ def build_mosque():
         mn.lathe(persian_dome_profile(0.78, 1.5, 8), dome, seg=16, c=(c[0], c[1], 18.75), urep=2, vscale=0.6)
         mn.lathe([(0.0, 0), (0.08, 0.02), (0.06, 0.3), (0.13, 0.42), (0.0, 0.85)], gold, seg=8, c=(c[0], c[1], 18.75 + 1.6))
         objs.append(mn.obj())
+
+    # ---- hall interior (faces turned inward; materials double sided so orientation never hides them)
+    carpet = mat("m_carpet", img=image("carpet", tex_carpet()), rough=0.95)
+    for mm in (carpet, tile, plaster, kufic, navy, cream, wood, gold, turq):
+        mm.use_backface_culling = False
+    hin = MB("hall_in")
+    t = 0.5
+    xi0, xi1 = -W / 2 + t, W / 2 - t
+    yi0, yi1 = y0 + t, y0 + D - t
+    # carpet rows (1.2 m prayer rows) over the whole floor
+    hin.face([(xi0, yi0, 0.03), (xi1, yi0, 0.03), (xi1, yi1, 0.03), (xi0, yi1, 0.03)], carpet, tile=1.2)
+    # walls: tile dado (0..1.3), plaster field, kufic frieze under the ceiling
+    def inner_wall(a, b, axis, at, inward):
+        for (z0, z1, m, tl) in ((0.0, 1.3, tile, 1.0), (1.3, H - 1.2, plaster, 1.5), (H - 1.2, H - 0.5, kufic, 0.7)):
+            if axis == 'y':
+                q = [(a, at, z0), (b, at, z0), (b, at, z1), (a, at, z1)]
+            else:
+                q = [(at, a, z0), (at, b, z0), (at, b, z1), (at, a, z1)]
+            hin.face(q if inward > 0 else q[::-1], m, tl)
+    inner_wall(xi0, xi1, 'y', yi1, 1)            # back (qibla) wall
+    inner_wall(yi0, yi1, 'x', xi0, 1)
+    inner_wall(yi0, yi1, 'x', xi1, -1)
+    # front wall inside, with the doorway
+    hd2 = wall_with_arch(hin, xi0, xi1, 0.0, H - 0.5, yi0, 2.4, 2.4, 0.9, 0.0, plaster, tile=1.5, n=6)
+    # ceiling: navy with a gold girih roundel under the dome
+    hin.face([(xi0, yi0, H - 0.5), (xi1, yi0, H - 0.5), (xi1, yi1, H - 0.5), (xi0, yi1, H - 0.5)], navy)
+    hin.lathe([(3.2, H - 0.52), (0.0, H - 0.52)], tile, seg=24, c=(0, y0 + D / 2 + 1.0, 0), urep=4)
+    # mihrab: tiled pointed niche with a muqarnas head in the qibla wall
+    mh = pointed_arch(1.8, 2.4, 1.2, 8)
+    mpts = [(-0.9, 0.0)] + mh + [(0.9, 0.0)]
+    hin.face([(p[0] * 1.35, yi1 - 0.01, p[1] * 1.15) for p in mpts], kufic, tile=0.9)
+    hin.face([(p[0], yi1 - 0.02, p[1]) for p in mpts], tile, tile=0.6)
+    arch_reveal(hin, mh, yi1 - 0.45, yi1 - 0.02, turq)
+    hin.face([(p[0], yi1 - 0.45, p[1]) for p in mpts], tile, tile=0.5)
+    muqarnas(hin, 0.0, yi1 - 0.45, 0.4, 1.7, 2.3, 1.1, turq, cream, tiers=4)
+    # minbar: wooden stair-pulpit right of the mihrab
+    for i in range(7):
+        hin.box((2.3, yi1 - 2.2 + i * 0.28, 0.12 + i * 0.13), (0.9, 0.3, 0.24 + i * 0.26), wood)
+    hin.box((2.3, yi1 - 0.3, 1.5), (1.0, 0.5, 0.08), wood)
+    for s3 in (-1, 1):
+        hin.box((2.3 + s3 * 0.47, yi1 - 1.2, 1.0), (0.06, 2.2, 2.0), wood)
+    # four columns with tiled bases and capitals
+    for cxp in (-3.6, 3.6):
+        for cyp in (y0 + 5.2, y0 + 10.8):
+            hin.lathe([(0.45, 0.0), (0.45, 0.9)], tile, seg=12, c=(cxp, cyp, 0.0), urep=2)
+            hin.lathe([(0.32, 0.9), (0.32, H - 1.2)], cream, seg=12, c=(cxp, cyp, 0.0), urep=1)
+            hin.lathe([(0.32, H - 1.2), (0.55, H - 0.8), (0.55, H - 0.5)], turq, seg=12, c=(cxp, cyp, 0.0))
+    # inner side windows (glowing arched panels)
+    for side in (-1, 1):
+        x = side * (xi1 - 0.01)
+        for i in range(4):
+            yc = y0 + 3.5 + i * 3.4
+            arch = pointed_arch(1.2, 4.2, 0.9, 6)
+            pts = [(-0.6, 2.6)] + arch + [(0.6, 2.6)]
+            hin.face([(x, yc + p[0], p[1]) for p in pts], mat("m_winlight", color=hexc('#F4E7C1'), rough=0.5, emit=(hexc('#FFE8B0'), 1.6)))
+    objs.append(hin.obj())
 
     # ---- entrance paving strip in front of the portal (stays inside the reserved plot)
     gr = MB("forecourt")

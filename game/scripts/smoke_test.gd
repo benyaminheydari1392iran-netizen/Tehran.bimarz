@@ -1086,6 +1086,29 @@ func smoke_v5() -> void:
 		await wait(0.4)
 		ok("v5 rail -> fitting room opens that section", m.hud.menu_panel is Dresser and m.hud.menu_panel.tab == "bottom" and m.player.global_position.distance_to(m.city.points["fitting"]) < 1.0)
 		m.hud.close_menu()
+	# mosque: walk in through the portal door, pray
+	var mq: Node3D = m.city.mosque_root
+	ok("v5 mosque doors found", m.city.mosque_doors.size() == 2 and m.city.mosque_doors[0] != null)
+	if mq:
+		m.player.teleport(mq.to_global(Vector3(0, 0.1, 3.0)), mq.global_rotation.y + PI)
+		m.player.yaw = mq.global_rotation.y
+		GameState.ui_blocking = false
+		await wait(0.3)
+		var t0 := 0.0
+		while t0 < 6.0 and mq.to_local(m.player.global_position).z > -6.0:
+			Input.action_press("move_fwd")
+			await wait(0.2)
+			t0 += 0.2
+		Input.action_release("move_fwd")
+		ok("v5 walked into the mosque through the door", mq.to_local(m.player.global_position).z < -4.0 and m.current_building == "mosque", str(mq.to_local(m.player.global_position)) + " " + m.current_building)
+		var pr: Prop = null
+		for p2 in m.city.props:
+			if is_instance_valid(p2) and p2.kind == "prayer":
+				pr = p2
+		var e0 := GameState.energy
+		m.pray(pr)
+		await wait(4.5)
+		ok("v5 prayer gives calm energy", GameState.energy > e0 or GameState.energy >= 99.0)
 	ok("v5 barber changes the haircut", str(GameState.appearance.get("hair", "")) == str(its[3].id).substr(5), str(GameState.appearance.get("hair", "")))
 	m.hud.close_menu()
 
@@ -1148,6 +1171,18 @@ func _v5_shots() -> void:
 		m.player.yaw = 0.9
 		await wait(0.8)
 		await _snap("59_bike_rider")
+	# mosque: portal with the doors open, then inside toward the mihrab
+	var mq: Node3D = m.city.mosque_root
+	if mq:
+		await _v5_view(mq, Vector3(0, 0, 9.0), Vector3(0, 3.0, 0), 0.12)
+		await wait(2.0)
+		await _snap("62_mosque_portal")
+		m.player.first_person = true
+		await _v5_view(mq, Vector3(0, 0, -4.0), Vector3(0, 1.6, -17.0), 0.0)
+		await _snap("63_mosque_inside")
+		await _v5_view(mq, Vector3(-5.5, 0, -13.0), Vector3(2.0, 2.0, -17.0), 0.05)
+		await _snap("64_mosque_mihrab")
+		m.player.first_person = false
 	# shop sheet for a small shop
 	m._interact_small("kababi")
 	await wait(0.5)

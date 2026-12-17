@@ -115,6 +115,7 @@ func _build() -> void:
 		"chair": _b_chair()
 		"barber_chair": _b_barber_chair()
 		"clothes_rack": radius = 1.3
+		"prayer": _b_prayer()
 	_after_build()
 
 func _collider_size() -> Vector3:
@@ -387,6 +388,14 @@ func _b_chair() -> void:
 	Mat.box(self, Vector3(0.45, 0.45, 0.04), Vector3(0, 0.7, -0.21), wood)
 	seat_pos = Vector3(0, 0, 0.05)
 
+## v0.5: a prayer spot in the mosque: a single prayer rug with a mohr (clay tablet).
+func _b_prayer() -> void:
+	radius = 1.0
+	Mat.box(self, Vector3(0.75, 0.015, 1.2), Vector3(0, 0.045, 0), Mat.col(Color(0.2, 0.3, 0.55), 0.95))
+	Mat.box(self, Vector3(0.6, 0.016, 1.05), Vector3(0, 0.047, 0), Mat.col(Color(0.55, 0.12, 0.12), 0.95))
+	Mat.cyl(self, 0.04, 0.04, 0.012, Vector3(0, 0.06, 0.45), Mat.col(Color(0.55, 0.45, 0.35), 0.9), 10)
+	seat_pos = Vector3(0, 0, -0.2)
+
 func _b_barber_chair() -> void:
 	radius = 1.3
 	var red := Mat.col(Color(0.55, 0.08, 0.08), 0.4, 0.1)
@@ -543,6 +552,8 @@ func actions(main) -> Array:
 			return [["sit", "نشستن"]]
 		"barber_chair":
 			return [["barber", "نشستن روی صندلی آرایشگاه"]]
+		"prayer":
+			return [["pray", "نماز خواندن"]]
 		"clothes_rack":
 			return [["rack", "برداشتن از رگال «" + str(state.get("label", "")) + "» و پرو"]]
 	return []
@@ -635,6 +646,8 @@ func do_action(id: String, main) -> void:
 			main.open_barber(self)
 		"clothes_rack":
 			main.try_on_rack(str(state.get("slot", "top")))
+		"prayer":
+			main.pray(self)
 		"sofa", "bed":
 			if id == "sit":
 				main.sit_on(self)

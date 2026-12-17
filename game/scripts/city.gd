@@ -1307,10 +1307,58 @@ func _mosque() -> void:
 	var g := AssetHook.instance("building", "mosque")
 	if g:
 		n.add_child(g)
-		Mat.add_box_collider(n, Vector3(16, 8, 16), Vector3(0, 4, -10))        # prayer hall
-		Mat.add_box_collider(n, Vector3(10, 13.5, 2.0), Vector3(0, 6.75, -1.0))
+		# v0.5: walk-in mosque. Colliders leave the iwan recess, the door (2.4 x 3.3 m) and the
+		# prayer hall (15 x 15 m inside) open; see build_mosque() in asset_tools/buildings.
 		for sx in [-1.0, 1.0]:
-			Mat.add_box_collider(n, Vector3(2.1, 19, 2.1), Vector3(sx * 5.95, 9.5, -1.0))
+			Mat.add_box_collider(n, Vector3(2.2, 13.5, 2.0), Vector3(sx * 3.9, 6.75, -1.0))          # portal piers
+			Mat.add_box_collider(n, Vector3(1.6, 13.5, 0.8), Vector3(sx * 2.0, 6.75, -2.1))          # inner wall beside the door
+			Mat.add_box_collider(n, Vector3(6.8, 8.0, 0.5), Vector3(sx * 4.6, 4.0, -2.25))           # hall front wall
+			Mat.add_box_collider(n, Vector3(0.5, 8.0, 16.0), Vector3(sx * 7.75, 4.0, -10.0))         # side walls
+			Mat.add_box_collider(n, Vector3(2.1, 19, 2.1), Vector3(sx * 5.95, 9.5, -1.0))            # minarets
+			for cz in [-7.2, -12.8]:
+				Mat.add_box_collider(n, Vector3(0.7, 7.5, 0.7), Vector3(sx * 3.6, 3.75, cz))         # columns
+		Mat.add_box_collider(n, Vector3(2.6, 10.2, 0.9), Vector3(0, 8.4, -2.1))                     # above the door
+		Mat.add_box_collider(n, Vector3(16.0, 8.0, 0.5), Vector3(0, 4.0, -17.75))                   # qibla wall
+		Mat.add_box_collider(n, Vector3(1.0, 2.0, 2.3), Vector3(2.3, 1.0, -16.3))                   # minbar
+		Mat.add_box_collider(n, Vector3(16.0, 0.4, 16.0), Vector3(0, 8.0, -10.0))                   # roof
+		mosque_doors = [AssetHook.find(g, "door_l"), AssetHook.find(g, "door_r")]
+		mosque_root = n
+		# chandelier under the dome + warm light
+		var chand := Mat.cyl(n, 1.3, 1.3, 0.12, Vector3(0, 5.6, -11.0), Mat.col(Color(0.85, 0.65, 0.3), 0.3, 0.9, Color(1, 0.85, 0.55), 1.2), 24)
+		chand.name = "Chandelier"
+		Mat.cyl(n, 0.02, 0.02, 1.8, Vector3(0, 6.6, -11.0), Mat.col(Color(0.3, 0.25, 0.2), 0.5, 0.8))
+		for k in 12:
+			var a := k * TAU / 12.0
+			Mat.sphere(n, 0.09, Vector3(cos(a) * 1.3, 5.45, -11.0 + sin(a) * 1.3), Mat.col(Color.WHITE, 0.3, 0, Color(1, 0.9, 0.7), 3.0), Vector3.ONE, 8)
+		var ml := OmniLight3D.new()
+		ml.position = Vector3(0, 5.0, -10.5)
+		ml.omni_range = 12.0
+		ml.light_energy = 1.6
+		ml.light_color = Color(1, 0.88, 0.7)
+		ml.distance_fade_enabled = true
+		ml.distance_fade_begin = 35.0
+		ml.distance_fade_length = 10.0
+		n.add_child(ml)
+		# shoe rack by the door (Iranian mosques: shoes off at the entrance)
+		var rack := Mat.box(n, Vector3(1.6, 0.9, 0.35), Vector3(-2.6, 0.45, -3.0), Mat.tex("wood_floor", Color(0.55, 0.36, 0.22), 1.0), true)
+		rack.name = "ShoeRack"
+		# prayer spots facing the qibla wall (-z), a row in front of the mihrab
+		for k in 5:
+			props.append(Prop.create("prayer", n, Vector3(-3.0 + k * 1.5, 0.0, -14.6), PI))
+		var mz := Area3D.new()
+		mz.collision_layer = 0
+		mz.collision_mask = 2
+		var mcs := CollisionShape3D.new()
+		var mb := BoxShape3D.new()
+		mb.size = Vector3(14.5, 3.0, 14.5)
+		mcs.shape = mb
+		mz.add_child(mcs)
+		mz.position = Vector3(0, 1.5, -10.0)
+		mz.set_meta("building", "mosque")
+		mz.set_meta("title", "مسجد جامع")
+		n.add_child(mz)
+		interactables.append(mz)
+		points["mosque_in"] = n.to_global(Vector3(0, 0.05, -5.0))
 		Mat.label3d(n, "مسجد جامع", Vector3(0, 12.8, 0.14), 64, Color(1, 0.93, 0.7))
 		return
 	var stone := Mat.tex("grey_plaster", Color(0.92, 0.85, 0.72), 3.0)
@@ -1668,8 +1716,24 @@ func _traffic_lights() -> void:
 				for i in 5:
 					zebra_t.append(Transform3D(Basis(), Vector3(xi.x + side * (hw + 2.2), 0.013, xi.z - 4.0 + i * 2.0)))
 
+var mosque_doors: Array = []
+var mosque_root: Node3D
+var mosque_open := 0.0
+
 func _process(delta: float) -> void:
 	light_t = fmod(light_t + delta, LIGHT_CYCLE)
+	# mosque doors swing open when someone walks up to the portal, and close behind them
+	if mosque_root and mosque_doors.size() == 2 and mosque_doors[0] != null:
+		var cam := get_viewport().get_camera_3d()
+		var want := 0.0
+		if cam:
+			var lp := mosque_root.to_local(cam.global_position)
+			if abs(lp.x) < 6.0 and lp.z < 9.0 and lp.z > -18.0:
+				want = 1.0
+		mosque_open = move_toward(mosque_open, want, delta * 1.2)
+		var e := ease(mosque_open, -2.0)
+		(mosque_doors[0] as Node3D).rotation.y = 1.4 * e
+		(mosque_doors[1] as Node3D).rotation.y = -1.4 * e
 	if light_mats.is_empty():
 		return
 	var ph := light_state()

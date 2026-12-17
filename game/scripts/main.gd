@@ -768,6 +768,7 @@ func _on_enter_building(b: String) -> void:
 		"school": "آموزشگاه رانندگی: ثبت‌نام کن، آزمون آیین‌نامه بده و بعد امتحان عملی در خیابان.",
 		"hospital": "بیمارستان شهدا: اگر آسیب ببینی اینجا به هوش می‌آیی. در پذیرش می‌توانی درمان کامل بگیری.",
 		"hostel": "مسافرخانه: با پرداخت کرایه یک شب، اینجا بخواب و صبح همین‌جا بیدار شو.",
+		"mosque": "مسجد جامع: روی یکی از سجاده‌های جلوی محراب برو و «نماز خواندن» را بزن؛ آرامش و انرژی می‌گیری.",
 		"bus": "",
 	}
 	if b.begins_with("s:"):
@@ -992,6 +993,23 @@ func try_on_rack(slot: String) -> void:
 				ok_slot = true
 		d._select_tab(slot if ok_slot else "top")
 	_tip_once("fitting", "از رگال برداشتی و رفتی اتاق پرو. لباس‌ها را امتحان کن؛ فقط چیزهایی که نداری پول دارند.")
+
+## v0.5 mosque: kneel on a prayer rug facing the qibla; calm, a little energy and health back.
+func pray(pr: Prop) -> void:
+	if _eating:
+		return
+	stow_item(true)
+	var yaw: float = pr.global_rotation.y
+	player.sit(pr, pr.to_global(pr.seat_pos) + Vector3(0, -0.35, 0), yaw)
+	_eating = true
+	hud.show_toast("در حال نماز...")
+	await get_tree().create_timer(4.0).timeout
+	_eating = false
+	GameState.energy = clamp(GameState.energy + 15.0, 0.0, 100.0)
+	GameState.health = clamp(GameState.health + 5.0, 0.0, 100.0)
+	GameState.minutes += 10
+	player.stand_up()
+	hud.show_toast("قبول باشه. آرامش گرفتی: +۱۵ انرژی، +۵ سلامتی.")
 
 func _on_wardrobe_done(look: Dictionary, cost: int, d) -> void:
 	if cost > 0:
