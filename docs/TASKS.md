@@ -62,3 +62,10 @@
 - 2026-12-16 — صفحهٔ لودینگ جدید (اسکای‌لاین، نکته‌ها، پیشرفت) (در snapshot 1272cd6؛ هش قدیمی f134126 در تاریخچهٔ این مخزن نیست)
 - 2026-12-16 — مخزن GitHub، README، مستندات، راهنمای تحویل به هوش مصنوعی (1272cd6, d435097)
 - 2026-12-14 — نسخهٔ 0.1.0 APK (تک‌نفره، امضای debug)
+
+### v0.5 — 2026-12-17 (evening)
+- [x] Kebab hall interior rebuilt in Blender from real reference photos (Tehran chelo-kababi halls: blind arches with tile edging, brick pilasters, chandeliers, wooden chairs, white cloths with gingham runner, skewer display, charcoal grill). `asset_tools/buildings/build_interiors.py` → `interior_kababi.glb`, wired in `city.gd` (old procedural room kept as fallback).
+- [x] Chair modelled in Blender (`items/chair.glb`), used by the sit-to-eat chairs.
+- [x] Walk speed matched to the animation clips (WALK 2.0, RUN 5.8) — no more foot sliding.
+- [x] Bug: camera-switch button and bag/status icons vanished after closing any menu — now re-shown every frame.
+- [ ] Clothing fit, bazaar, more building variety, big-shop TV menus.
