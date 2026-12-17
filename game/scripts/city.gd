@@ -769,15 +769,23 @@ func _shop(kind: String, cx: float, side: int, W: float, D: float, H: float) -> 
 			light_col = Color(1, 0.85, 0.65)
 	var gh := 4.4    # ground floor height
 	var t := 0.3
+	# v0.5: interiors modelled in Blender from real reference photos (asset_tools/buildings/build_interiors.py)
+	var interior := AssetHook.instance("building", "interior_" + {"restaurant": "kababi"}.get(kind, kind))
 	# floor + ceiling
 	Mat.box(n, Vector3(W, 0.06, D), Vector3(0, 0.03, -D / 2.0), floor_m)
-	Mat.box(n, Vector3(W, 0.1, D), Vector3(0, gh - 0.05, -D / 2.0), Mat.col(Color(0.95, 0.95, 0.93), 0.9))
+	if interior == null:
+		Mat.box(n, Vector3(W, 0.1, D), Vector3(0, gh - 0.05, -D / 2.0), Mat.col(Color(0.95, 0.95, 0.93), 0.9))
 	# side + back walls (exterior skin + interior skin)
 	for sx in [-1.0, 1.0]:
 		Mat.box(n, Vector3(t, gh, D), Vector3(sx * (W / 2.0 - t / 2.0), gh / 2.0, -D / 2.0), wall_ext, true)
-		Mat.box(n, Vector3(0.02, gh, D - 0.6), Vector3(sx * (W / 2.0 - t - 0.01), gh / 2.0, -D / 2.0), wall_in)
+		if interior == null:
+			Mat.box(n, Vector3(0.02, gh, D - 0.6), Vector3(sx * (W / 2.0 - t - 0.01), gh / 2.0, -D / 2.0), wall_in)
 	Mat.box(n, Vector3(W, gh, t), Vector3(0, gh / 2.0, -D + t / 2.0), wall_ext, true)
-	Mat.box(n, Vector3(W - 0.6, gh, 0.02), Vector3(0, gh / 2.0, -D + t + 0.01), wall_in)
+	if interior == null:
+		Mat.box(n, Vector3(W - 0.6, gh, 0.02), Vector3(0, gh / 2.0, -D + t + 0.01), wall_in)
+	else:
+		interior.name = "Interior"
+		n.add_child(interior)
 	# front wall with door gap (2.4 m) and shop windows
 	var door_w := 2.4
 	var door_h := 3.0
@@ -829,7 +837,7 @@ func _shop(kind: String, cx: float, side: int, W: float, D: float, H: float) -> 
 	ol.omni_attenuation = 0.7
 	n.add_child(ol)
 	# ceiling light panels
-	for i in 3:
+	for i in (0 if n.get_node_or_null("Interior") else 3):
 		Mat.box(n, Vector3(W * 0.5, 0.04, 0.6), Vector3(0, gh - 0.12, -D * (0.2 + i * 0.3)), Mat.col(Color(1, 1, 1), 0.5, 0, light_col, 2.0))
 	# interior detection zone
 	var zone := Area3D.new()
@@ -1071,7 +1079,39 @@ func _int_clothes(n: Node3D, W: float, D: float) -> void:
 	_counter(n, Vector3(-W / 2.0 + 2.0, 0, -D + 2.0), 2.4, Mat.col(Color(0.12, 0.1, 0.1), 0.4), "clothes",
 		_look(2, 1, Color(0.1, 0.1, 0.1), Color(0.3, 0.3, 0.32), 1), "خرید لباس")
 
+## Table centres (x, z) shared with build_interiors.py TABLES.
+const KABABI_TABLES := [Vector2(-4.6, -3.4), Vector2(-1.4, -3.4), Vector2(-4.6, -6.8), Vector2(-1.4, -6.8), Vector2(-4.6, -10.2), Vector2(-1.4, -10.2)]
+
 func _int_restaurant(n: Node3D, W: float, D: float) -> void:
+	if n.get_node_or_null("Interior") == null:
+		_int_restaurant_old(n, W, D)
+		return
+	# v0.5: traditional chelo-kababi hall from reference photos (Blender): arches + brick pilasters,
+	# chandeliers, clothed tables, skewer display, charcoal grill, drinks fridge. Here: colliders,
+	# the sit-down chairs, the counter with the cook and the menu TV.
+	for tp in KABABI_TABLES:
+		var p := Vector3(tp.x, 0, tp.y)
+		Mat.add_box_collider(n, Vector3(1.24, 0.8, 0.84), p + Vector3(0, 0.4, 0))
+		props.append(Prop.create("chair", n, p + Vector3(0, 0, 0.8), PI))
+		props.append(Prop.create("chair", n, p + Vector3(0, 0, -0.8), 0.0))
+	Mat.add_box_collider(n, Vector3(0.86, 1.5, 2.6), Vector3(3.2, 0.75, -7.0))      # skewer display
+	Mat.add_box_collider(n, Vector3(1.6, 0.95, 0.6), Vector3(5.6, 0.47, -13.05))     # grill
+	Mat.add_box_collider(n, Vector3(0.9, 2.0, 0.7), Vector3(-6.0, 1.0, -13.2))       # drinks fridge
+	var cpos := Vector3(3.4, 0, -11.4)
+	_counter(n, cpos, 3.0, Mat.tex("marble_01", Color(0.92, 0.9, 0.86), 1.0, 0.2), "restaurant",
+		_look(1, 3, Color(0.95, 0.95, 0.95), Color(0.2, 0.2, 0.2), 0), "سفارش غذا")
+	_menu_tv(n, Vector3(1.2, 2.75, -D + 0.36), SHOP_MENU_RESTAURANT, "کبابی حاج‌علی")
+	var gl := OmniLight3D.new()
+	gl.position = Vector3(5.6, 1.4, -12.6)
+	gl.light_color = Color(1.0, 0.5, 0.2)
+	gl.light_energy = 0.8
+	gl.omni_range = 3.0
+	n.add_child(gl)
+
+const SHOP_MENU_RESTAURANT := [{"name": "چلوکباب کوبیده", "price": 35000}, {"name": "جوجه‌کباب", "price": 32000},
+	{"name": "قورمه‌سبزی", "price": 28000}, {"name": "ساندویچ فلافل", "price": 12000}, {"name": "دوغ", "price": 5000}]
+
+func _int_restaurant_old(n: Node3D, W: float, D: float) -> void:
 	var wood := Mat.tex("wood_floor", Color(0.55, 0.35, 0.2), 1.0, 0.6)
 	var cloth := Mat.col(Color(0.85, 0.2, 0.15), 0.9)
 	for i in 2:

@@ -27,7 +27,7 @@ func run(main_node, args: Array) -> void:
 			v3g = str(a)
 	var v4g := ""
 	for a in args:
-		if str(a).begins_with("v4") or str(a) == "v5":
+		if str(a).begins_with("v4") or str(a).begins_with("v5"):
 			v4g = str(a)
 	if "netclient" in args:
 		await net_client(args)
@@ -74,7 +74,7 @@ func smoke(part1 := false) -> void:
 	ok("player spawned on bus-station floor", abs(p.y - City.SLAB) < 0.3 and p.distance_to(m.city.points["bus"]) < 2.0, str(p))
 	# walking
 	m.hud.joystick.value = Vector2(0, 1)
-	await wait(1.5)
+	await wait(2.6)
 	m.hud.joystick.value = Vector2.ZERO
 	ok("walking moves the player", m.player.walked_total > 3.0, "walked=%.1f" % m.player.walked_total)
 	await frames(3)
@@ -1281,6 +1281,14 @@ func shots_v4(g: String) -> void:
 		return
 	if g == "v5":
 		await _v5_shots()
+		return
+	if g == "v5k":
+		await _view(Vector3(-70, 0.2, -12.2), PI, -0.12, true)
+		await _snap("70_kababi_hall_fp")
+		await _view(Vector3(-67.5, 0.2, -14.5), PI + 0.5, -0.2, true)
+		await _snap("71_kababi_tables")
+		await _view(Vector3(-70, 0.2, -13.0), PI, -0.25)
+		await _snap("72_kababi_tp_hud")
 		return
 	# 1. HUD on the street
 	m.player.teleport(Vector3(-30.0, City.SLAB + 0.1, 9.0), 0)

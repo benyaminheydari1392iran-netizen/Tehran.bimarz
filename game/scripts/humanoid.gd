@@ -425,12 +425,12 @@ func _process(_delta: float) -> void:
 	elif sitting:
 		_play("sit")
 		_anim.speed_scale = 1.0
-	elif walk_speed > 3.3:
-		_play("run", 0.15)
-		_anim.speed_scale = clamp(walk_speed / 4.4, 0.7, 1.7)
+	elif walk_speed > 3.0:
+		_play("run", 0.2)
+		_anim.speed_scale = clamp(walk_speed / 4.3, 0.75, 1.45)
 	elif walk_speed > 0.25:
-		_play("walk", 0.15)
-		_anim.speed_scale = clamp(walk_speed / 1.45, 0.6, 2.0)
+		_play("walk", 0.2)
+		_anim.speed_scale = clamp(walk_speed / 1.35, 0.6, 1.55)
 	elif wave:
 		_play("wave")
 		_anim.speed_scale = 1.0

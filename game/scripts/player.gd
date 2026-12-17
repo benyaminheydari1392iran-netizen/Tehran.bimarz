@@ -2,8 +2,10 @@ class_name Player
 extends CharacterBody3D
 ## Player: walking, jumping, 1st/3rd-person camera, entering cars.
 
-const WALK := 3.0
-const RUN := 7.0
+## v0.5: speeds matched to the animation clips (walk clip ~1.35 m/s, run clip ~4.3 m/s) so the
+## feet no longer slide or cycle at double speed; the clips are scaled only a little around them.
+const WALK := 2.0
+const RUN := 5.8
 const JUMP := 4.6
 var gravity := 9.8
 

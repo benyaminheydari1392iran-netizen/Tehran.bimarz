@@ -39,7 +39,7 @@ const GLB_IDS := {"console": "console_home"}
 var glb := false
 
 func _build() -> void:
-	var g := AssetHook.instance("item", GLB_IDS.get(kind, kind)) if kind in ["fridge", "toaster", "kettle", "tv", "console", "sofa", "bed"] else null
+	var g := AssetHook.instance("item", GLB_IDS.get(kind, kind)) if kind in ["fridge", "toaster", "kettle", "tv", "console", "sofa", "bed", "chair"] else null
 	if g:
 		glb = true
 		var holder: Node3D = self
@@ -94,6 +94,9 @@ func _build() -> void:
 			state["lever_y"] = (parts["lever"] as Node3D).position.y
 		if kind in ["fridge", "sofa", "bed", "tv", "console"]:
 			Mat.add_box_collider(self, _collider_size(), Vector3(0, _collider_size().y / 2.0, 0))
+		if kind == "chair":
+			radius = 1.1
+			seat_pos = Vector3(0, 0, 0.05)
 		_after_build()
 		if parts.has("lever"):
 			state["lever_y"] = (parts["lever"] as Node3D).position.y
