@@ -69,3 +69,8 @@
 - [x] Walk speed matched to the animation clips (WALK 2.0, RUN 5.8) — no more foot sliding.
 - [x] Bug: camera-switch button and bag/status icons vanished after closing any menu — now re-shown every frame.
 - [ ] Clothing fit, bazaar, more building variety, big-shop TV menus.
+
+### v0.5 — شب ۲۶ آذر (۲۰۲۶-۱۲-۱۷): فضای داخلی از روی عکس واقعی
+- [x] سوپرمارکت (`build_interiors.py -- supermarket` → `interior_supermarket.glb`): قفسه‌های فلزی لبه‌سبز با برچسب قیمت، اجناس متراکم (تنقلات، کنسرو، جعبه، شوینده)، ۴ یخچال درب‌شیشه‌ای نوشیدنی، یخچال باز لبنیات، ۲ فریزر بستنی آبی، پالت آب معدنی، پوستر، مهتابی سقفی. مرجع: عکس‌های بلد/نشان/بهترینو از سوپرمارکت‌های محله‌ای تهران.
+- [x] بوتیک پوشاک (`-- clothes` → `interior_clothes.glb`): رگال‌های فلزی مشکی دیواری دوطبقه با لباس آویزان، تیشرت روبه‌رو روی بازو، قفسهٔ چوبی لباس تاشده، میز چوبی نمایش، آینهٔ لامپ‌دار، سقف تیره با ریل‌لایت، نور مخفی، پردهٔ اتاق پرو. پراپ‌های رگال/پرو/صندوق دست‌نخورده.
+- smoke: part1 51/51، part2 70/70. شات‌ها: `shots v5k` → 73–78.

@@ -1302,6 +1302,12 @@ func shots_v4(g: String) -> void:
 		await _snap("74_super_aisle")
 		await _shop_view("supermarket", Vector3(4.0, 0.2, -2.0), -0.55, -0.1)
 		await _snap("75_super_fridges")
+		await _shop_view("clothes", Vector3(0, 0.2, -1.0), 0.0, -0.1)
+		await _snap("76_clothes_fp")
+		await _shop_view("clothes", Vector3(-1.2, 0.2, -3.0), 0.9, -0.08)
+		await _snap("77_clothes_wall")
+		await _shop_view("clothes", Vector3(1.5, 0.2, -6.0), -0.35, -0.12)
+		await _snap("78_clothes_back")
 		return
 	# 1. HUD on the street
 	m.player.teleport(Vector3(-30.0, City.SLAB + 0.1, 9.0), 0)

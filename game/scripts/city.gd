@@ -1041,13 +1041,17 @@ func _int_clothes(n: Node3D, W: float, D: float) -> void:
 	var sc := []
 	var pal := [Color(0.85, 0.1, 0.15), Color(0.1, 0.25, 0.6), Color(0.95, 0.95, 0.95), Color(0.1, 0.1, 0.1), Color(0.2, 0.55, 0.3), Color(0.9, 0.7, 0.2), Color(0.55, 0.35, 0.65), Color(0.6, 0.45, 0.3)]
 	var rail_m := Mat.col(Color(0.8, 0.75, 0.6), 0.3, 0.9)
+	# v0.5: with the Blender boutique (reference photos) the racks, garments, shelves, table and
+	# curtains are in the GLB; gameplay (rack Props, tags, fitting point, till) stays here.
+	var glb := n.get_node_or_null("Interior") != null
 	for r in 3:
 		var z := -3.5 - r * 3.0
 		for sx in [-1.0, 1.0]:
 			var cx: float = sx * (W / 4.0)
-			Mat.box(n, Vector3(3.0, 0.04, 0.04), Vector3(cx, 1.65, z), rail_m)
-			Mat.box(n, Vector3(0.04, 1.65, 0.04), Vector3(cx - 1.5, 0.82, z), rail_m)
-			Mat.box(n, Vector3(0.04, 1.65, 0.04), Vector3(cx + 1.5, 0.82, z), rail_m)
+			if not glb:
+				Mat.box(n, Vector3(3.0, 0.04, 0.04), Vector3(cx, 1.65, z), rail_m)
+				Mat.box(n, Vector3(0.04, 1.65, 0.04), Vector3(cx - 1.5, 0.82, z), rail_m)
+				Mat.box(n, Vector3(0.04, 1.65, 0.04), Vector3(cx + 1.5, 0.82, z), rail_m)
 			Mat.add_box_collider(n, Vector3(3.0, 1.6, 0.6), Vector3(cx, 0.8, z))
 			# v0.5: every rail holds one kind of garment; pick from it and try it on at the mirror
 			var slots := [["top", "بالاتنه"], ["jacket", "کت و مانتو"], ["bottom", "شلوار و دامن"], ["shoes", "کفش"], ["hat", "کلاه"], ["headwear", "روسری و شال"]]
@@ -1060,17 +1064,30 @@ func _int_clothes(n: Node3D, W: float, D: float) -> void:
 			tag.name = "RackTag"
 			Mat.label3d(n, slots[si][1], Vector3(cx, 2.05, z + 0.025), 26, Color(0.95, 0.8, 0.4), 0, 2)
 			Mat.label3d(n, slots[si][1], Vector3(cx, 2.05, z - 0.025), 26, Color(0.95, 0.8, 0.4), PI, 2)
-			for k in 14:
+			for k in (0 if glb else 14):
 				shirts.append(n.global_transform * Transform3D(Basis(Vector3.UP, PI / 2), Vector3(cx - 1.35 + k * 0.205, 1.25, z)))
 				sc.append(pal[(k / 3 + r * 2 + int(sx + 1)) % pal.size()])
+	if glb:
+		Mat.add_box_collider(n, Vector3(2.4, 0.84, 1.2), Vector3(0, 0.42, -D + 2.0))
+		Mat.add_box_collider(n, Vector3(0.75, 2.6, D - 5.0), Vector3(-W / 2.0 + 0.7, 1.3, -(1.6 + D - 3.9) / 2.0))
+		Mat.add_box_collider(n, Vector3(0.75, 2.6, D - 5.8), Vector3(W / 2.0 - 0.7, 1.3, -(1.6 + D - 4.7) / 2.0))
+		Mat.add_box_collider(n, Vector3(6.8, 2.5, 0.45), Vector3(-1.2, 1.25, -D + 0.53))
+		for lp in [Vector3(-3.5, 3.4, -4), Vector3(3.5, 3.4, -4), Vector3(0, 3.4, -10)]:
+			var ol := OmniLight3D.new()
+			ol.position = lp
+			ol.light_color = Color(1.0, 0.95, 0.86)
+			ol.light_energy = 1.0
+			ol.omni_range = 7.0
+			n.add_child(ol)
 	var sm := BoxMesh.new()
 	sm.size = Vector3(0.55, 0.75, 0.05)
 	Mat.multimesh(self, sm, shirts, sc, Mat.col(Color.WHITE, 0.95))
 	# folded stacks on a table
 	var folded := []
 	var fc := []
-	Mat.box(n, Vector3(2.4, 0.8, 1.2), Vector3(0, 0.4, -D + 2.0), Mat.tex("wood_floor", Color(0.6, 0.45, 0.3), 1.0), true)
-	for i in 4:
+	if not glb:
+		Mat.box(n, Vector3(2.4, 0.8, 1.2), Vector3(0, 0.4, -D + 2.0), Mat.tex("wood_floor", Color(0.6, 0.45, 0.3), 1.0), true)
+	for i in (0 if glb else 4):
 		for j in 2:
 			for s in 5:
 				folded.append(n.global_transform * Transform3D(Basis(), Vector3(-0.85 + i * 0.57, 0.85 + s * 0.07, -D + 1.7 + j * 0.6)))
@@ -1103,8 +1120,9 @@ func _int_clothes(n: Node3D, W: float, D: float) -> void:
 		Mat.cyl(n, 0.4, 0.4, 0.2, Vector3(sx * (W / 2.0 - 2.5), 0.15, -0.9), Mat.col(Color(0.2, 0.2, 0.2), 0.3))
 	# fitting room: mirror inside a curtained booth
 	Mat.box(n, Vector3(0.04, 2.2, 1.2), Vector3(W / 2.0 - 0.35, 1.4, -D + 2.0), Mat.col(Color(0.85, 0.9, 0.95), 0.02, 1.0))
-	Mat.box(n, Vector3(1.6, 2.4, 0.05), Vector3(W / 2.0 - 1.15, 1.2, -D + 2.85), Mat.col(Color(0.5, 0.1, 0.15), 0.95))
-	Mat.box(n, Vector3(1.6, 2.4, 0.05), Vector3(W / 2.0 - 1.15, 1.2, -D + 1.15), Mat.col(Color(0.5, 0.1, 0.15), 0.95))
+	if not glb:
+		Mat.box(n, Vector3(1.6, 2.4, 0.05), Vector3(W / 2.0 - 1.15, 1.2, -D + 2.85), Mat.col(Color(0.5, 0.1, 0.15), 0.95))
+		Mat.box(n, Vector3(1.6, 2.4, 0.05), Vector3(W / 2.0 - 1.15, 1.2, -D + 1.15), Mat.col(Color(0.5, 0.1, 0.15), 0.95))
 	Mat.label3d(n, "اتاق پرو", Vector3(W / 2.0 - 1.15, 2.55, -D + 2.9), 28, Color(1, 0.9, 0.7), 0, 2)
 	points["fitting"] = n.to_global(Vector3(W / 2.0 - 1.3, 0.05, -D + 2.0))
 	points["fitting_yaw"] = n.global_rotation.y - PI / 2

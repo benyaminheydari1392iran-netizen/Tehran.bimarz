@@ -688,6 +688,196 @@ def build_supermarket():
     objs.append(ex.obj())
     export(os.path.join(OUT, "interior_supermarket.glb"), objs)
 
+# ============================================================ men's / women's clothes boutique (پوشاک)
+# References (2026-12-17; Tehran boutique decor posts on Instagram, payatechgroup men's boutique,
+# bilbooard.ir Ahmadnia boutique, Tehranica bazaar clothing passage, Foroozan Azizi 11 m2 shop):
+# black square-tube wall rails with garments hung side-on, face-out tees on wall arms above,
+# shelf cubbies of folded jeans and sweaters, a rough wooden display table with folded stacks,
+# a mirror framed with bulbs, light porcelain / wood-look floor, dark ceiling with black track
+# spots and an LED cove, fitting booths with a curtain.
+GARMENT_COLS = ['#1C1C1E', '#F2F2EE', '#2B4C7E', '#7A8B99', '#B23A3A', '#3F6B4A', '#C9A66B', '#5B3A29',
+                '#9DB4C0', '#E6D3B3', '#4A4A52', '#D97C2B', '#6C4A7A', '#2E2E3A', '#A7C4A0', '#E8A0B4']
+
+def tex_swatches(n=512, seed=101):
+    """4 x 4 fabric swatches (denim/knit noise) — UV cells pick a garment colour."""
+    img = np.zeros((n, n, 3))
+    c = n // 4
+    for i, h in enumerate(GARMENT_COLS):
+        r, q = divmod(i, 4)
+        cell = np.ones((c, c, 3)) * np.array(hexc(h))
+        weave = 0.9 + 0.1 * np.sin(np.mgrid[0:c, 0:c][1] * 1.7)[..., None] * np.sin(np.mgrid[0:c, 0:c][0] * 1.7)[..., None]
+        cell *= weave * (0.92 + 0.12 * fbm(c, c, 6, 3, seed + i))[..., None]
+        img[r * c:(r + 1) * c, q * c:(q + 1) * c] = cell
+    return np.clip(img, 0, 1)
+
+def sw_uv(i):
+    r, q = divmod(i % 16, 4)
+    u0, v0 = q / 4 + 0.02, 1 - (r + 1) / 4 + 0.02
+    return [(u0, v0), (u0 + 0.21, v0), (u0 + 0.21, v0 + 0.21), (u0, v0 + 0.21)]
+
+def garment(mb, m, cx, cy, ztop, ci, along='x', length=0.72, sleeve=0.5, th=0.035):
+    """A shirt/jacket hung side-on from a rail: silhouette in the plane across the rail."""
+    uv = sw_uv(ci)
+    hw = sleeve / 2
+    prof = [(-0.07, ztop - 0.06), (0.07, ztop - 0.06), (hw, ztop - 0.14), (hw * 0.82, ztop - length),
+            (-hw * 0.82, ztop - length), (-hw, ztop - 0.14)]          # (across, z)
+    def P(a, z, s):
+        return (cx + s, cy + a, z) if along == 'x' else (cx + a, cy + s, z)
+    for s in (-th / 2, th / 2):
+        pts = [P(a, z, s) for a, z in prof]
+        if (s > 0) == (along == 'x'):
+            pts = pts[::-1]
+        mb.face(pts, m, uvs=[uv[k % 4] for k in range(len(pts))])
+    for k in range(len(prof)):
+        a0, z0 = prof[k]; a1, z1 = prof[(k + 1) % len(prof)]
+        q = [P(a0, z0, -th / 2), P(a1, z1, -th / 2), P(a1, z1, th / 2), P(a0, z0, th / 2)]
+        if along != 'x':
+            q = q[::-1]
+        mb.face(q, m, uvs=uv)
+    # hanger hook
+    mb.box(P(0, ztop - 0.02, 0), (0.008, 0.008, 0.06), m)
+
+def folded_stack(mb, m, cx, cy, z0, n_, w=0.34, d=0.28, h=0.055, seed=0):
+    rr = np.random.default_rng(abs(int(seed)))
+    for k in range(n_):
+        ci = int(rr.integers(16))
+        z = z0 + k * h + h / 2
+        ox = float(rr.uniform(-0.01, 0.01))
+        x0, x1, y0, y1, za, zb = cx - w / 2 + ox, cx + w / 2 + ox, cy - d / 2, cy + d / 2, z - h / 2, z + h / 2 - 0.004
+        uv = sw_uv(ci)
+        for q in ([(x0, y0, za), (x1, y0, za), (x1, y0, zb), (x0, y0, zb)], [(x1, y1, za), (x0, y1, za), (x0, y1, zb), (x1, y1, zb)],
+                  [(x0, y1, za), (x0, y0, za), (x0, y0, zb), (x0, y1, zb)], [(x1, y0, za), (x1, y1, za), (x1, y1, zb), (x1, y0, zb)],
+                  [(x0, y0, zb), (x1, y0, zb), (x1, y1, zb), (x0, y1, zb)]):
+            mb.face(q, m, uvs=uv)
+
+# Shared with city.gd (_int_clothes): freestanding racks at Godot (±W/4, z) z in CL_RACKS, 3 m long.
+CL_RACKS = [-3.5, -6.5, -9.5]
+
+def build_clothes():
+    reset()
+    B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
+    W, D, H = 14.0, 14.0, 4.4
+    t = 0.31
+    xl, xr = -W / 2 + t, W / 2 - t
+    yb = D - t
+    floor = mat("c_floor", img=image("c_floor", tex_porcelain(512, 77)), rough=0.15)
+    wall = mat("c_wall", img=image("c_wall", B.tex_plaster(256, '#E9E7E2', 4)), rough=0.85)
+    feature = mat("c_feature", img=image("c_feature", B.tex_plaster(256, '#3A3D44', 6)), rough=0.8)
+    ceil = mat("c_ceil", color=hexc('#26272B'), rough=0.9)
+    cove = mat("c_cove", color=hexc('#FFFFFF'), rough=0.3, emit=(hexc('#FFF4E0'), 3.0))
+    black = mat("c_black", color=hexc('#18181A'), rough=0.45, metal=0.6)
+    wood = mat("c_wood", img=image("c_woodt", tex_wood(256, '#8A5A32', 111)), rough=0.7)
+    oak = mat("c_oak", img=image("c_oak", tex_wood(256, '#C49A6C', 112)), rough=0.6)
+    fab = mat("c_fabric", img=image("c_fabric", tex_swatches()), rough=0.9)
+    mirror = mat("c_mirror", color=hexc('#CFD8DC'), rough=0.02, metal=1.0)
+    bulb = mat("c_bulb", color=hexc('#FFF6E0'), rough=0.2, emit=(hexc('#FFE7B0'), 4.0))
+    spot = mat("c_spot", color=hexc('#FFFFFF'), rough=0.2, emit=(hexc('#FFF1D6'), 6.0))
+    curtain = mat("c_curtain", img=image("c_curtain", B.tex_plaster(128, '#5E7F5A', 15)), rough=0.95)
+    curtain.use_backface_culling = False
+    fab.use_backface_culling = False
+    objs = []
+    rng = np.random.default_rng(9)
+
+    room = MB("clothes_room")
+    room.face([(xl, 0.05, 0.065), (xr, 0.05, 0.065), (xr, yb, 0.065), (xl, yb, 0.065)], floor, tile=2.4)
+    room.face([(xl, yb, H - 0.06), (xr, yb, H - 0.06), (xr, 0.05, H - 0.06), (xl, 0.05, H - 0.06)], ceil, tile=2.0)
+    room.face([(xl, 0.05, 0.0), (xl, yb, 0.0), (xl, yb, H), (xl, 0.05, H)][::-1], wall, 1.6)
+    room.face([(xr, 0.05, 0.0), (xr, yb, 0.0), (xr, yb, H), (xr, 0.05, H)], wall, 1.6)
+    room.face([(xr, yb, 0.0), (xl, yb, 0.0), (xl, yb, H), (xr, yb, H)], feature, 1.6)    # dark feature back wall
+    # LED cove around the ceiling edge
+    room.box((xl + 0.15, yb / 2, H - 0.3), (0.3, yb, 0.04), cove)
+    room.box((xr - 0.15, yb / 2, H - 0.3), (0.3, yb, 0.04), cove)
+    room.box((0, yb - 0.15, H - 0.3), (W - 2 * t, 0.3, 0.04), cove)
+    objs.append(room.obj())
+
+    # black track lights
+    tr = MB("clothes_track")
+    for xx in (-3.5, 0.0, 3.5):
+        tr.box((xx, yb / 2, H - 0.1), (0.05, yb - 1.0, 0.04), black)
+        for yy in np.arange(1.2, yb - 0.6, 1.6):
+            tr.lathe([(0.045, 0.0), (0.045, 0.16)], black, seg=10, c=(xx, yy, H - 0.3))
+            tr.box((xx, yy, H - 0.14), (0.02, 0.02, 0.1), black)
+            tr.lathe([(0.0, 0.0), (0.035, 0.0)], spot, seg=10, c=(xx, yy, H - 0.302))
+    objs.append(tr.obj())
+
+    gm = MB("clothes_garments")
+    # side walls: two-level black wall rails with garments hung side-on (y runs along the wall)
+    for wall_x, s in ((xl, 1), (xr, -1)):
+        y0, y1 = (1.6, yb - 3.6) if s > 0 else (1.6, yb - 4.4)
+        for yy in np.arange(y0, y1 + 0.01, 1.2):
+            gm.box((wall_x + s * 0.02, yy, 1.5), (0.04, 0.04, 2.6), black)         # uprights
+        for zr, ln in ((1.05, 0.62), (2.0, 0.62)):
+            rx = wall_x + s * 0.34
+            gm.box((rx, (y0 + y1) / 2, zr), (0.025, y1 - y0, 0.025), black)
+            for yy in np.arange(y0, y1 + 0.01, 1.2):
+                gm.box((wall_x + s * 0.17, yy, zr), (0.34, 0.025, 0.025), black)
+            for yy in np.arange(y0 + 0.08, y1 - 0.04, 0.075):
+                garment(gm, fab, rx, yy, zr, int(rng.integers(16)) if rng.random() < 0.3 else int(yy * 1.3) % 16,
+                        along='y', length=ln, sleeve=0.46, th=0.03)
+        # face-out tees high up on wall arms
+        for yy in np.arange(y0 + 0.6, y1, 1.2):
+            gm.box((wall_x + s * 0.15, yy, 3.15), (0.3, 0.02, 0.02), black)
+            uv = sw_uv(int(rng.integers(16)))
+            fx = wall_x + s * 0.06
+            pts = [(fx, yy - 0.26, 2.55), (fx, yy + 0.26, 2.55), (fx, yy + 0.26, 2.98), (fx, yy + 0.36, 3.02),
+                   (fx, yy + 0.1, 3.12), (fx, yy - 0.1, 3.12), (fx, yy - 0.36, 3.02), (fx, yy - 0.26, 2.98)]
+            if s < 0:
+                pts = pts[::-1]
+            gm.face(pts, fab, uvs=[uv[k % 4] for k in range(8)])
+    # freestanding black racks (the game's pick-a-garment racks)
+    for gz in CL_RACKS:
+        for sx in (-1, 1):
+            cx, cy = sx * W / 4, -gz
+            gm.box((cx, cy, 1.65), (3.0, 0.035, 0.035), black)
+            for ex in (-1.5, 1.5):
+                gm.box((cx + ex, cy, 0.83), (0.04, 0.04, 1.65), black)
+                gm.box((cx + ex, cy, 0.02), (0.05, 0.55, 0.04), black)
+            for k in range(30):
+                garment(gm, fab, cx - 1.4 + k * 0.096, cy, 1.65, (k // 4 + int(gz) + sx * 3) % 16,
+                        along='x', length=0.7 if k % 5 else 0.95, sleeve=0.48, th=0.032)
+    objs.append(gm.obj())
+
+    # back wall: wooden cubbies of folded jeans/sweaters + centre display table
+    sh = MB("clothes_shelves")
+    c0, c1 = -4.6, 2.2
+    for xx in np.arange(c0, c1 + 0.01, 0.85):
+        sh.box((xx, yb - 0.22, 1.25), (0.03, 0.42, 2.5), oak)
+    for zz in (0.12, 0.62, 1.12, 1.62, 2.12, 2.5):
+        sh.box(((c0 + c1) / 2, yb - 0.22, zz), (c1 - c0, 0.42, 0.03), oak)
+    for xx in np.arange(c0 + 0.425, c1, 0.85):
+        for zz in (0.135, 0.635, 1.135, 1.635, 2.135):
+            folded_stack(sh, fab, xx, yb - 0.25, zz, int(rng.integers(4, 8)), 0.36, 0.3, 0.05, int(xx * 10 + zz * 7))
+    # rough wooden display table (wood planks like ref 1) at Godot (0, D-2)
+    tx, ty, _ = G(0, 0, -(D - 2.0))
+    sh.box((tx, ty, 0.42), (2.4, 1.2, 0.84), wood, tile=0.6)
+    for i in range(4):
+        for j in range(2):
+            folded_stack(sh, fab, tx - 0.85 + i * 0.57, ty - 0.3 + j * 0.6, 0.84, 4 + (i + j) % 3, 0.44, 0.38, 0.06, i * 5 + j)
+    # bulb-framed mirror on the left wall near the back
+    my = yb - 2.3
+    sh.box((xl + 0.03, my, 1.45), (0.04, 0.9, 1.9), oak)
+    sh.face([(xl + 0.055, my + 0.38, 0.6), (xl + 0.055, my - 0.38, 0.6), (xl + 0.055, my - 0.38, 2.3), (xl + 0.055, my + 0.38, 2.3)], mirror)
+    for k in range(8):
+        for sy in (-0.43, 0.43):
+            sh.lathe([(0.0, 0.0), (0.035, 0.02), (0.035, 0.05), (0.0, 0.07)], bulb, seg=8, c=(xl + 0.06, my + sy, 0.65 + k * 0.22))
+    # fitting booth frame + curtains (the game puts its own mirror + point here: Godot (W/2-1.15, D-2))
+    fx0 = xr - 1.95
+    fy0, fy1 = yb - 3.15, yb - 0.85
+    for yy in (fy0, fy1):
+        sh.box((xr - 0.97, yy, 1.25), (1.9, 0.06, 2.5), oak)
+    sh.box((fx0, (fy0 + fy1) / 2, 2.45), (0.03, fy1 - fy0, 0.03), black)
+    # gathered curtain (half drawn) as a pleated strip
+    pts = []
+    n_ = 14
+    for k in range(n_ + 1):
+        yy = fy0 + 0.05 + k * 0.06
+        pts.append((fx0 + (0.04 if k % 2 else -0.04), yy))
+    for k in range(n_):
+        (x0, y0), (x1, y1) = pts[k], pts[k + 1]
+        sh.face([(x0, y0, 0.12), (x1, y1, 0.12), (x1, y1, 2.42), (x0, y0, 2.42)], curtain, tile=1.0)
+    objs.append(sh.obj())
+    export(os.path.join(OUT, "interior_clothes.glb"), objs)
+
 def build_chair():
     reset()
     B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
@@ -700,6 +890,8 @@ if WHAT in ("all", "kababi"):
     build_kababi()
 if WHAT in ("all", "supermarket"):
     build_supermarket()
+if WHAT in ("all", "clothes"):
+    build_clothes()
 if WHAT in ("all", "chair"):
     build_chair()
 print("DONE interiors")
