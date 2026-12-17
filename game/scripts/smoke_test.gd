@@ -1111,7 +1111,9 @@ func _v5_shots() -> void:
 	if f:
 		await _v5_view(f, Vector3(0, 0, 9.0), Vector3(0, 2.0, 0), 0.05)
 		await _snap("50_shop_street")
-		await _v5_view(f, Vector3(0.0, 0, -1.0), Vector3(2.0, 1.6, -7.0))
+		m.player.first_person = true
+		await _v5_view(f, Vector3(-0.8, 0, -1.2), Vector3(1.5, 1.6, -7.0), -0.05)
+		m.player.first_person = false
 		await _snap("51_food_inside_tv")
 		m._serve_eat_in("koobideh")
 		m.hud.close_menu()
@@ -1130,8 +1132,10 @@ func _v5_shots() -> void:
 	for k in [["cafe", "53_cafe"], ["bakery", "54_bakery"], ["pharmacy", "55_pharmacy"], ["barber", "56_barber"], ["clothes", "57_clothes"], ["bank", "58_bank"]]:
 		var n := _v5_find(k[0])
 		if n:
-			await _v5_view(n, Vector3(0.0, 0, -0.8), Vector3(0.5, 1.4, -6.0))
+			m.player.first_person = true
+			await _v5_view(n, Vector3(-0.6, 0, -1.2), Vector3(0.8, 1.2, -6.0), -0.12)
 			await _snap(k[1])
+			m.player.first_person = false
 	var bike: Car = null
 	for c in m.cars:
 		if c.v3_id == "motor":
