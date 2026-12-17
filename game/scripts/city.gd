@@ -52,6 +52,7 @@ var dish_t: Array = []       # satellite dishes
 var light_lamps := {}        # "x_r" ... "z_g" -> Array of transforms
 var light_mats := {}         # same keys -> StandardMaterial3D (shared, so all signals switch at once)
 var xings: Array = []        # intersection centres (Vector3)
+var home_rug: MeshInstance3D
 var props: Array = []        # interactive Prop nodes (kitchen, tv, atm, gun dealer, targets...)
 var light_t := 0.0
 const LIGHT_CYCLE := 24.0
@@ -1485,6 +1486,13 @@ func _static_bus(pos: Vector3, yaw: float) -> void:
 
 ## v0.5: covered bazaar (Blender build_bazaar, from Tehran Grand Bazaar photos). Portal faces the
 ## street at z = -60; the 32 m vaulted corridor runs south. Two of the spice shops are real stalls.
+const BAZAAR_TITLES := {"attari": "عطاری", "farsh": "فرش‌فروشی", "mesgari": "مسگری", "parche": "پارچه‌فروشی",
+	"chini": "چینی‌فروشی", "ajil": "آجیل و خشکبار", "gaz": "گز و سوهان"}
+
+func refresh_home_rug() -> void:
+	if home_rug != null:
+		home_rug.visible = int(GameState.inventory.get("carpet", 0)) > 0
+
 func _bazaar() -> void:
 	var g := AssetHook.instance("building", "bazaar")
 	if g == null:
@@ -1517,15 +1525,20 @@ func _bazaar() -> void:
 		ol.distance_fade_begin = 40.0
 		ol.distance_fade_length = 10.0
 		n.add_child(ol)
-	# two spice sellers at their shop fronts (attari on the left near the door, ajil further in)
-	for st in [["s:attari", -1.0, 0], ["s:ajil", 1.0, 2]]:
+	# bazaar stalls with a shopkeeper at the front of the hojreh (trade matches the goods modelled
+	# in build_bazaar: left side bays 0-4 spice/carpet/copper/fabric/china; right side bays 2, 5)
+	for st in [["attari", -1.0, 0], ["farsh", -1.0, 1], ["mesgari", -1.0, 2], ["parche", -1.0, 3], ["chini", -1.0, 4],
+			["ajil", 1.0, 2], ["gaz", 1.0, 5]]:
 		var c := Node3D.new()
 		var sx: float = st[1]
 		c.position = Vector3(sx * 3.45, 0.3, -(int(st[2]) * 4.0 + 2.4))
 		c.rotation.y = -sx * PI / 2.0
 		n.add_child(c)
-		_counter(c, Vector3.ZERO, 1.8, Mat.tex("wood_floor", Color(0.5, 0.33, 0.2), 1.0, 0.6), str(st[0]), {},
-			str(ShopCatalog.PROMPT.get("grocery", "خرید")))
+		var sid: String = st[0]
+		_counter(c, Vector3.ZERO, 1.8, Mat.tex("wood_floor", Color(0.5, 0.33, 0.2), 1.0, 0.6), "s:" + sid, {},
+			str(ShopCatalog.PROMPT.get(ShopCatalog.cat(sid), "خرید")))
+		(shopkeepers.back() as Humanoid).set_lod(24.0)
+		Mat.label3d(c, BAZAAR_TITLES[sid], Vector3(0, 3.25, 0.4), 30, Color(1.0, 0.9, 0.6), 0, 3)
 	var zone := Area3D.new()
 	zone.collision_layer = 0
 	zone.collision_mask = 2
@@ -2049,6 +2062,15 @@ func _hostel_home(n: Node3D, W: float, D: float) -> void:
 	Mat.box(n, Vector3(1.0, 0.4, 0.6), Vector3(-3.3, 0.2, zb + 2.0), wood, true)
 	Mat.box(n, Vector3(3.4, 0.02, 2.4), Vector3(-3.3, 0.08, zb + 2.0), Mat.col(Color(0.55, 0.1, 0.12), 0.95))
 	Mat.box(n, Vector3(3.0, 0.022, 2.0), Vector3(-3.3, 0.085, zb + 2.0), Mat.col(Color(0.12, 0.2, 0.38), 0.95))
+	# v0.5: the hand-woven carpet bought in the bazaar is laid here (hidden until bought)
+	var rug_m := StandardMaterial3D.new()
+	var rug_t = load("res://assets/v3/buildings/bazaar_bz_carpet.png")
+	if rug_t:
+		rug_m.albedo_texture = rug_t
+	rug_m.roughness = 0.95
+	home_rug = Mat.box(n, Vector3(3.2, 0.02, 2.2), Vector3(-3.3, 0.1, zb + 2.0), rug_m)
+	home_rug.name = "HomeRug"
+	refresh_home_rug()
 	# floor lamp + shelf
 	Mat.cyl(n, 0.02, 0.02, 1.6, Vector3(xl + 0.4, 0.8, zb + 0.4), Mat.col(Color(0.2, 0.2, 0.2), 0.4, 0.7))
 	Mat.cyl(n, 0.15, 0.25, 0.3, Vector3(xl + 0.4, 1.65, zb + 0.4), Mat.col(Color(1, 0.92, 0.75), 0.6, 0, Color(1, 0.85, 0.6), 1.0))

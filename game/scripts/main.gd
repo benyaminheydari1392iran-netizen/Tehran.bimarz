@@ -455,6 +455,7 @@ func _begin_after_creation() -> void:
 
 func _continue_game() -> void:
 	GameState.load_game()
+	city.refresh_home_rug()
 	player.creation_view = false
 	player.model.apply_appearance(GameState.appearance)
 	var p := GameState.last_pos
@@ -884,6 +885,8 @@ func _small_title(sid: String) -> String:
 	for sh in City.CHENAR_SHOPS:
 		if sh[0] == sid:
 			return str(sh[1])
+	if City.BAZAAR_TITLES.has(sid):
+		return "بازار: " + str(City.BAZAAR_TITLES[sid])
 	return "کبابی حاج‌علی" if sid == "kababi_main" else ""
 
 func _interact_small(sid: String) -> void:
@@ -897,10 +900,47 @@ func _interact_small(sid: String) -> void:
 		"barber":
 			open_barber(null, title)
 		_:
-			hud.open_menu(title, "فروشنده: " + str(ShopCatalog.GREET.get(c, "")), ShopCatalog.items(sid), _buy_small.bind(sid))
+			hud.open_menu(title, "فروشنده: " + str(ShopCatalog.GREET.get(c if c != "" else "grocery", "")), _small_items(sid), _buy_small.bind(sid))
+
+## v0.5 bazaar haggling: once per stall per game day; success knocks 10-25% off that stall's prices.
+var haggle := {}      # sid -> {"day": int, "pct": int}
+
+func _small_items(sid: String) -> Array:
+	var its := ShopCatalog.items(sid)
+	if not sid in ShopCatalog.BAZAAR:
+		return its
+	var h: Dictionary = haggle.get(sid, {})
+	var today: bool = int(h.get("day", -1)) == GameState.day
+	var pct: int = int(h.get("pct", 0)) if today else 0
+	var out := []
+	if not today:
+		out.append({"id": "_haggle", "name": "چانه زدن", "price": 0, "desc": "شاید فروشنده تخفیف بدهد (روزی یک بار)", "button": "چانه بزن", "color": "#2E7D32"})
+	for it in its:
+		var d: Dictionary = it.duplicate()
+		if pct > 0:
+			d.price = int(round(int(d.price) * (100 - pct) / 100.0 / 1000.0)) * 1000
+			d.desc = "%d٪ تخفیف چانه — " % pct + str(d.get("desc", ""))
+		out.append(d)
+	return out
+
+func _haggle(sid: String) -> void:
+	var r := randf()
+	var pct := 0
+	var line := ""
+	if r < 0.6:
+		pct = [10, 15, 20, 25][randi() % 4]
+		line = ["«باشه، به خاطر شما %d٪ کم می‌کنم.»", "«دشت اوله، %d٪ تخفیف!»", "«قدم‌تون رو چشم، %d٪ کمتر حساب می‌کنم.»"][randi() % 3] % pct
+	else:
+		line = ["«به جان شما همینه، از این ارزون‌تر نمی‌شه.»", "«خودم این‌قدر خریدم آقا!»"][randi() % 2]
+	haggle[sid] = {"day": GameState.day, "pct": pct}
+	hud.show_toast(line)
+	hud.open_menu(_small_title(sid), "فروشنده: " + line, _small_items(sid), _buy_small.bind(sid))
 
 ## Buys from a small shop. Eat-in food asks: eat here (tray in hand, sit at a table) or takeaway (bag).
 func _buy_small(it: Dictionary, sid: String) -> void:
+	if str(it.id) == "_haggle":
+		_haggle(sid)
+		return
 	var c := ShopCatalog.cat(sid)
 	if c == "tech":
 		_buy(it, "phone")
@@ -916,8 +956,12 @@ func _buy_small(it: Dictionary, sid: String) -> void:
 			"بیرون‌بر", func(): _serve_takeaway(id))
 	else:
 		GameState.give(id)
-		hud.show_toast(it.name + " در کیفت گذاشته شد.")
-		hud.open_menu(_small_title(sid), "", ShopCatalog.items(sid), _buy_small.bind(sid))
+		if id == "carpet":
+			city.refresh_home_rug()
+			hud.show_toast("فرش دستباف خریدی؛ در هال خانه‌ات پهنش کردند.")
+		else:
+			hud.show_toast(it.name + " در کیفت گذاشته شد.")
+		hud.open_menu(_small_title(sid), "", _small_items(sid), _buy_small.bind(sid))
 	save_now(false)
 
 func _serve_eat_in(id: String) -> void:

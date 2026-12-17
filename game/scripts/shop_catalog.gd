@@ -16,28 +16,35 @@ const CAT := {
 	"bank": "bank",
 	"mobile": "tech", "computer": "tech",
 	"pooshak": "clothes", "kafsh": "clothes", "khiati": "clothes",
+	# v0.5 covered bazaar stalls (city.gd _bazaar)
+	"farsh": "bazaar", "mesgari": "bazaar", "chini": "bazaar", "parche": "bazaar", "gaz": "bazaar",
 }
 
+## Bazaar shop ids (haggling allowed; see main.gd _interact_small).
+const BAZAAR := ["attari", "ajil", "farsh", "mesgari", "chini", "parche", "gaz"]
+
 const ROLE := {"food": "cook", "cafe": "cook", "bakery": "cook", "grocery": "shopkeeper", "pharmacy": "nurse",
-	"barber": "shopkeeper", "bank": "clerk", "tech": "clerk", "clothes": "shopkeeper"}
+	"barber": "shopkeeper", "bank": "clerk", "tech": "clerk", "clothes": "shopkeeper", "bazaar": "shopkeeper"}
 
 const PROMPT := {"food": "سفارش غذا", "cafe": "سفارش", "bakery": "خرید نان و شیرینی", "grocery": "خرید",
 	"pharmacy": "داروخانه", "barber": "اصلاح سر و صورت", "bank": "باجهٔ بانک", "tech": "خرید از فروشنده",
-	"clothes": "دیدن لباس‌ها"}
+	"clothes": "دیدن لباس‌ها", "bazaar": "خرید از حجره"}
 
 const ICON := {"food": "eat", "cafe": "drop", "bakery": "bread", "grocery": "cart", "pharmacy": "plus",
-	"barber": "person", "bank": "cash", "tech": "phone", "clothes": "shirt"}
+	"barber": "person", "bank": "cash", "tech": "phone", "clothes": "shirt", "bazaar": "cart"}
 
 const GREET := {"food": "«غذا تازه‌ست! اینجا می‌خوری یا می‌بری؟»", "cafe": "«بفرما بشین، الان می‌آرم.»",
 	"bakery": "«نون داغ داریم، تازه از تنور دراومده.»", "grocery": "«هرچی بخوای داریم.»",
 	"pharmacy": "«نسخه داری یا دارو بدون نسخه می‌خوای؟»", "barber": "«بفرما روی صندلی، چه مدلی بزنم؟»",
-	"bank": "«سلام، کارت‌به‌کارت یا برداشت؟»", "tech": "«شارژ و گوشی، هرچی بخوای.»", "clothes": ""}
+	"bank": "«سلام، کارت‌به‌کارت یا برداشت؟»", "tech": "«شارژ و گوشی، هرچی بخوای.»", "clothes": "",
+	"bazaar": "«بفرما داخل، قابل نداره! جنس اصل، قیمت مناسب.»"}
 
 const HINT := {"food": "غذا را بخر؛ اگر «اینجا می‌خورم» را بزنی سینی دستت است، سر یک میز بنشین تا با خیال راحت بخوری (سیری بیشتر).",
 	"cafe": "نوشیدنی یا بستنی بخر و سر میز بنشین.", "bakery": "نان و شیرینی می‌رود توی کیف؛ نان را در یخچال خانه هم می‌شود گذاشت.",
 	"grocery": "خوراکی‌ها توی کیفت می‌روند.", "pharmacy": "دارو سلامتی را بالا می‌برد؛ در کیف بماند برای روز مبادا.",
 	"barber": "مدل مو و ریش را عوض کن.", "bank": "از باجه پول نقد بگیر.", "tech": "گوشی و شارژ سیم‌کارت.",
-	"clothes": "لباس‌ها را پرو کن و بخر."}
+	"clothes": "لباس‌ها را پرو کن و بخر.",
+	"bazaar": "در بازار می‌شود چانه زد! «چانه زدن» را بزن؛ شاید فروشنده تخفیف بدهد. فرش دستباف را که بخری، در خانه‌ات پهن می‌شود."}
 
 static func cat(sid: String) -> String:
 	return str(CAT.get(sid, ""))
@@ -80,8 +87,20 @@ static func items(sid: String) -> Array:
 			return [_b("apple", "سیب", 3000), _b("juice", "آب‌میوه", 9000)]
 		"ajil":
 			return [_b("ajil", "آجیل مخلوط", 25000, "در کیف؛ +۲۰ سیری، +۵ انرژی"), _b("chips", "تخمه و چیپس", 7000)]
+		"farsh":
+			return [_b("carpet", "فرش دستباف کاشان (۶ متری)", 950000, "در خانه‌ات پهن می‌شود"), _b("fabric", "گلیم و جاجیم", 90000)]
+		"mesgari":
+			return [_b("copper", "دیزی‌پز مسی", 120000, "کار دست مسگرهای بازار"), _b("china", "سینی و کاسهٔ قلم‌زنی", 180000)]
+		"chini":
+			return [_b("china", "سرویس چینی گل‌سرخی", 180000), _b("copper", "قوری و سماور برنجی", 120000)]
+		"parche":
+			return [_b("fabric", "طاقهٔ پارچهٔ ترمه", 90000), _b("fabric", "پارچهٔ چادری", 70000)]
+		"gaz":
+			return [_b("gaz", "گز اصفهان", 30000, "در کیف؛ +۱۸ سیری، +۱۲ انرژی"), _b("sohan", "سوهان قم", 28000, "در کیف؛ +۲۰ سیری، +۱۰ انرژی"),
+				_b("khorma", "خرمای مضافتی", 12000, "در کیف؛ +۱۵ سیری، +۸ انرژی")]
 		"attari":
-			return [_b("tea", "دمنوش گل‌گاوزبان", 8000, "در کیف؛ +انرژی"), _b("painkiller", "عرق نعنا (مسکن گیاهی)", 5000, "در کیف؛ +۱۵ سلامتی")]
+			return [_b("tea", "دمنوش گل‌گاوزبان", 8000, "در کیف؛ +انرژی"), _b("painkiller", "عرق نعنا (مسکن گیاهی)", 5000, "در کیف؛ +۱۵ سلامتی"),
+				_b("saffron", "زعفران (یک مثقال)", 60000, "سوغاتی"), _b("nabat", "نبات زعفرانی", 9000, "در کیف؛ +۱۵ انرژی")]
 		"daru":
 			return [_b("painkiller", "قرص مسکن", 4000, "در کیف؛ +۱۵ سلامتی"), _b("medkit", "جعبه کمک‌های اولیه", 15000, "در کیف؛ +۴۰ سلامتی"),
 				_b("vitamin", "قرص ویتامین", 9000, "در کیف؛ +۲۰ انرژی، +۵ سلامتی")]

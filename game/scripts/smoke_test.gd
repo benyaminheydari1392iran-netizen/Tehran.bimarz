@@ -1026,6 +1026,27 @@ func _v3e() -> void:
 # ---------------------------------------------------------------- online (experimental)
 ## v0.5: motorbike rider visible, walk-in small shops, eat-in at a table, barber.
 func smoke_v5() -> void:
+	# v0.5 bazaar: seven stalls, haggling, carpet goes to the home living room
+	var bz: Node3D = m.city.get_node_or_null("Bazaar")
+	ok("bazaar exists", bz != null)
+	if bz != null:
+		var stalls := 0
+		for a in m.city.find_children("*", "Area3D", true, false):
+			if a.has_meta("shop") and str(a.get_meta("shop")).begins_with("s:") and bz.is_ancestor_of(a):
+				stalls += 1
+		ok("bazaar has 7 stalls", stalls == 7, str(stalls))
+		var its: Array = m._small_items("farsh")
+		ok("bazaar menu offers haggling", its.size() > 0 and str(its[0].id) == "_haggle")
+		m._haggle("farsh")
+		var its2: Array = m._small_items("farsh")
+		ok("haggle used up for today", its2.size() > 0 and str(its2[0].id) != "_haggle")
+		m.hud.close_menu()
+		GameState.money += 2000000
+		var before := int(GameState.inventory.get("carpet", 0))
+		m._buy_small(its2[0], "farsh")
+		m.hud.close_menu()
+		ok("carpet bought", int(GameState.inventory.get("carpet", 0)) == before + 1)
+		ok("carpet laid at home", m.city.home_rug != null and m.city.home_rug.visible)
 	var bike: Car = null
 	for c in m.cars:
 		if c.v3_id == "motor":
@@ -1338,6 +1359,12 @@ func shots_v4(g: String) -> void:
 			await _snap("84_bazaar_corridor")
 			await _view(bz.to_global(Vector3(-1.0, 0.2, -12.0)), _yaw_of(bz, Vector3(0.8, 0, -0.6)), 0.05, true)
 			await _snap("85_bazaar_shops")
+			await _view(bz.to_global(Vector3(-0.2, 0.2, -5.0)), _yaw_of(bz, Vector3(-1, 0, -0.45)), 0.02, true)
+			await _snap("86_bazaar_carpet_stall")
+			m._interact_small("farsh")
+			await wait(0.6)
+			await _snap("87_bazaar_menu")
+			m.hud.close_menu()
 		return
 	# 1. HUD on the street
 	m.player.teleport(Vector3(-30.0, City.SLAB + 0.1, 9.0), 0)

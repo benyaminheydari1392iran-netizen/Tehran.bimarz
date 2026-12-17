@@ -1365,9 +1365,11 @@ def build_bazaar():
                             uvs=[(0, 0), (1, 0), (1, 1), (0, 1)][::-side])
                 for k in range(5):
                     gd.box((x0 + side * 1.2, cyy, 0.34 + k * 0.06), (1.6, 2.2 - k * 0.1, 0.06), carpet if k % 2 else carpet2, tile=2.0)
-                # one carpet draped over the arch front, as in the photos
-                gd.face([(x0 + side * 0.02, cyy - 0.65, 1.4), (x0 + side * 0.02, cyy + 0.65, 1.4), (x0 + side * 0.02, cyy + 0.65, 3.1), (x0 + side * 0.02, cyy - 0.65, 3.1)][::side], carpet2,
-                        uvs=[(0, 0), (1, 0), (1, 1), (0, 1)][::side])
+                # one carpet draped over the arch front, as in the photos (right side only: the
+                # left-side carpet shop has its seller standing there)
+                if side > 0:
+                  gd.face([(x0 + side * 0.02, cyy - 0.65, 1.4), (x0 + side * 0.02, cyy + 0.65, 1.4), (x0 + side * 0.02, cyy + 0.65, 3.1), (x0 + side * 0.02, cyy - 0.65, 3.1)][::side], carpet2,
+                          uvs=[(0, 0), (1, 0), (1, 1), (0, 1)][::side])
             elif tr in ('copper', 'china'):
                 for lv in range(4):
                     z = 0.8 + lv * 0.62
