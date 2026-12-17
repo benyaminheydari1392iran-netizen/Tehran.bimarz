@@ -1406,6 +1406,187 @@ def build_bazaar():
             m_.use_backface_culling = False
     export(os.path.join(OUT, "bazaar.glb"), objs)
 
+# ============================================================ school classroom (کلاس درس)
+# References (2026-12-17; NRC Iran school rehab + DRR photos, Al Jazeera Iran schools reopen 2022,
+# Iranian school furniture makers mehrtajhiz/parstajhiz, moblepedar classroom layout): cream
+# plaster walls over a stone/tile dado, cement-tile (mosaic) floor, two-seat desks with a wooden
+# top and a blue or green steel frame with the bench attached, chalk-green board in a wood frame,
+# cork notice board, map of Iran, wall clock, tall windows with radiators and curtains, wooden
+# cabinets, teacher's desk and chair at the front.
+# Shared with city.gd (_int_k12): desk columns (x) and rows (z) in Godot coords, two seats each.
+K12_COLS = [-4.3, 0.0, 4.3]
+K12_ROWS = [-4.6, -6.0, -7.4, -8.8]
+
+def tex_mosaic(n=512, seed=221):
+    """Iranian cement-mosaic (terrazzo) floor tiles, 40 cm, grey with flecks."""
+    rng = np.random.default_rng(seed)
+    img = np.ones((n, n, 3)) * np.array(hexc('#A9A49A'))
+    img *= (0.9 + 0.12 * fbm(n, n, 30, 3, seed))[..., None]
+    yy, xx = np.mgrid[0:n, 0:n]
+    for _ in range(2600):
+        x, y = rng.integers(n), rng.integers(n)
+        img[y:y + 2, x:x + 2] = np.array(hexc(['#6E6A64', '#D8D2C6', '#8A6E58', '#4C4A46'][int(rng.integers(4))]))
+    g = n // 4
+    img[(yy % g < 2) | (xx % g < 2)] = np.array(hexc('#7E7A73'))
+    return np.clip(img, 0, 1)
+
+def tex_chalkboard(n=512, seed=231):
+    img = np.ones((n, n // 2, 3)) * np.array(hexc('#2F5D46'))
+    img = np.ones((n // 2, n, 3)) * np.array(hexc('#2F5D46'))
+    img *= (0.9 + 0.12 * fbm(n // 2, n, 10, 3, seed))[..., None]
+    return np.clip(img, 0, 1)
+
+def tex_iranmap(n=256, seed=241):
+    """Stylised wall map: blue sea, beige land shaped roughly like Iran, provinces in colours."""
+    y, x = np.mgrid[0:n, 0:n] / n
+    img = np.ones((n, n, 3)) * np.array(hexc('#8EC3E6'))
+    # rough silhouette: a cat-like shape (north-west bump, Persian Gulf cut in the south-west)
+    land = ((x - 0.52) ** 2 / 0.16 + (y - 0.5) ** 2 / 0.11 < 1.0) & ~((x < 0.45) & (y > 0.78)) & ~((x > 0.6) & (y < 0.18))
+    land |= (x - 0.2) ** 2 / 0.01 + (y - 0.22) ** 2 / 0.01 < 1.0
+    rng = np.random.default_rng(seed)
+    cols = ['#E8D9A8', '#D9C48E', '#E6C9A0', '#CFE0A6', '#E9B8A0', '#D5D0A0']
+    reg = (np.floor(x * 5) + np.floor(y * 4) * 3).astype(int) % len(cols)
+    for k, c in enumerate(cols):
+        img[land & (reg == k)] = np.array(hexc(c))
+    img[:6, :] = img[-6:, :] = img[:, :6] = img[:, -6:] = np.array(hexc('#5A3A22'))
+    return np.clip(img, 0, 1)
+
+def tex_cork(n=256, seed=251):
+    img = np.ones((n, n, 3)) * np.array(hexc('#A97C50'))
+    img *= (0.8 + 0.3 * fbm(n, n, 40, 2, seed))[..., None]
+    rng = np.random.default_rng(seed)
+    for k in range(6):   # pinned papers
+        x0, y0 = int(rng.integers(10, n - 80)), int(rng.integers(10, n - 90))
+        img[y0:y0 + 70, x0:x0 + 55] = np.array(hexc(['#FFFFFF', '#FFF59D', '#B3E5FC', '#F8BBD0'][k % 4]))
+        img[y0 + 10:y0 + 60:8, x0 + 6:x0 + 48] = np.array(hexc('#9E9E9E'))
+    return np.clip(img, 0, 1)
+
+def tex_curtain(n=128, c='#C9A27A'):
+    y, x = np.mgrid[0:n, 0:n] / n
+    img = np.array(hexc(c)) * (0.8 + 0.2 * np.sin(x * 40)[..., None])
+    return np.clip(img, 0, 1)
+
+def build_k12():
+    reset()
+    B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
+    W, D, H = 14.0, 12.0, 4.4
+    t = 0.31
+    xl, xr = -W / 2 + t, W / 2 - t
+    yb = D - t
+    yp = 1.5                      # partition between the entrance vestibule and the classroom
+    floor = mat("k_floor", img=image("k_floor", tex_mosaic()), rough=0.55)
+    wall = mat("k_wall", img=image("k_wall", B.tex_plaster(256, '#EDE4C8', 22)), rough=0.85)
+    dado = mat("k_dado", img=image("k_dado", B.tex_stone(256, '#BDB4A2', 23, 4, 3)), rough=0.5)
+    ceil = mat("k_ceil", color=hexc('#F4F2EC'), rough=0.9)
+    panel = mat("k_panel", color=hexc('#FFFFFF'), rough=0.3, emit=(hexc('#F4F8FF'), 4.0))
+    top = mat("k_top", img=image("k_top", tex_wood(128, '#C98A4B', 261)), rough=0.45)
+    frame_b = mat("k_frame_blue", color=hexc('#244C9A'), rough=0.4, metal=0.5)
+    frame_g = mat("k_frame_green", color=hexc('#2E7D32'), rough=0.4, metal=0.5)
+    board = mat("k_board", img=image("k_board", tex_chalkboard()), rough=0.6)
+    bwood = mat("k_bwood", img=image("k_bwood", tex_wood(128, '#9A6A3A', 262)), rough=0.5)
+    cab = mat("k_cab", img=image("k_cab", tex_wood(128, '#A0673A', 263)), rough=0.5)
+    cork = mat("k_cork", img=image("k_cork", tex_cork()), rough=0.9)
+    mapm = mat("k_map", img=image("k_map", tex_iranmap()), rough=0.6)
+    glass = mat("k_glass", color=hexc('#DDEFF8'), rough=0.05, alpha=0.25, emit=(hexc('#EAF6FF'), 0.6))
+    glass.use_backface_culling = False
+    wframe = mat("k_wframe", color=hexc('#E8E8E4'), rough=0.4)
+    curtain = mat("k_curtain", img=image("k_curtain", tex_curtain()), rough=0.9)
+    curtain.use_backface_culling = False
+    rad = mat("k_rad", color=hexc('#EDEDE8'), rough=0.4, metal=0.3)
+    black = mat("k_black", color=hexc('#1C1C1E'), rough=0.5)
+    clockf = mat("k_clockface", color=hexc('#FAFAFA'), rough=0.3)
+    green = mat("k_green", color=hexc('#2E7D32'), rough=0.5)
+    objs = []
+
+    rm = MB("k12_room")
+    rm.face([(xl, 0.05, 0.065), (xr, 0.05, 0.065), (xr, yb, 0.065), (xl, yb, 0.065)], floor, tile=1.6)
+    rm.face([(xl, yb, H - 0.06), (xr, yb, H - 0.06), (xr, 0.05, H - 0.06), (xl, 0.05, H - 0.06)], ceil, tile=2.0)
+    for (x, sgn) in ((xl, -1), (xr, 1)):
+        pts = [(x, 0.05, 1.1), (x, yb, 1.1), (x, yb, H), (x, 0.05, H)]
+        rm.face(pts if sgn > 0 else pts[::-1], wall, 1.6)
+        pts = [(x, 0.05, 0.0), (x, yb, 0.0), (x, yb, 1.1), (x, 0.05, 1.1)]
+        rm.face(pts if sgn > 0 else pts[::-1], dado, 1.2)
+    rm.face([(xr, yb, 1.1), (xl, yb, 1.1), (xl, yb, H), (xr, yb, H)], wall, 1.6)
+    rm.face([(xr, yb, 0.0), (xl, yb, 0.0), (xl, yb, 1.1), (xr, yb, 1.1)], dado, 1.2)
+    # partition wall with a door gap (1.4 m) in the middle, facing the classroom
+    for (a, b) in ((xl, -0.7), (0.7, xr)):
+        rm.box(((a + b) / 2, yp, H / 2), (b - a, 0.2, H), wall, tile=1.6)
+    rm.box((0, yp, 3.45), (1.4, 0.2, H - 2.9 + 0.0), wall, tile=1.6)
+    rm.box((0, yp - 0.11, 1.45), (1.5, 0.04, 2.9), bwood, skip=('front',)) if False else None
+    for sx in (-0.74, 0.74):
+        rm.box((sx, yp, 1.45), (0.08, 0.26, 2.9), bwood)
+    rm.box((0, yp, 2.94), (1.56, 0.26, 0.08), bwood)
+    for (px, py) in [(a, b) for a in (-3.6, 0.0, 3.6) for b in (3.5, 6.5, 9.5)]:
+        rm.box((px, py, H - 0.07), (1.2, 0.3, 0.02), panel)
+    objs.append(rm.obj())
+
+    # front: chalk-green board in a wood frame, teacher desk and chair, clock, flag corner
+    fr = MB("k12_front")
+    by = yb - 0.03
+    fr.box((0, by - 0.02, 1.95), (4.6, 0.05, 1.5), bwood)
+    fr.face([(2.2, by - 0.05, 1.25), (-2.2, by - 0.05, 1.25), (-2.2, by - 0.05, 2.65), (2.2, by - 0.05, 2.65)], board,
+            uvs=[(1, 0), (0, 0), (0, 1), (1, 1)])
+    fr.box((0, by - 0.1, 1.2), (4.4, 0.12, 0.04), bwood)          # chalk ledge
+    tx, ty, _ = G(1.8, 0, -10.6)
+    fr.box((tx, ty, 0.74), (1.4, 0.7, 0.04), top)
+    fr.box((tx, ty, 0.37), (1.36, 0.66, 0.7), cab, skip=('top',))
+    fr.box((tx - 0.6, ty + 0.5, 0.45), (0.45, 0.45, 0.05), black)
+    fr.box((tx - 0.6, ty + 0.72, 0.75), (0.45, 0.05, 0.6), black)
+    for (dx, dy) in ((-0.2, -0.2), (0.2, -0.2), (-0.2, 0.2), (0.2, 0.2)):
+        fr.box((tx - 0.6 + dx, ty + 0.5 + dy, 0.22), (0.03, 0.03, 0.44), black)
+    fr.lathe([(0.0, 0.0), (0.22, 0.0), (0.22, 0.03), (0.0, 0.03)], clockf, seg=24, c=(0, 0, 0)) if False else None
+    cx_, cy_ = 0.0, by - 0.02
+    pts = [(cx_ + 0.22 * math.cos(a), cy_ - 0.02, 3.25 + 0.22 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 25)[:-1]]
+    fr.face(pts, clockf)
+    fr.box((cx_, cy_ - 0.04, 3.32), (0.02, 0.01, 0.15), black)
+    fr.box((cx_ + 0.05, cy_ - 0.04, 3.25), (0.1, 0.01, 0.02), black)
+    # cork notice board + map of Iran on the right wall, cabinets
+    fr.face([(xr - 0.02, 4.0, 1.3), (xr - 0.02, 5.6, 1.3), (xr - 0.02, 5.6, 2.4), (xr - 0.02, 4.0, 2.4)][::-1], cork,
+            uvs=[(1, 0), (0, 0), (0, 1), (1, 1)])
+    fr.face([(xr - 0.02, 7.0, 1.4), (xr - 0.02, 8.6, 1.4), (xr - 0.02, 8.6, 2.6), (xr - 0.02, 7.0, 2.6)][::-1], mapm,
+            uvs=[(1, 0), (0, 0), (0, 1), (1, 1)])
+    fr.box((xr - 0.3, 10.5, 1.0), (0.55, 1.6, 2.0), cab)
+    fr.box((xr - 0.58, 10.1, 1.0), (0.01, 0.02, 0.3), black)
+    fr.box((xr - 0.58, 10.9, 1.0), (0.01, 0.02, 0.3), black)
+    fr.box((xr - 0.3, 2.6, 0.2), (0.35, 0.35, 0.4), green)     # bin
+    objs.append(fr.obj())
+
+    # left wall: three tall windows with radiators and curtains
+    wn = MB("k12_windows")
+    for wy in (3.6, 6.8, 10.0):
+        wn.face([(xl + 0.02, wy - 0.9, 1.2), (xl + 0.02, wy + 0.9, 1.2), (xl + 0.02, wy + 0.9, 3.4), (xl + 0.02, wy - 0.9, 3.4)], glass)
+        for z in (1.2, 2.3, 3.4):
+            wn.box((xl + 0.04, wy, z), (0.06, 1.86, 0.06), wframe)
+        for yy in (wy - 0.93, wy, wy + 0.93):
+            wn.box((xl + 0.04, yy, 2.3), (0.06, 0.06, 2.26), wframe)
+        wn.box((xl + 0.12, wy, 0.65), (0.1, 1.5, 0.55), rad)
+        for k in range(12):
+            wn.box((xl + 0.18, wy - 0.7 + k * 0.127, 0.65), (0.02, 0.06, 0.5), rad)
+        for side in (-1, 1):
+            y0 = wy + side * 0.95
+            wn.face([(xl + 0.12, y0, 1.6), (xl + 0.12, y0 - side * 0.35, 1.6), (xl + 0.12, y0 - side * 0.35, 3.6), (xl + 0.12, y0, 3.6)], curtain)
+        wn.box((xl + 0.14, wy, 3.62), (0.03, 2.2, 0.03), black)
+    objs.append(wn.obj())
+
+    # two-seat desks: wooden top + steel frame + attached bench (blue in the left/right columns, green in the middle)
+    dk = MB("k12_desks")
+    for ci, gx in enumerate(K12_COLS):
+        fm = frame_g if ci == 1 else frame_b
+        for gz in K12_ROWS:
+            x, y, _ = G(gx, 0, gz)
+            dk.box((x, y, 0.74), (1.2, 0.45, 0.03), top)
+            dk.box((x, y + 0.02, 0.6), (1.16, 0.38, 0.01), fm)          # book shelf under the top
+            dk.box((x, y - 0.21, 0.44), (1.16, 0.02, 0.6), fm, tile=1.0)  # modesty panel
+            dk.box((x, y + 0.62, 0.43), (1.2, 0.34, 0.03), top)          # bench
+            dk.box((x, y + 0.8, 0.68), (1.2, 0.02, 0.28), top)           # backrest
+            for sx in (-0.56, 0.56):
+                dk.box((x + sx, y, 0.37), (0.04, 0.04, 0.74), fm)
+                dk.box((x + sx, y + 0.62, 0.21), (0.04, 0.04, 0.42), fm)
+                dk.box((x + sx, y + 0.3, 0.04), (0.04, 0.9, 0.04), fm)    # floor runner joining desk + bench
+                dk.box((x + sx, y + 0.8, 0.55), (0.03, 0.03, 0.3), fm)
+    objs.append(dk.obj())
+    export(os.path.join(OUT, "interior_k12.glb"), objs)
+
 def build_chair():
     reset()
     B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
@@ -1426,6 +1607,8 @@ if WHAT in ("all", "bakery"):
     build_bakery_items()
 if WHAT in ("all", "bazaar"):
     build_bazaar()
+if WHAT in ("all", "k12"):
+    build_k12()
 if WHAT in ("all", "chair"):
     build_chair()
 print("DONE interiors")

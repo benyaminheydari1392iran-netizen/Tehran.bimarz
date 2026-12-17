@@ -55,6 +55,17 @@ var fridge := {"bread": 2, "water": 1, "cheese": 1}
 var fridge_day := 1
 var photos := 0
 var console_best := 0
+# v0.6 school life (School / Textbooks)
+var age := 19                   # 6..18 = school age; 19 = adult (no school)
+var grade := 0                  # 1..12 while a student
+var track := ""                 # riazi | tajrobi | ensani (grade 10+)
+var graduated := false
+var marks := {}                 # subject -> {cont: [], exam1, exam2, retake}
+var retake := []                # subjects failed in خرداد (شهریور retake)
+var absences := 0
+var attended := {}              # "day:period" -> true (lesson or exam done)
+var school_year_start := 1
+var books_given := false
 
 # runtime only
 var ui_blocking := false
@@ -189,6 +200,16 @@ func reset_new_game() -> void:
 	fridge_day = 1
 	photos = 0
 	console_best = 0
+	age = 19
+	grade = 0
+	track = ""
+	graduated = false
+	marks = {}
+	retake = []
+	absences = 0
+	attended = {}
+	school_year_start = 1
+	books_given = false
 
 func to_dict() -> Dictionary:
 	return {
@@ -201,6 +222,8 @@ func to_dict() -> Dictionary:
 		"owned": owned, "hometown": hometown, "energy": energy, "thirst": thirst,
 		"cash": cash, "inventory": inventory, "held": held, "ammo": ammo, "mag": mag, "wanted": wanted,
 		"fridge": fridge, "fridge_day": fridge_day, "photos": photos, "console_best": console_best,
+		"age": age, "grade": grade, "track": track, "graduated": graduated, "marks": marks, "retake": retake,
+		"absences": absences, "attended": attended, "school_year_start": school_year_start, "books_given": books_given,
 	}
 
 func save_game() -> bool:
@@ -258,6 +281,16 @@ func load_game() -> bool:
 	fridge = _int_dict(d.get("fridge", {"bread": 2, "water": 1}))
 	fridge_day = int(d.get("fridge_day", day))
 	photos = int(d.get("photos", 0))
+	age = int(d.get("age", 19))
+	grade = int(d.get("grade", 0))
+	track = str(d.get("track", ""))
+	graduated = bool(d.get("graduated", false))
+	marks = d.get("marks", {})
+	retake = d.get("retake", [])
+	absences = int(d.get("absences", 0))
+	attended = d.get("attended", {})
+	school_year_start = int(d.get("school_year_start", 1))
+	books_given = bool(d.get("books_given", false))
 	console_best = int(d.get("console_best", 0))
 	var p = d.get("pos", [0, 0, 0])
 	last_pos = Vector3(p[0], p[1], p[2])

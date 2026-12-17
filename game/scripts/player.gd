@@ -10,6 +10,7 @@ const JUMP := 4.6
 var gravity := 9.8
 
 var model: Humanoid
+var body_scale := 1.0           # v0.6: children are smaller (School age 6..18)
 var cam_yaw_node: Node3D
 var cam_pitch_node: Node3D
 var spring: SpringArm3D
@@ -236,8 +237,13 @@ func _physics_process(delta: float) -> void:
 	if global_position.y < -20.0:
 		global_position = Vector3(-60, 1, 16)
 
+## v0.6: height grows with age: ~1.15 m at 6, adult size at 18.
+func apply_age(age: int) -> void:
+	body_scale = 1.0 if age > 18 else lerpf(0.68, 1.0, clampf((age - 6) / 12.0, 0.0, 1.0))
+	model.scale = Vector3.ONE * body_scale
+
 func _update_walk_camera(_delta: float) -> void:
-	var head_h := 1.62 if not first_person else 1.68
+	var head_h := (1.62 if not first_person else 1.68) * body_scale
 	cam_yaw_node.global_position = global_position + Vector3(0, head_h, 0)
 	cam_yaw_node.rotation = Vector3(0, yaw, 0)
 	cam_pitch_node.rotation = Vector3(pitch, 0, 0)

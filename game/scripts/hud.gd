@@ -1263,7 +1263,7 @@ func close_menu() -> void:
 	GameState.ui_blocking = quiz_panel != null or creation_panel != null or main_menu != null
 
 # ------------------------------------------------------------ quiz
-func open_quiz(q: Dictionary, idx: int, total: int, on_answer: Callable) -> void:
+func open_quiz(q: Dictionary, idx: int, total: int, on_answer: Callable, title := "آزمون آیین‌نامه") -> void:
 	close_quiz()
 	GameState.ui_blocking = true
 	quiz_panel = PanelContainer.new()
@@ -1273,7 +1273,7 @@ func open_quiz(q: Dictionary, idx: int, total: int, on_answer: Callable) -> void
 	quiz_panel.size = Vector2(780, 0)
 	var v := UiKit.vcol(12)
 	quiz_panel.add_child(v)
-	v.add_child(UiKit.lbl("آزمون آیین‌نامه — سؤال " + GameState.fa_num(idx + 1) + " از " + GameState.fa_num(total), 22, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true))
+	v.add_child(UiKit.lbl(title + " — سؤال " + GameState.fa_num(idx + 1) + " از " + GameState.fa_num(total), 22, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true))
 	v.add_child(UiKit.lbl(q.q, 28, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
 	for i in q.a.size():
 		var b := UiKit.btn(q.a[i], func(): on_answer.call(i), 24)
@@ -1470,6 +1470,8 @@ func open_creation(on_change: Callable, on_done: Callable) -> void:
 		var nm := d.player_name.strip_edges()
 		GameState.player_name = nm if nm != "" else "مسافر"
 		GameState.hometown = d.hometown
+		GameState.age = d.age
+		GameState.grade = School.grade_for_age(d.age) if d.age <= 18 else 0
 		GameState.appearance = look
 		for id in d.items_in(look):
 			GameState.own(id)

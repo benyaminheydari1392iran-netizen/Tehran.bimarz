@@ -53,6 +53,12 @@ var light_lamps := {}        # "x_r" ... "z_g" -> Array of transforms
 var light_mats := {}         # same keys -> StandardMaterial3D (shared, so all signals switch at once)
 var xings: Array = []        # intersection centres (Vector3)
 var home_rug: MeshInstance3D
+var school_sign: Label3D
+var school_node: Node3D
+var school_seat: Prop
+var teacher: Humanoid
+var classmates: Array = []
+var board_label: Label3D
 var props: Array = []        # interactive Prop nodes (kitchen, tv, atm, gun dealer, targets...)
 var light_t := 0.0
 const LIGHT_CYCLE := 24.0
@@ -93,6 +99,7 @@ func _reserve_specials() -> void:
 	reserved.append(Rect2(-60, -40, 25, 18))  # dead-end alley (gun seller) + its flanking buildings
 	reserved.append(Rect2(35, 65, 50, 30))    # Laleh park
 	reserved.append(Rect2(62, -57, 20, 35))   # covered bazaar (v0.5)
+	reserved.append(_foot(110, 14, 12, -1))   # v0.6 school (دبستان / دبیرستان)
 
 func _foot(cx: float, w: float, d: float, side: int) -> Rect2:
 	if side < 0:
@@ -715,6 +722,7 @@ func _specials() -> void:
 	_shop("supermarket", -8, 1, 18, 16, 5.2)
 	_shop("phone", 10, 1, 10, 12, 10.0)
 	_shop("hospital", 60, 1, 26, 16, 13.0)
+	_shop("k12", 110, -1, 14, 12, 8.0)
 	_bus_station()
 	_mosque()
 	_bazaar()
@@ -779,6 +787,14 @@ func _shop(kind: String, cx: float, side: int, W: float, D: float, H: float) -> 
 			sign_bg = Color(0.98, 0.8, 0.05)
 			sign_fg = Color(0.05, 0.05, 0.05)
 			title = "آموزشگاه رانندگی ایمان"
+		"k12":
+			wall_ext = Mat.tex("brick_4", Color(1.0, 0.92, 0.85), 2.5)
+			wall_in = Mat.col(Color(0.93, 0.9, 0.8), 0.9)
+			floor_m = Mat.tex("concrete_floor_02", Color(0.75, 0.74, 0.72), 2.0, 0.6)
+			sign_bg = Color(0.05, 0.3, 0.55)
+			sign_fg = Color(1, 1, 1)
+			title = "مدرسه"
+			light_col = Color(0.97, 0.99, 1.0)
 		"hospital":
 			wall_ext = Mat.tex("marble_01", Color(0.97, 0.97, 0.98), 3.0, 0.4)
 			wall_in = Mat.col(Color(0.88, 0.95, 0.92), 0.8)
@@ -855,6 +871,8 @@ func _shop(kind: String, cx: float, side: int, W: float, D: float, H: float) -> 
 	var sign := Mat.box(n, Vector3(W - 1.2, 0.95, 0.3), Vector3(0, 3.82, 0.18), Mat.col(sign_bg, 0.4, 0.1, sign_bg, 0.25))
 	var lab := Mat.label3d(n, title, Vector3(0, 3.82, 0.34), 96 if W > 12 else 72, sign_fg)
 	lab.outline_size = 4
+	if kind == "k12":
+		school_sign = lab
 	# lighting
 	var ol := OmniLight3D.new()
 	ol.position = Vector3(0, gh - 0.6, -D / 2.0)
@@ -891,6 +909,7 @@ func _shop(kind: String, cx: float, side: int, W: float, D: float, H: float) -> 
 		"school": _int_school(n, W, D)
 		"hospital": _int_hospital(n, W, D)
 		"hostel": _int_hostel(n, W, D)
+		"k12": _int_k12(n, W, D)
 
 func _counter(n: Node3D, pos: Vector3, length: float, mat: Material, kind: String, keeper_look: Dictionary, prompt: String) -> void:
 	Mat.box(n, Vector3(length, 1.05, 0.7), pos + Vector3(0, 0.525, 0), mat, true)
@@ -1488,6 +1507,140 @@ func _static_bus(pos: Vector3, yaw: float) -> void:
 ## street at z = -60; the 32 m vaulted corridor runs south. Two of the spice shops are real stalls.
 const BAZAAR_TITLES := {"attari": "عطاری", "farsh": "فرش‌فروشی", "mesgari": "مسگری", "parche": "پارچه‌فروشی",
 	"chini": "چینی‌فروشی", "ajil": "آجیل و خشکبار", "gaz": "گز و سوهان"}
+
+# ---------------------------------------------------------------- v0.6 school (کلاس درس)
+## Desk grid shared with asset_tools/buildings/build_interiors.py (K12_COLS / K12_ROWS).
+const K12_COLS := [-4.3, 0.0, 4.3]
+const K12_ROWS := [-4.6, -6.0, -7.4, -8.8]
+## The player's seat: middle column, second row, right-hand place on the bench.
+const K12_SEAT := Vector3(0.3, 0.43, -6.0 + 0.6)
+
+func _int_k12(n: Node3D, W: float, D: float) -> void:
+	school_node = n
+	var has_glb := n.get_node_or_null("Interior") != null
+	if not has_glb:
+		_int_school(n, W, D)
+		return
+	# partition between the entrance vestibule and the classroom (door gap 1.4 m)
+	for seg in [[-W / 2.0 + 0.3, -0.7], [0.7, W / 2.0 - 0.3]]:
+		var a: float = seg[0]
+		var b: float = seg[1]
+		Mat.add_box_collider(n, Vector3(b - a, 4.4, 0.25), Vector3((a + b) / 2.0, 2.2, -1.5))
+	# desks + benches
+	for gx in K12_COLS:
+		for gz in K12_ROWS:
+			Mat.add_box_collider(n, Vector3(1.2, 0.8, 0.45), Vector3(gx, 0.4, gz))
+			Mat.add_box_collider(n, Vector3(1.2, 0.45, 0.34), Vector3(gx, 0.22, gz + 0.62))
+	# teacher's desk + cabinet
+	Mat.add_box_collider(n, Vector3(1.4, 0.8, 0.7), Vector3(1.8, 0.4, -10.6))
+	Mat.add_box_collider(n, Vector3(0.6, 2.0, 1.6), Vector3(W / 2.0 - 0.6, 1.0, -10.5))
+	# what the teacher writes on the board
+	board_label = Mat.label3d(n, "", Vector3(0, 2.05, -D + 0.42), 40, Color(0.95, 0.97, 0.92), 0, 0)
+	board_label.width = 900.0
+	board_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# teacher at the board
+	teacher = Humanoid.new()
+	teacher.position = Vector3(-1.0, 0, -10.7)
+	n.add_child(teacher)
+	teacher.set_lod(30.0)
+	# your seat
+	var a := Area3D.new()
+	a.collision_layer = 0
+	a.collision_mask = 2
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(2.2, 2.0, 1.4)
+	cs.shape = bs
+	a.add_child(cs)
+	a.position = Vector3(K12_SEAT.x, 1.0, K12_SEAT.z + 0.4)
+	school_seat = Prop.new()          # invisible sit target for the player's bench seat
+	school_seat.kind = "school_bench"
+	school_seat.radius = 0.0
+	school_seat.position = K12_SEAT
+	n.add_child(school_seat)
+	a.set_meta("shop", "k12_desk")
+	a.set_meta("prompt", "نشستن سر کلاس")
+	n.add_child(a)
+	interactables.append(a)
+	# the principal's office counter in the vestibule (report card, books, register)
+	var off := Area3D.new()
+	off.collision_layer = 0
+	off.collision_mask = 2
+	var cs2 := CollisionShape3D.new()
+	var bs2 := BoxShape3D.new()
+	bs2.size = Vector3(4.0, 2.0, 1.3)
+	cs2.shape = bs2
+	off.add_child(cs2)
+	off.position = Vector3(0, 1.0, -0.8)
+	off.set_meta("shop", "k12_office")
+	off.set_meta("prompt", "دفتر مدرسه")
+	n.add_child(off)
+	interactables.append(off)
+	Mat.label3d(n, "کلاس", Vector3(0, 3.2, -1.36), 40, Color(0.2, 0.2, 0.25), 0, 0)
+	refresh_school()
+
+## Sign, teacher and classmates follow the player's gender and grade (schools are single-sex).
+func refresh_school() -> void:
+	if school_node == null:
+		return
+	var g := str(GameState.appearance.get("gender", "m"))
+	var grade := GameState.grade if School.is_student() else 7
+	if school_sign:
+		school_sign.text = School.school_name(grade, g)
+	if teacher:
+		var trng := RandomNumberGenerator.new()
+		trng.seed = 7700 + grade
+		var tl := Humanoid.random_look(trng, 1.0 if g == "f" else 0.0)
+		if g == "f":
+			tl.merge({"headwear": "maghnae", "scarf_col": "15151a", "jacket": "manteau", "jacket_col": "2a2a35", "bottom": "pants", "pants": "1a1a1e", "shoes": "formalshoes"}, true)
+		else:
+			tl.merge({"top": "formal", "shirt": "dfe6ee", "jacket": "", "bottom": "pants", "pants": "2a2e38", "shoes": "formalshoes", "acc": ["glasses"]}, true)
+		teacher.apply_appearance(tl)
+	for c in classmates:
+		(c as Node).queue_free()
+	classmates.clear()
+	var age := GameState.age if School.is_student() else 13
+	var sc := lerpf(0.68, 1.0, clampf((age - 6) / 12.0, 0.0, 1.0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242 + grade
+	var seats := []
+	for gx in K12_COLS:
+		for gz in K12_ROWS:
+			for sx in [-0.3, 0.3]:
+				seats.append(Vector3(gx + sx, 0.43, gz + 0.6))
+	var k := 0
+	for p in seats:
+		if (p as Vector3).distance_to(K12_SEAT) < 0.1:
+			continue
+		k += 1
+		if k % 2 == 0:          # about half the class is seated (keeps it light on phones)
+			continue
+		var h := Humanoid.new()
+		h.position = p + Vector3(0, -0.43, 0)
+		h.rotation.y = PI
+		h.scale = Vector3.ONE * sc
+		school_node.add_child(h)
+		h.apply_appearance(student_look(g, grade, rng))
+		h.sitting = true
+		h.set_lod(22.0)
+		classmates.append(h)
+
+## Iranian school uniforms: boys grey shirt + dark trousers; girls مقنعه + مانتو (white مقنعه
+## and maroon مانتو in primary school, dark navy for secondary), as in the reference photos.
+static func student_look(g: String, grade: int, rng: RandomNumberGenerator) -> Dictionary:
+	var o: Dictionary = Humanoid.random_look(rng, 1.0 if g == "f" else 0.0)
+	if g == "f":
+		var prim := grade <= 6
+		o.merge({"headwear": "maghnae", "scarf_col": "f4f4f4" if prim else "1c2238", "jacket": "manteau",
+			"jacket_col": "6b2030" if prim else "232a3d", "bottom": "pants", "pants": "1a1a1e", "shoes": "sneakers", "acc": []}, true)
+	else:
+		o.merge({"top": "shirt", "shirt": ["6a6e74", "7a7f86", "5c6168"][rng.randi() % 3], "jacket": "", "bottom": "pants",
+			"pants": "2a2e38", "shoes": "sneakers", "beard": "", "acc": []}, true)
+	return o
+
+func set_board(text: String) -> void:
+	if board_label:
+		board_label.text = text
 
 func refresh_home_rug() -> void:
 	if home_rug != null:

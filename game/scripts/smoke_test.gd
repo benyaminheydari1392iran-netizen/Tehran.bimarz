@@ -64,6 +64,7 @@ func smoke_part2() -> void:
 	await wait(1.0)
 	await smoke_v3()
 	await smoke_v5()
+	await smoke_v6()
 	await smoke_online_local()
 	_summary()
 
@@ -1365,6 +1366,34 @@ func shots_v4(g: String) -> void:
 			await wait(0.6)
 			await _snap("87_bazaar_menu")
 			m.hud.close_menu()
+		# v0.6 school: an 8-year-old girl in a primary-school classroom, then a lesson on the board
+		GameState.age = 8
+		GameState.grade = 3
+		GameState.appearance["gender"] = "f"
+		m.city.refresh_school()
+		await wait(0.5)
+		await _shop_view("k12", Vector3(5.6, 0.2, -2.2), 0.45, -0.1)
+		await _snap("88_class_back")
+		await _shop_view("k12", Vector3(-2.2, 0.2, -6.6), -0.5, 0.02)
+		await _snap("89_class_desks")
+		m.city.set_board("ریاضی\nضرب، تقسیم و کسرها")
+		await _shop_view("k12", Vector3(0.3, 0.2, -5.6), 0.0, 0.05)
+		await _snap("90_class_board")
+		GameState.day = 1
+		GameState.minutes = 8 * 60 + 2.0
+		m._school_desk()
+		await wait(0.8)
+		await _snap("91_class_lesson")
+		m.hud.close_menu()
+		m.player.stand_up()
+		m._open_books()
+		await wait(0.6)
+		await _snap("92_class_books")
+		m.hud.close_menu()
+		GameState.age = 19
+		GameState.grade = 0
+		GameState.appearance["gender"] = "m"
+		m.city.refresh_school()
 		return
 	# 1. HUD on the street
 	m.player.teleport(Vector3(-30.0, City.SLAB + 0.1, 9.0), 0)
@@ -1537,3 +1566,85 @@ func _v4_ui() -> void:
 			await _snap(d[1])
 			m.hud.close_menu()
 			await wait(0.2)
+
+## v0.6 school life: age -> grade, textbooks, a lesson with a class quiz, exams, report card, promotion.
+func smoke_v6() -> void:
+	var keep := {"age": GameState.age, "grade": GameState.grade, "day": GameState.day, "min": GameState.minutes}
+	ok("textbook catalogue has all 12 grades", Textbooks.for_grade(1, "", "m").size() >= 5 and Textbooks.for_grade(9, "", "f").size() >= 8 and Textbooks.for_grade(12, "tajrobi", "m").size() >= 5)
+	ok("textbook links point at chap.sch.ir", str(Textbooks.for_grade(4, "", "m")[0].url).contains("chap.sch.ir"))
+	GameState.age = 10
+	GameState.grade = School.grade_for_age(10)
+	GameState.graduated = false
+	GameState.track = ""
+	GameState.marks = {}
+	GameState.attended = {}
+	GameState.absences = 0
+	GameState.school_year_start = 1
+	ok("age 10 is grade 5", GameState.grade == 5 and School.is_student())
+	m.city.refresh_school()
+	ok("school built with teacher and classmates", m.city.school_node != null and m.city.teacher != null and m.city.classmates.size() >= 8)
+	ok("school sign names a primary school", m.city.school_sign != null and m.city.school_sign.text.begins_with("دبستان"))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for g in range(1, 13):
+		var qs := School.questions("math", g, 3, rng)
+		var good := qs.size() == 3
+		for q in qs:
+			good = good and (q.a as Array).size() == 4 and int(q.c) >= 0 and int(q.c) < 4
+		ok("math questions grade %d" % g, good)
+	for sub in ["farsi", "quran", "science", "dini", "social", "negaresh", "other"]:
+		ok("question bank " + sub, School.questions(sub, 4, 3, rng).size() == 3)
+	# Saturday of week 1, during the first period
+	GameState.day = 1
+	GameState.minutes = 8 * 60 + 5.0
+	ok("day 1 is a class day", School.day_kind() == "class" and School.period_now() == 0)
+	m._school_desk()
+	await wait(0.3)
+	ok("seated at the desk", m.player.sit_prop != null)
+	m.hud.close_menu()
+	m._run_quiz(3)
+	for i in 3:
+		var q: Dictionary = m.lesson.qs[m.lesson.i]
+		m._on_school_answer(int(q.c))
+	m.hud.close_menu()
+	var sub0 := School.subject_at(0)
+	ok("class mark recorded (20)", GameState.marks.has(sub0) and float((GameState.marks[sub0].cont as Array)[0]) == 20.0)
+	ok("period marked attended", GameState.attended.has("1:0"))
+	# skipping period 2 counts as an absence
+	var prev := GameState.minutes
+	GameState.minutes = School.PERIODS[1][1] + 1.0
+	m._school_tick(prev)
+	ok("missed class is an absence", GameState.absences == 1)
+	m.player.stand_up()
+	# exams + report card: give every subject good marks and go to report day
+	for s2 in School.subjects():
+		School.add_mark(s2, "exam1", 18.0)
+		School.add_mark(s2, "exam2", 17.0)
+	GameState.day = 1 + 4 * 7 + 4
+	ok("week 5 Wednesday is report day", School.day_kind() == "report")
+	var r := School.report()
+	ok("report passes", (r.failed as Array).is_empty() and float(r.avg) >= 15.0, str(r.avg))
+	School.new_year(true)
+	m._after_promotion()
+	m.hud.close_menu()
+	ok("promoted to grade 6, age 11", GameState.grade == 6 and GameState.age == 11)
+	ok("player grew", m.player.body_scale > 0.8 and m.player.body_scale < 0.95)
+	# grade 9 -> 10 asks for a track
+	GameState.grade = 9
+	GameState.age = 15
+	School.new_year(true)
+	m._after_promotion()
+	ok("track menu opened", m.hud.menu_panel != null)
+	m.hud.close_menu()
+	GameState.track = "tajrobi"
+	ok("grade 10 tajrobi books", School.books().size() >= 5 and School.subjects().has("science"))
+	ok("high school sign", m.city.school_sign.text.begins_with("دبیرستان"))
+	# restore an adult player for the rest of the run
+	GameState.age = keep.age
+	GameState.grade = keep.grade
+	GameState.track = ""
+	GameState.day = keep.day
+	GameState.minutes = keep.min
+	m.player.apply_age(GameState.age)
+	m.city.refresh_school()
+

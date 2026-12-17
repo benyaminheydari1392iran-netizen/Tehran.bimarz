@@ -437,11 +437,15 @@ func _new_game() -> void:
 	player.creation_view = true
 	player.yaw = player.model.rotation.y
 	player.pitch = -0.05
-	hud.open_creation(func(): player.model.apply_appearance(GameState.appearance), _begin_after_creation)
+	hud.open_creation(func(): player.model.apply_appearance(GameState.appearance); player.apply_age(GameState.age), _begin_after_creation)
 
 func _begin_after_creation() -> void:
 	player.creation_view = false
 	player.model.apply_appearance(GameState.appearance)
+	player.apply_age(GameState.age)
+	if School.is_student():
+		_begin_student()
+		return
 	hud.do_fade(func():
 		player.teleport(city.points["bus"], city.points["bus_yaw"])
 		player.yaw = city.points["bus_yaw"] + PI
@@ -456,6 +460,7 @@ func _begin_after_creation() -> void:
 func _continue_game() -> void:
 	GameState.load_game()
 	city.refresh_home_rug()
+	player.apply_age(GameState.age)
 	player.creation_view = false
 	player.model.apply_appearance(GameState.appearance)
 	var p := GameState.last_pos
@@ -529,6 +534,8 @@ func _advance_time(delta: float) -> void:
 		GameState.minutes -= 1440.0
 		GameState.day += 1
 		hud.show_toast("نیمه‌شب شد — روز " + GameState.fa_num(GameState.day))
+		_school_new_day()
+	_school_tick(prev)
 	GameState.hunger = max(0.0, GameState.hunger - delta * GameState.time_scale * 0.06)
 	GameState.thirst = max(0.0, GameState.thirst - delta * GameState.time_scale * 0.085)
 	GameState.energy = max(0.0, GameState.energy - delta * GameState.time_scale * (0.12 if player.running_now else 0.075))
@@ -664,7 +671,7 @@ func _update_controls() -> void:
 	hud.set_icon("car", "exit" if in_car else "car")
 	if label != "":
 		var icons := {"supermarket": "cart", "clothes": "shirt", "restaurant": "eat", "phone": "phone",
-			"hospital": "plus", "hostel": "bed", "hostel_bed": "bed", "bench": "bed", "school": "chat"}
+			"hospital": "plus", "hostel": "bed", "hostel_bed": "bed", "bench": "bed", "school": "chat", "k12_desk": "person", "k12_office": "chat"}
 		var skind := str(current_zone.get_meta("shop"))
 		if skind.begins_with("s:"):
 			hud.set_icon("interact", str(ShopCatalog.ICON.get(ShopCatalog.cat(skind.substr(2)), "hand")))
@@ -806,6 +813,10 @@ func _interact(kind: String) -> void:
 			hud.open_menu(titles[kind], subs[kind], SHOP_ITEMS[kind], _buy.bind(kind))
 		"school":
 			_school_menu()
+		"k12_desk":
+			_school_desk()
+		"k12_office":
+			_school_office()
 		"hostel_bed":
 			if GameState.has_room(_night_id()):
 				_ask_sleep("hostel")
@@ -1850,3 +1861,287 @@ func _update_online(delta: float) -> void:
 		if player.vehicle != null: fl |= Network.FLAG_DRIVE
 		if not playing: fl |= Network.FLAG_HIDDEN
 		Network.set_local_state(player.global_position, player.model.global_rotation.y, player.model.walk_speed, fl)
+
+# ============================================================ v0.6 school life (School, Textbooks)
+var lesson := {}
+
+func _begin_student() -> void:
+	GameState.money = 20000
+	GameState.sleep_spot = "hostel"
+	GameState.hostel_paid_until = 999999          # you live with your family (the inn room stands in for home)
+	GameState.school_year_start = 1
+	GameState.tutorial_step = 0
+	city.refresh_school()
+	hud.do_fade(func():
+		var n: Node3D = city.school_node
+		player.teleport(n.to_global(Vector3(0, 0.3, 3.0)), n.global_rotation.y)
+		player.yaw = n.global_rotation.y
+		GameState.minutes = 7 * 60.0
+		playing = true
+		save_now(false)
+		Network.update_profile(GameState.player_name, GameState.appearance)
+	, "اول مهر — " + School.school_name(GameState.grade, str(GameState.appearance.gender)) + "\n" + School.grade_title())
+	get_tree().create_timer(4.0).timeout.connect(func(): hud.show_tip("سال تحصیلی شروع شد، " + GameState.player_name + "!\n" +
+		"شنبه تا چهارشنبه ساعت ۷:۳۰ صف صبحگاه است و سه زنگ درس داری (۸:۰۰، ۹:۴۵، ۱۱:۳۰).\n" +
+		"اول به «دفتر مدرسه» برو و کتاب‌هایت را بگیر، بعد سر کلاس روی نیمکتت بنشین.\nغیبت و دیر رسیدن در کارنامه‌ات ثبت می‌شود."))
+
+func _school_title() -> String:
+	return School.school_name(GameState.grade, str(GameState.appearance.gender))
+
+func _school_desk() -> void:
+	if not School.is_student():
+		hud.show_toast("این کلاس مال دانش‌آموزهاست. (سن ۶ تا ۱۸ — در ساخت شخصیت انتخاب می‌شود)")
+		return
+	var n: Node3D = city.school_node
+	if player.sit_prop == null:
+		player.sit(city.school_seat, n.to_global(City.K12_SEAT), n.global_rotation.y + PI)
+	var k := School.day_kind()
+	match k:
+		"off":
+			hud.show_toast("امروز " + School.WEEKDAYS[School.weekday()] + " است؛ مدرسه تعطیل است.")
+			return
+		"report":
+			hud.show_toast("امروز روز کارنامه است. برو «دفتر مدرسه».")
+			return
+	if k == "class":
+		var p := School.period_now()
+		if p < 0:
+			var np := School.next_period()
+			if np < 0:
+				hud.show_toast("کلاس‌های امروز تمام شد. فردا ساعت ۷:۳۰ صف صبحگاه.")
+				return
+			hud.confirm("هنوز زنگ نخورده.\n" + School.period_label(np) + ": " + str(School.SUBJECT_FA.get(School.subject_at(np), "")),
+				"منتظر زنگ بمان", func():
+					GameState.minutes = float(School.PERIODS[np][0])
+					_school_desk(), "بلند شو", func(): player.stand_up())
+			return
+		var key := "%d:%d" % [GameState.day, p]
+		if GameState.attended.has(key):
+			hud.show_toast("این زنگ را گذراندی.")
+			return
+		_start_lesson(p)
+	else:
+		var left := []
+		for sub in School.exam_subjects():
+			if not GameState.attended.has("%d:e:%s" % [GameState.day, sub]):
+				left.append(sub)
+		if left.is_empty():
+			hud.show_toast("امتحان‌های امروز را دادی. برو خانه درس بخوان!")
+			return
+		if GameState.minutes < 8 * 60:
+			GameState.minutes = 8 * 60.0
+		_start_exam(str(left[0]), k)
+
+func _start_lesson(p: int) -> void:
+	var sub := School.subject_at(p)
+	var bk := ""
+	for b in School.books():
+		if str(b.s) == sub:
+			bk = str(b.t)
+			break
+	var line := School.lesson_line(sub, GameState.grade)
+	city.set_board(str(School.SUBJECT_FA.get(sub, sub)) + "\n" + line)
+	if city.teacher:
+		city.teacher.talking = true
+	var late: bool = GameState.minutes > float(School.PERIODS[p][0]) + 10.0
+	lesson = {"p": p, "s": sub, "kind": "cont", "late": late}
+	var t := School.period_label(p) + " — " + str(School.SUBJECT_FA.get(sub, sub))
+	if bk != "":
+		t += "\nکتاب: " + bk
+	t += "\n\nمعلم: «" + line + "»"
+	if late:
+		t += "\n\n(دیر رسیدی! از نمرهٔ این جلسه کم می‌شود.)"
+	hud.confirm(t, "گوش دادن و پرسش کلاسی", func(): _run_quiz(3), "بعداً", func(): pass)
+
+func _start_exam(sub: String, k: String) -> void:
+	var names := {"exam1": "امتحان نوبت اول (دی)", "exam2": "امتحان نوبت دوم (خرداد)", "retake": "امتحان تجدیدی (شهریور)"}
+	city.set_board("امتحان " + str(School.SUBJECT_FA.get(sub, sub)) + "\nسکوت را رعایت کنید")
+	lesson = {"p": -1, "s": sub, "kind": k}
+	hud.confirm(str(names.get(k, "امتحان")) + "\nدرس: " + str(School.SUBJECT_FA.get(sub, sub)) + "\nپنج سؤال، هر کدام ۴ نمره.", "شروع امتحان",
+		func(): _run_quiz(5), "بعداً", func(): pass)
+
+func _run_quiz(n: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	lesson["qs"] = School.questions(str(lesson.s), GameState.grade, n, rng)
+	lesson["i"] = 0
+	lesson["score"] = 0
+	_show_school_q()
+
+func _show_school_q() -> void:
+	var title := ("امتحان " if str(lesson.kind) != "cont" else "پرسش کلاسی ") + str(School.SUBJECT_FA.get(str(lesson.s), ""))
+	hud.open_quiz(lesson.qs[lesson.i], lesson.i, lesson.qs.size(), _on_school_answer, title)
+
+func _on_school_answer(i: int) -> void:
+	var q: Dictionary = lesson.qs[lesson.i]
+	if i == int(q.c):
+		lesson.score += 1
+		hud.show_toast("آفرین، درست است!")
+	else:
+		hud.show_toast("نه — جواب درست: " + str(q.a[q.c]))
+	lesson.i += 1
+	if lesson.i < lesson.qs.size():
+		_show_school_q()
+		return
+	hud.close_quiz()
+	_finish_school_quiz()
+
+func _finish_school_quiz() -> void:
+	var n: int = lesson.qs.size()
+	var mark: float = 20.0 * float(lesson.score) / float(n)
+	if lesson.get("late", false):
+		mark = maxf(0.0, mark - 2.0)
+	var sub := str(lesson.s)
+	var kind := str(lesson.kind)
+	School.add_mark(sub, kind, mark)
+	var nm := str(School.SUBJECT_FA.get(sub, sub))
+	var shown := School.descriptive(mark) if GameState.grade <= 6 else (GameState.fa_num(snappedf(mark, 0.25)) + " از ۲۰")
+	if kind == "cont":
+		GameState.attended["%d:%d" % [GameState.day, int(lesson.p)]] = true
+		GameState.minutes = maxf(GameState.minutes, float(School.PERIODS[int(lesson.p)][1]))
+		GameState.energy = maxf(0.0, GameState.energy - 4.0)
+		hud.confirm("نمرهٔ پرسش کلاسی " + nm + ": " + shown + "\nزنگ تفریح! می‌توانی از بوفه خوراکی بخری یا برای زنگ بعد سر جایت بمانی.", "باشه", func(): pass, "")
+	else:
+		GameState.attended["%d:e:%s" % [GameState.day, sub]] = true
+		GameState.minutes += 45.0
+		if kind == "retake":
+			GameState.retake.erase(sub)
+		hud.confirm("نمرهٔ امتحان " + nm + ": " + shown, "باشه", func():
+			if kind == "retake" and GameState.retake.is_empty():
+				_after_retake(), "")
+	if city.teacher:
+		city.teacher.talking = false
+	city.set_board("")
+	save_now(false)
+
+## Called when the game clock passes a period end: missed classes count as absences.
+func _school_tick(prev: float) -> void:
+	if not School.is_student() or not playing:
+		return
+	var k := School.day_kind()
+	if k == "class":
+		for p in School.PERIODS.size():
+			var e: int = School.PERIODS[p][1]
+			if prev < e and GameState.minutes >= e and not GameState.attended.has("%d:%d" % [GameState.day, p]):
+				GameState.absences += 1
+				GameState.attended["%d:%d" % [GameState.day, p]] = true
+				GameState.send_message("دفتر مدرسه", "غیبت در " + School.period_label(p) + " (" + str(School.SUBJECT_FA.get(School.subject_at(p), "")) +
+					"). جمع غیبت‌ها: " + School.absences_fa())
+	elif k == "exam1" or k == "exam2":
+		var cut := 13 * 60
+		if prev < cut and GameState.minutes >= cut:
+			for sub in School.exam_subjects():
+				if not GameState.attended.has("%d:e:%s" % [GameState.day, sub]):
+					GameState.attended["%d:e:%s" % [GameState.day, sub]] = true
+					School.add_mark(sub, k, 0.0)
+					GameState.send_message("دفتر مدرسه", "در امتحان " + str(School.SUBJECT_FA.get(sub, "")) + " غایب بودی؛ نمره صفر ثبت شد.")
+	if prev < School.ASSEMBLY and GameState.minutes >= School.ASSEMBLY and k != "off":
+		hud.show_toast("ساعت ۷:۳۰ — صف صبحگاه مدرسه!")
+
+## New game day: if the school year ended without collecting the report card, settle it.
+func _school_new_day() -> void:
+	if not School.is_student():
+		return
+	if GameState.day - GameState.school_year_start >= School.YEAR_DAYS:
+		var r := School.report()
+		var line := School.new_year((r.failed as Array).is_empty())
+		GameState.send_message("دفتر مدرسه", "سال تحصیلی تمام شد. " + line)
+		_after_promotion()
+
+func _school_office() -> void:
+	if not School.is_student():
+		if GameState.graduated:
+			hud.confirm("مدیر: «تو دیپلمت را گرفته‌ای! برای کنکور کتاب‌های پایهٔ دوازدهم را هنوز داری.»", "باشه", func(): pass, "")
+		else:
+			hud.confirm("مدیر: «این مدرسه برای دانش‌آموزان ۶ تا ۱۸ سال است.»", "باشه", func(): pass, "")
+		return
+	var items := [
+		{"id": "books", "name": "کتاب‌های درسی", "desc": School.grade_title() + " — " + GameState.fa_num(School.books().size()) + " کتاب", "price": 0, "button": "دیدن"},
+		{"id": "today", "name": "برنامهٔ امروز", "desc": School.date_fa() + " — " + School.day_kind_fa(School.day_kind()), "price": 0, "button": "دیدن"},
+		{"id": "card", "name": "کارنامه", "desc": ("امروز روز کارنامه است!" if School.day_kind() == "report" else "نمره‌های تا امروز"), "price": 0, "button": "دیدن"},
+	]
+	hud.open_menu(_school_title() + " — دفتر", "معاون: «سلام " + GameState.player_name + "! غیبت‌ها: " + School.absences_fa() + "»", items, _office_pick)
+
+func _office_pick(it: Dictionary) -> void:
+	match str(it.id):
+		"books":
+			_open_books()
+		"today":
+			hud.close_menu()
+			var t := School.date_fa() + "\n" + School.day_kind_fa(School.day_kind()) + "\n"
+			if School.day_kind() == "class":
+				for p in 3:
+					t += "\n" + School.period_label(p) + ": " + str(School.SUBJECT_FA.get(School.subject_at(p), ""))
+			elif School.day_kind() in ["exam1", "exam2", "retake"]:
+				for sub in School.exam_subjects():
+					t += "\nامتحان " + str(School.SUBJECT_FA.get(sub, sub)) + " (از ساعت ۸)"
+			hud.confirm(t, "باشه", func(): pass, "")
+		"card":
+			hud.close_menu()
+			_show_report()
+
+func _open_books() -> void:
+	if not GameState.books_given:
+		GameState.books_given = true
+		hud.show_toast("بستهٔ کتاب‌های " + School.grade_title() + " را گرفتی!")
+	var items := []
+	for b in School.books():
+		items.append({"id": "book", "name": str(b.t), "desc": ("کد کتاب " + School.fa_digits(str(b.code)) if str(b.code) != "" else "فهرست کتاب‌های پایه") + " — نسخهٔ رسمی (PDF)",
+			"price": 0, "button": "باز کردن", "url": str(b.url)})
+	hud.open_menu("کتاب‌های درسی " + School.grade_title(), "سال تحصیلی " + Textbooks.YEAR + " — از پایگاه رسمی کتاب‌های درسی (chap.sch.ir)", items,
+		func(it: Dictionary): OS.shell_open(str(it.url)))
+
+func _show_report() -> void:
+	var r := School.report()
+	var t := "کارنامهٔ " + School.grade_title() + "\n"
+	for row in r.rows:
+		var m: float = row.mark
+		t += "\n" + str(row.name) + ": " + (School.descriptive(m) if GameState.grade <= 6 else GameState.fa_num(m))
+	if GameState.grade > 6:
+		t += "\n\nمعدل: " + GameState.fa_num(r.avg)
+	t += "\nغیبت: " + School.absences_fa()
+	if School.day_kind() != "report":
+		hud.confirm(t + "\n\n(کارنامهٔ پایانی روز چهارشنبهٔ هفتهٔ پنجم داده می‌شود.)", "باشه", func(): pass, "")
+		return
+	var failed: Array = r.failed
+	if failed.is_empty():
+		t += "\n\nقبول شدی!" + (" 🌟 تشویقی گرفتی!" if r.honor else "")
+		hud.confirm(t, "رفتن به پایهٔ بعد", func():
+			var line := School.new_year(true)
+			hud.show_toast(line)
+			_after_promotion(), "")
+	elif GameState.grade <= 6:
+		hud.confirm(t + "\n\nمتأسفانه امسال باید تکرار شود.", "باشه", func():
+			hud.show_toast(School.new_year(false))
+			_after_promotion(), "")
+	else:
+		GameState.retake = failed.duplicate()
+		var names := []
+		for f in failed:
+			names.append(str(School.SUBJECT_FA.get(f, f)))
+		hud.confirm(t + "\n\nتجدیدی: " + "، ".join(names) + "\nجمعه (امتحان شهریور) دوباره امتحان بده.", "باشه", func(): pass, "")
+	save_now(false)
+
+func _after_retake() -> void:
+	var still := []
+	for s in School.subjects():
+		if School.final_mark(s) < 10.0:
+			still.append(s)
+	var line := School.new_year(still.is_empty())
+	hud.confirm("نتیجهٔ شهریور: " + line, "باشه", func(): _after_promotion(), "")
+
+## After a new school year: grow up, new classmates, choose a track after grade 9.
+func _after_promotion() -> void:
+	player.apply_age(GameState.age)
+	city.refresh_school()
+	if GameState.grade >= 10 and GameState.track == "" and not GameState.graduated:
+		var items := []
+		for k in ["riazi", "tajrobi", "ensani"]:
+			items.append({"id": k, "name": "رشتهٔ " + str(School.TRACK_FA[k]), "price": 0, "button": "انتخاب",
+				"desc": {"riazi": "ریاضی، فیزیک، شیمی — مهندسی", "tajrobi": "زیست، شیمی، فیزیک — پزشکی", "ensani": "ادبیات، تاریخ، جامعه‌شناسی، فلسفه"}[k]})
+		hud.open_menu("هدایت تحصیلی", "مشاور: «برای پایهٔ دهم رشته‌ات را انتخاب کن.»", items, func(it: Dictionary):
+			GameState.track = str(it.id)
+			hud.close_menu()
+			hud.show_toast("رشتهٔ " + str(School.TRACK_FA[GameState.track]) + " — " + School.grade_title())
+			save_now(false))
+	save_now(false)
