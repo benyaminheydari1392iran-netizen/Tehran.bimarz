@@ -542,6 +542,28 @@ func _small_interior(n: Node3D, sid: String, cat: String, shop: Array, w: float,
 				Mat.cyl(n, 0.13, 0.16, 0.42, cpos + Vector3(-clen / 2.0 + 0.3, 1.31, 0), Mat.col(Color(0.8, 0.65, 0.3), 0.25, 0.9))
 				Mat.cyl(n, 0.07, 0.05, 0.12, cpos + Vector3(-clen / 2.0 + 0.3, 1.58, 0), Mat.col(Color(0.95, 0.95, 0.95), 0.3))
 		"bakery":
+			# v0.5: sangak/barbari bakeries get the Blender oven (checker brick, dark arch, glowing
+			# pebble bed, dough tub, peel, flour sacks) and the slanted steel cooling rack.
+			var oven: Node3D = AssetHook.instance("item", "sangak_oven") if sid in ["sangak", "barbari"] else null
+			if oven != null:
+				oven.name = "SangakOven"
+				oven.position = Vector3(-w / 2.0 + 2.55, 0, -depth + 1.85)
+				n.add_child(oven)
+				Mat.add_box_collider(n, Vector3(3.4, 2.1, 1.6), oven.position + Vector3(-0.3, 1.05, -0.65))
+				var fire := OmniLight3D.new()
+				fire.position = oven.position + Vector3(0, 1.1, 0.2)
+				fire.light_color = Color(1.0, 0.55, 0.2)
+				fire.light_energy = 1.6
+				fire.omni_range = 3.5
+				n.add_child(fire)
+				var rack: Node3D = AssetHook.instance("item", "bread_rack")
+				if rack != null:
+					rack.name = "BreadRack"
+					rack.position = Vector3(-w / 2.0 + 0.75, 0, -depth / 2.0 + 1.6)
+					rack.rotation.y = -PI / 2
+					n.add_child(rack)
+					Mat.add_box_collider(n, Vector3(0.9, 1.2, 1.7), rack.position + Vector3(0.35, 0.6, 0))
+				return
 			# tanoor (oven mouth glowing) and bread racks
 			var op := Vector3(cpos.x, 0, -depth + 0.55)
 			Mat.box(n, Vector3(1.8, 1.6, 0.6), op + Vector3(0, 0.8, 0), Mat.tex("brick_4", Color(0.85, 0.6, 0.45), 1.0), true)
@@ -627,6 +649,8 @@ func _back_wall_display(n: Node3D, cat: String, accent: Color, w: float, depth: 
 			Mat.box(n, Vector3(0.98, 0.68, 0.01), Vector3(px, 2.1, -depth + 0.31), Mat.col(accent.lightened(0.25 + k * 0.2), 0.6, 0, accent.lightened(0.3), 0.25))
 		return
 	var sx0: float = -w / 2.0 + 0.6
+	if n.get_node_or_null("SangakOven") != null:
+		sx0 = -w / 2.0 + 4.4       # keep the shelves clear of the oven
 	var sx1: float = w / 2.0 - 0.6
 	var board := Mat.col(Color(0.85, 0.78, 0.65) if cat != "pharmacy" else Color(0.96, 0.96, 0.97), 0.5)
 	var items := []
@@ -1198,6 +1222,28 @@ func _int_restaurant_old(n: Node3D, W: float, D: float) -> void:
 		Mat.cyl(n, 0.05, 0.05, 0.72, Vector3(sx * 4.5, 0.38, 2.2), Mat.col(Color(0.2, 0.2, 0.2), 0.5, 0.5))
 
 func _int_phone(n: Node3D, W: float, D: float) -> void:
+	if n.get_node_or_null("Interior") == null:
+		_int_phone_old(n, W, D)
+		return
+	# v0.5: mobile shop modelled in Blender from reference photos (lit veneer cabinets of boxed
+	# phones, glass showcases, accessory slatwall, plant wall, wooden slats behind the till).
+	for i in 2:
+		Mat.add_box_collider(n, Vector3(2.6, 1.0, 0.8), Vector3(-W / 2.0 + 2.6 + i * 4.5, 0.5, -4.0))
+	Mat.add_box_collider(n, Vector3(0.45, 2.7, 5.8), Vector3(-W / 2.0 + 0.55, 1.35, -4.1))
+	Mat.add_box_collider(n, Vector3(0.25, 2.7, 5.4), Vector3(W / 2.0 - 0.45, 1.35, -3.9))
+	Mat.label3d(n, "گوشی هوشمند", Vector3(-W / 2.0 + 0.62, 2.95, -4.2), 40, Color(1.0, 0.85, 0.55), PI / 2, 2)
+	Mat.label3d(n, "لوازم جانبی", Vector3(W / 2.0 - 0.36, 2.85, -3.9), 36, Color.WHITE, -PI / 2, 2)
+	for lp in [Vector3(0, 3.5, -3), Vector3(0, 3.5, -8.5)]:
+		var ol := OmniLight3D.new()
+		ol.position = lp
+		ol.light_color = Color(1.0, 0.93, 0.82)
+		ol.light_energy = 1.0
+		ol.omni_range = 7.0
+		n.add_child(ol)
+	_counter(n, Vector3(0, 0, -D + 2.0), 2.6, Mat.col(Color(0.72, 0.53, 0.31), 0.5), "phone",
+		_look(0, 1, Color(0.1, 0.2, 0.5), Color(0.1, 0.1, 0.1)), "خرید گوشی و لوازم")
+
+func _int_phone_old(n: Node3D, W: float, D: float) -> void:
 	var phones := []
 	var pc := []
 	for i in 2:

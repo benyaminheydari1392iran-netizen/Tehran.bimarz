@@ -878,6 +878,325 @@ def build_clothes():
     objs.append(sh.obj())
     export(os.path.join(OUT, "interior_clothes.glb"), objs)
 
+# ============================================================ mobile phone shop (موبایل‌فروشی)
+# References (2026-12-17; divar.ir Tehran mobile-shop decor listing, payatechgroup mobile shop
+# projects, salamsakhteman "40 mobile shop designs", Instagram decor reels): wood-veneer wall
+# cabinets with warm LED strips under every shelf full of boxed phones, glass-top showcases with
+# phones on little stands and a glowing kick, grey concrete-look brand panels, a slatwall of
+# hanging cases/chargers/earbuds, a green plant wall + wooden slats, potted plants, a stool.
+def tex_phonebox(w=1024, h=128, seed=121):
+    rng = np.random.default_rng(seed)
+    img = np.ones((h, w, 3)) * np.array(hexc('#3A2A1C'))
+    x = 0
+    while x < w:
+        bw = int(rng.integers(44, 60))
+        dark = rng.random() < 0.45
+        base = np.array(hexc('#16161A' if dark else '#F4F4F2'))
+        top = int(h * rng.uniform(0.08, 0.2))
+        img[top:h, x:x + bw - 4] = base
+        # phone picture on the box front
+        px0, px1 = x + bw // 2 - bw // 5, x + bw // 2 + bw // 5
+        img[top + 14:h - 14, px0:px1] = np.array(hexc(['#6A5ACD', '#2B6CB0', '#C0C0C8', '#E8B4C8', '#3C8C6A'][int(rng.integers(5))]))
+        img[top + 18:h - 18, px0 + 2:px1 - 2] *= 0.75
+        x += bw
+    img *= (0.95 + 0.06 * fbm(h, w, 12, 2, seed))[..., None]
+    return np.clip(img, 0, 1)
+
+def tex_screen(n=128, seed=131):
+    y, x = np.mgrid[0:n, 0:n] / n
+    img = np.stack([0.15 + 0.5 * x, 0.2 + 0.3 * y, 0.6 + 0.35 * (1 - x)], -1)
+    for k in range(4):
+        for j in range(4):
+            cx, cy = 0.2 + j * 0.2, 0.3 + k * 0.15
+            img[(np.abs(x - cx) < 0.06) & (np.abs(y - cy) < 0.05)] = np.array(hexc(['#FFFFFF', '#FFD54F', '#4FC3F7', '#81C784'][(k + j) % 4]))
+    return np.clip(img, 0, 1)
+
+def tex_leaves(n=256, seed=141):
+    img = np.ones((n, n, 3)) * np.array(hexc('#2F6B2A'))
+    f = fbm(n, n, 24, 4, seed)
+    img *= (0.55 + 0.8 * f)[..., None]
+    img[..., 1] *= 1.08
+    return np.clip(img, 0, 1)
+
+def build_phone():
+    reset()
+    B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
+    W, D, H = 10.0, 12.0, 4.4
+    t = 0.31
+    xl, xr = -W / 2 + t, W / 2 - t
+    yb = D - t
+    floor = mat("p_floor", img=image("p_floor", tex_porcelain(512, 79)), rough=0.12)
+    wall = mat("p_wall", img=image("p_wall", B.tex_plaster(256, '#D9D6D0', 8)), rough=0.85)
+    concrete = mat("p_conc", img=image("p_conc", B.tex_plaster(256, '#8C8F93', 12)), rough=0.8)
+    ceil = mat("p_ceil", color=hexc('#F2F2F0'), rough=0.9)
+    veneer = mat("p_veneer", img=image("p_veneer", tex_wood(256, '#B9874F', 151)), rough=0.5)
+    dark = mat("p_dark", color=hexc('#2A2A2E'), rough=0.4)
+    led = mat("p_led", color=hexc('#FFE2A8'), rough=0.3, emit=(hexc('#FFC870'), 4.0))
+    spot = mat("p_spot", color=hexc('#FFFFFF'), rough=0.2, emit=(hexc('#FFF6E6'), 6.0))
+    boxes = mat("p_boxes", img=image("p_boxes", tex_phonebox()), rough=0.4)
+    screen = mat("p_screen", img=image("p_screen", tex_screen()), rough=0.1, emit=(hexc('#8FB8FF'), 0.0))
+    body = mat("p_body", color=hexc('#1E1E22'), rough=0.25, metal=0.6)
+    glass = mat("p_glass", color=hexc('#E3F2F8'), rough=0.03, alpha=0.15)
+    glass.use_backface_culling = False
+    white = mat("p_white", color=hexc('#F7F7F5'), rough=0.35)
+    slat = mat("p_slat", color=hexc('#E9E9E6'), rough=0.6)
+    chrome = mat("p_chrome", color=hexc('#C8CCD0'), rough=0.15, metal=1.0)
+    leaves = mat("p_leaves", img=image("p_leaves", tex_leaves()), rough=0.9)
+    pot = mat("p_pot", color=hexc('#4B4B50'), rough=0.6)
+    packs = [mat("p_pack%d" % i, color=hexc(c), rough=0.4) for i, c in
+             enumerate(['#111111', '#D32F2F', '#1976D2', '#FAFAFA', '#7B1FA2', '#FFB300'])]
+    objs = []
+    rng = np.random.default_rng(3)
+
+    room = MB("phone_room")
+    room.face([(xl, 0.05, 0.065), (xr, 0.05, 0.065), (xr, yb, 0.065), (xl, yb, 0.065)], floor, tile=2.4)
+    room.face([(xl, yb, H - 0.06), (xr, yb, H - 0.06), (xr, 0.05, H - 0.06), (xl, 0.05, H - 0.06)], ceil, tile=2.0)
+    room.face([(xl, 0.05, 0.0), (xl, yb, 0.0), (xl, yb, H), (xl, 0.05, H)][::-1], wall, 1.6)
+    room.face([(xr, 0.05, 0.0), (xr, yb, 0.0), (xr, yb, H), (xr, 0.05, H)], wall, 1.6)
+    room.face([(xr, yb, 0.0), (xl, yb, 0.0), (xl, yb, H), (xr, yb, H)], concrete, 1.6)
+    # wooden slats on the back wall behind the till + glowing ceiling recess
+    for k in range(26):
+        x = -2.6 + k * 0.2
+        room.box((x, yb - 0.04, 1.9), (0.09, 0.06, 3.0), veneer, tile=0.5)
+    room.box((0, yb - 0.1, 3.5), (5.4, 0.05, 0.04), led)
+    for (xx, yy) in [(a, b) for a in (-2.8, 0.0, 2.8) for b in (1.6, 4.4, 7.2, 10.0)]:
+        room.lathe([(0.0, 0.0), (0.06, 0.0)], spot, seg=12, c=(xx, yy, H - 0.065))
+    objs.append(room.obj())
+
+    # left wall: four lit wooden cabinets full of boxed phones
+    cb = MB("phone_cabinets")
+    for i in range(4):
+        y0 = 1.2 + i * 1.5
+        y1 = y0 + 1.4
+        x0 = xl + 0.02
+        cb.box((x0 + 0.21, y0 + 0.02, 1.35), (0.42, 0.04, 2.7), veneer)
+        cb.box((x0 + 0.21, y1 - 0.02, 1.35), (0.42, 0.04, 2.7), veneer)
+        cb.box((x0 + 0.21, (y0 + y1) / 2, 2.72), (0.42, y1 - y0, 0.06), veneer)
+        cb.box((x0 + 0.21, (y0 + y1) / 2, 0.35), (0.42, y1 - y0, 0.7), veneer)
+        cb.face([(x0 + 0.02, y1, 0.7), (x0 + 0.02, y0, 0.7), (x0 + 0.02, y0, 2.69), (x0 + 0.02, y1, 2.69)], dark)
+        for k, z in enumerate((0.72, 1.12, 1.52, 1.92, 2.32)):
+            cb.box((x0 + 0.21, (y0 + y1) / 2, z), (0.4, y1 - y0 - 0.08, 0.025), glass)
+            cb.box((x0 + 0.4, (y0 + y1) / 2, z + 0.37), (0.01, y1 - y0 - 0.1, 0.012), led)   # LED under the next shelf
+            u0 = float(rng.uniform(0, 0.6)); L = y1 - y0 - 0.12
+            cb.face([(x0 + 0.36, y0 + 0.06, z + 0.015), (x0 + 0.36, y1 - 0.06, z + 0.015), (x0 + 0.36, y1 - 0.06, z + 0.3), (x0 + 0.36, y0 + 0.06, z + 0.3)][::-1],
+                    boxes, uvs=[(u0 + L / 2.0, 0), (u0, 0), (u0, 1), (u0 + L / 2.0, 1)][::-1])
+            cb.box((x0 + 0.2, (y0 + y1) / 2, z + 0.16), (0.3, L, 0.29), dark, skip=('front', 'back', 'right'))
+    objs.append(cb.obj())
+
+    # right wall: slatwall of hanging accessories + plant wall strip
+    sw = MB("phone_slatwall")
+    sx = xr - 0.03
+    y0, y1 = 1.2, 6.6
+    for zz in np.arange(0.9, 2.7, 0.15):
+        sw.box((sx, (y0 + y1) / 2, zz), (0.04, y1 - y0, 0.11), slat)
+    for zz in (1.1, 1.5, 1.9, 2.3):
+        for yy in np.arange(y0 + 0.2, y1 - 0.1, 0.24):
+            sw.box((sx - 0.1, yy, zz + 0.12), (0.2, 0.006, 0.006), chrome)
+            pm = packs[int(rng.integers(len(packs)))]
+            sw.box((sx - 0.06, yy, zz), (0.02, 0.15, 0.22), pm)
+            sw.box((sx - 0.072, yy, zz - 0.02), (0.005, 0.07, 0.12), white)
+    sw.box((sx - 0.01, (y0 + y1) / 2, 2.85), (0.04, y1 - y0, 0.28), dark)
+    # plant wall
+    pw0, pw1 = 7.0, 9.0
+    sw.face([(xr - 0.05, pw0, 0.1), (xr - 0.05, pw1, 0.1), (xr - 0.05, pw1, 3.4), (xr - 0.05, pw0, 3.4)], leaves, tile=1.0)
+    for k in range(9):
+        yy = pw1 + 0.15 + k * 0.13
+        if yy > yb - 0.4:
+            break
+        sw.box((xr - 0.06, yy, 1.9), (0.08, 0.07, 3.0), veneer, tile=0.5)
+    objs.append(sw.obj())
+
+    # two glass-top showcases with phones on stands (Godot (-2.4, -4.0) and (2.1, -4.0), 2.6 x 0.8)
+    sc = MB("phone_showcases")
+    for gx in (-W / 2 + 2.6, -W / 2 + 7.1):
+        bx, by, _ = G(gx, 0, -4.0)
+        sc.box((bx, by, 0.38), (2.6, 0.8, 0.66), veneer)
+        sc.box((bx, by - 0.402, 0.38), (1.6, 0.01, 0.44), concrete)
+        sc.box((bx, by - 0.41, 0.06), (2.5, 0.02, 0.02), led)
+        sc.box((bx, by, 0.72), (2.6, 0.8, 0.02), white)
+        sc.box((bx, by, 1.0), (2.6, 0.8, 0.02), glass)
+        for sxs in (-1.29, 1.29):
+            sc.box((bx + sxs, by, 0.86), (0.02, 0.8, 0.28), glass)
+        for syy in (-0.39, 0.39):
+            sc.box((bx, by + syy, 0.86), (2.6, 0.02, 0.28), glass)
+        for k in range(8):
+            px = bx - 1.05 + k * 0.3
+            for row, pyo in enumerate((-0.15, 0.17)):
+                sc.box((px, by + pyo + 0.03, 0.75), (0.06, 0.06, 0.04), chrome)
+                # phone leaning back ~20 degrees
+                a = math.radians(20)
+                h_, w_ = 0.16, 0.075
+                c0 = (px, by + pyo, 0.74)
+                pts = [(px - w_ / 2, by + pyo, 0.74), (px + w_ / 2, by + pyo, 0.74),
+                       (px + w_ / 2, by + pyo + h_ * math.sin(a), 0.74 + h_ * math.cos(a)),
+                       (px - w_ / 2, by + pyo + h_ * math.sin(a), 0.74 + h_ * math.cos(a))]
+                sc.face(pts, screen, uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
+                sc.face([(p[0], p[1] + 0.006, p[2] - 0.002) for p in pts][::-1], body)
+    objs.append(sc.obj())
+
+    # potted plants + a stool
+    ex = MB("phone_extras")
+    for (gx, gz) in ((-W / 2 + 0.7, -0.9), (W / 2 - 0.7, -0.9)):
+        x, y, _ = G(gx, 0, gz)
+        ex.lathe([(0.18, 0.0), (0.22, 0.45), (0.0, 0.45)], pot, seg=12, c=(x, y, 0.0))
+        for k in range(7):
+            a = k / 7 * 2 * math.pi
+            ex.face([(x, y, 0.45), (x + 0.32 * math.cos(a), y + 0.32 * math.sin(a), 1.05 + 0.15 * (k % 2)),
+                     (x + 0.32 * math.cos(a + 0.4), y + 0.32 * math.sin(a + 0.4), 1.2)], leaves)
+    sx_, sy_, _ = G(1.6, 0, -D + 2.9)
+    ex.lathe([(0.2, 0.0), (0.03, 0.05), (0.03, 0.68), (0.19, 0.7), (0.19, 0.76), (0.0, 0.77)], dark, seg=14, c=(sx_, sy_, 0.0))
+    objs.append(ex.obj())
+    export(os.path.join(OUT, "interior_phone.glb"), objs)
+
+# ============================================================ sangak bakery props (نانوایی سنگکی)
+# References (2026-12-17; Wikipedia "Sangak" bakery photo, Shahrara News Saadabad 50-year-old
+# ovens, damirco sangak oven product photos, Instagram shater reels): a big vaulted oven clad in
+# alternating brown/cream brick (checker), dark-brick arch around a wide mouth, glowing bed of
+# hot pebbles inside with a sangak on it, granite ledge in front, a steel dough tub, long wooden
+# peel; customers cool the bread on a slanted stainless rack.
+def tex_checker_brick(n=512, seed=161):
+    rng = np.random.default_rng(seed)
+    img = np.ones((n, n, 3)) * np.array(hexc('#D8CDBA'))      # mortar
+    rows, cols = 16, 8
+    bh, bw = n // rows, n // cols
+    for r in range(rows):
+        off = (bw // 2) if r % 2 else 0
+        for c in range(cols + 1):
+            x0 = c * bw - off + 2; x1 = x0 + bw - 4
+            y0 = r * bh + 2; y1 = y0 + bh - 4
+            x0c, x1c = max(0, x0), min(n, x1)
+            if x1c <= x0c:
+                continue
+            col = ['#6E4A36', '#E7D9C0', '#8B5E43', '#CFBFA3'][(r + c) % 2 * 1 + (r % 4 == 1) * 2 % 4]
+            img[y0:y1, x0c:x1c] = np.array(hexc(col)) * rng.uniform(0.88, 1.06)
+    img *= (0.9 + 0.12 * fbm(n, n, 10, 3, seed))[..., None]
+    return np.clip(img, 0, 1)
+
+def tex_pebbles(n=256, seed=171):
+    rng = np.random.default_rng(seed)
+    img = np.ones((n, n, 3)) * np.array(hexc('#3A1E10'))
+    yy, xx = np.mgrid[0:n, 0:n]
+    for _ in range(420):
+        cx, cy, r = rng.integers(n), rng.integers(n), rng.integers(4, 10)
+        m = (xx - cx) ** 2 + (yy - cy) ** 2 < r * r
+        img[m] = np.array(hexc(['#C8661E', '#E08A2E', '#8F4A22', '#F2B04A'][int(rng.integers(4))]))
+    return np.clip(img, 0, 1)
+
+def tex_sangak(n=256, seed=181):
+    rng = np.random.default_rng(seed)
+    img = np.ones((n, n, 3)) * np.array(hexc('#D9A55C'))
+    img *= (0.85 + 0.25 * fbm(n, n, 8, 4, seed))[..., None]
+    yy, xx = np.mgrid[0:n, 0:n]
+    for _ in range(160):      # pebble dimples, browned
+        cx, cy, r = rng.integers(n), rng.integers(n), rng.integers(3, 7)
+        m = (xx - cx) ** 2 + (yy - cy) ** 2 < r * r
+        img[m] *= 0.62
+    for _ in range(300):      # sesame
+        cx, cy = rng.integers(n), rng.integers(n)
+        img[cy:cy + 2, cx:cx + 3] = np.array(hexc('#F3E3B8'))
+    return np.clip(img, 0, 1)
+
+def bread(mb, m, cx, cy, z, L=0.9, Wd=0.42, tilt=0.0, seg=18, along='y'):
+    """Sangak: long rounded-triangle sheet, optionally tilted about the X axis (radians)."""
+    pts = []
+    for k in range(seg):
+        a = k / seg * 2 * math.pi
+        u = math.cos(a); v = math.sin(a)
+        w = Wd / 2 * (0.75 + 0.25 * u)                # narrower at one end
+        px, py = v * w, u * L / 2
+        if along == 'x':
+            px, py = py, px
+        pz = z + py * math.sin(tilt)
+        py2 = py * math.cos(tilt)
+        pts.append((cx + px, cy + py2, pz))
+    uvs = [(0.5 + 0.5 * math.sin(k / seg * 2 * math.pi), 0.5 + 0.5 * math.cos(k / seg * 2 * math.pi)) for k in range(seg)]
+    mb.face(pts, m, uvs=uvs)
+    mb.face([(p[0], p[1], p[2] - 0.006) for p in pts][::-1], m, uvs=uvs[::-1])
+
+def build_bakery_items():
+    reset()
+    B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
+    chk = mat("b_check", img=image("b_check", tex_checker_brick()), rough=0.8)
+    dark = mat("b_darkbrick", img=image("b_darkbrick", B.tex_brick(256, '#4A3A34', '#2A2420', 10, 4)), rough=0.85)
+    inner = mat("b_inner", color=hexc('#C2652A'), rough=0.9, emit=(hexc('#FF7A2A'), 0.9))
+    peb = mat("b_peb", img=image("b_peb", tex_pebbles()), rough=0.9, emit=(hexc('#FF6A1A'), 0.7))
+    granite = mat("b_granite", img=image("b_granite", B.tex_stone(256, '#9A958C', 3, 1, 1)), rough=0.35)
+    sang = mat("b_sangak", img=image("b_sangak", tex_sangak()), rough=0.8)
+    sang.use_backface_culling = False
+    steel = mat("b_steel", color=hexc('#C9CDD1'), rough=0.25, metal=0.9)
+    wood = mat("b_peel", img=image("b_peel", tex_wood(128, '#A87A48', 191)), rough=0.7)
+    dough = mat("b_dough", color=hexc('#EADBC0'), rough=0.9)
+    sack = mat("b_sack", img=image("b_sack", B.tex_plaster(128, '#E8E1D0', 19)), rough=0.95)
+
+    ov = MB("sangak_oven")
+    Wd, Dp, Hh, ledge = 2.4, 1.4, 2.1, 0.78
+    # body (clad), leaving the front for the arch frame
+    ov.box((0, Dp / 2, ledge / 2), (Wd, Dp, ledge), chk, tile=0.9, skip=('front',))
+    ov.face([(-Wd / 2, 0, 0), (Wd / 2, 0, 0), (Wd / 2, 0, ledge - 0.06), (-Wd / 2, 0, ledge - 0.06)], chk, tile=0.9)
+    ov.box((0, Dp / 2 + 0.05, (ledge + Hh) / 2), (Wd, Dp - 0.1, Hh - ledge), chk, tile=0.9, skip=('front', 'bottom'))
+    # granite ledge (the shater's work shelf)
+    ov.box((0, -0.12, ledge - 0.03), (Wd + 0.1, 0.4, 0.06), granite, tile=0.8)
+    # arch frame on the front: pillars + voussoir ring + spandrels
+    mw, mh0, rad = 1.3, ledge + 0.02, 0.65
+    spring = mh0 + 0.25
+    yf = 0.05
+    ov.box((-(mw / 2 + 0.275), yf, (mh0 + Hh) / 2), (0.55, 0.1, Hh - mh0), dark, tile=0.6)
+    ov.box(((mw / 2 + 0.275), yf, (mh0 + Hh) / 2), (0.55, 0.1, Hh - mh0), dark, tile=0.6)
+    segs = 12
+    for k in range(segs):
+        a0 = math.pi * k / segs; a1 = math.pi * (k + 1) / segs
+        r0, r1 = rad, rad + 0.18
+        p = [(math.cos(a0) * r0, spring + math.sin(a0) * r0), (math.cos(a1) * r0, spring + math.sin(a1) * r0),
+             (math.cos(a1) * r1, spring + math.sin(a1) * r1), (math.cos(a0) * r1, spring + math.sin(a0) * r1)]
+        ov.face([(x, yf - 0.05, z) for x, z in p][::-1], dark, tile=0.4)
+        top = Hh
+        q = [(math.cos(a0) * r1, spring + math.sin(a0) * r1), (math.cos(a1) * r1, spring + math.sin(a1) * r1),
+             (math.cos(a1) * r1, top), (math.cos(a0) * r1, top)]
+        ov.face([(x, yf - 0.05, z) for x, z in q][::-1], chk, tile=0.9)
+        # intrados (inside of the arch, glowing)
+        ov.face([(math.cos(a0) * r0, yf - 0.05, spring + math.sin(a0) * r0), (math.cos(a1) * r0, yf - 0.05, spring + math.sin(a1) * r0),
+                 (math.cos(a1) * r0, Dp - 0.15, spring + math.sin(a1) * r0), (math.cos(a0) * r0, Dp - 0.15, spring + math.sin(a0) * r0)], inner)
+    for sx in (-1, 1):
+        ov.face([(sx * rad, yf - 0.05, mh0), (sx * rad, Dp - 0.15, mh0), (sx * rad, Dp - 0.15, spring), (sx * rad, yf - 0.05, spring)][::(1 if sx > 0 else -1)], inner)
+    ov.face([(-rad, Dp - 0.15, mh0), (rad, Dp - 0.15, mh0), (rad, Dp - 0.15, spring + rad), (-rad, Dp - 0.15, spring + rad)][::-1], inner)
+    ov.face([(-rad, yf - 0.05, mh0), (rad, yf - 0.05, mh0), (rad, Dp - 0.15, mh0 + 0.12), (-rad, Dp - 0.15, mh0 + 0.12)], peb, tile=0.6)
+    bread(ov, sang, 0.05, 0.75, mh0 + 0.1, 0.9, 0.42, tilt=0.12)
+    # steel dough tub + peel leaning on the oven
+    ov.lathe([(0.0, 0.0), (0.22, 0.0), (0.32, 0.28), (0.34, 0.3), (0.0, 0.3)], steel, seg=18, c=(-Wd / 2 - 0.45, -0.3, 0.55))
+    ov.lathe([(0.3, 0.27), (0.0, 0.27)], dough, seg=18, c=(-Wd / 2 - 0.45, -0.3, 0.55))
+    for k in range(3):
+        a = k * 2 * math.pi / 3
+        ov.box((-Wd / 2 - 0.45 + 0.2 * math.cos(a), -0.3 + 0.2 * math.sin(a), 0.275), (0.03, 0.03, 0.55), steel)
+    ov.box((Wd / 2 + 0.12, -0.05, 1.3), (0.04, 0.04, 2.5), wood)
+    ov.box((Wd / 2 + 0.12, -0.05, 0.12), (0.3, 0.02, 0.4), wood)
+    # flour sacks
+    for k, (x, y) in enumerate(((-Wd / 2 - 0.5, 0.6), (-Wd / 2 - 0.5, 1.15))):
+        ov.lathe([(0.0, 0.0), (0.26, 0.0), (0.28, 0.35), (0.22, 0.62), (0.0, 0.66)], sack, seg=10, c=(x, y, 0.0))
+    export(os.path.join(ITEMS, "sangak_oven.glb"), [ov.obj()])
+
+    reset()
+    B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
+    sang = mat("b_sangak", img=image("b_sangak", tex_sangak()), rough=0.8)
+    sang.use_backface_culling = False
+    steel = mat("b_steel", color=hexc('#C9CDD1'), rough=0.25, metal=0.9)
+    rk = MB("bread_rack")
+    # slanted stainless rack: 1.6 wide, top tilts toward the customer
+    L, Dd = 1.6, 0.8
+    tilt = math.radians(28)
+    for sx in (-1, 1):
+        rk.box((sx * L / 2, 0.0, 0.42), (0.04, 0.04, 0.84), steel)
+        rk.box((sx * L / 2, Dd * math.cos(tilt), 0.42 + Dd * math.sin(tilt) / 2), (0.04, 0.04, 0.84 + Dd * math.sin(tilt)), steel)
+    z0 = 0.84
+    for k in range(9):
+        yy = k / 8 * Dd
+        rk.box((0, yy * math.cos(tilt), z0 + yy * math.sin(tilt)), (L, 0.015, 0.015), steel)
+    for sx in np.linspace(-L / 2, L / 2, 6):
+        rk.face([(sx - 0.006, 0, z0), (sx + 0.006, 0, z0), (sx + 0.006, Dd * math.cos(tilt), z0 + Dd * math.sin(tilt)),
+                 (sx - 0.006, Dd * math.cos(tilt), z0 + Dd * math.sin(tilt))], steel)
+    for k, x in enumerate((-0.52, 0.0, 0.52)):
+        bread(rk, sang, x, Dd * math.cos(tilt) / 2, z0 + Dd * math.sin(tilt) / 2 + 0.02, 0.78, 0.4, tilt=tilt, seg=16)
+    export(os.path.join(ITEMS, "bread_rack.glb"), [rk.obj()])
+
 def build_chair():
     reset()
     B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
@@ -892,6 +1211,10 @@ if WHAT in ("all", "supermarket"):
     build_supermarket()
 if WHAT in ("all", "clothes"):
     build_clothes()
+if WHAT in ("all", "phone"):
+    build_phone()
+if WHAT in ("all", "bakery"):
+    build_bakery_items()
 if WHAT in ("all", "chair"):
     build_chair()
 print("DONE interiors")

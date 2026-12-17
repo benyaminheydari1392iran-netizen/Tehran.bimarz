@@ -1308,6 +1308,23 @@ func shots_v4(g: String) -> void:
 		await _snap("77_clothes_wall")
 		await _shop_view("clothes", Vector3(1.5, 0.2, -6.0), -0.35, -0.12)
 		await _snap("78_clothes_back")
+		await _shop_view("phone", Vector3(0, 0.2, -0.8), 0.0, -0.12)
+		await _snap("79_phone_fp")
+		await _shop_view("phone", Vector3(1.5, 0.2, -2.0), 0.7, -0.15)
+		await _snap("80_phone_cabinets")
+		await _shop_view("phone", Vector3(-1.0, 0.2, -2.2), -0.6, -0.12)
+		await _snap("81_phone_slatwall")
+		for e in m.city.small_shops:
+			if e["id"] == "sangak":
+				var sn: Node3D = e["node"]
+				var o: Node3D = sn.get_node_or_null("SangakOven")
+				ok("sangak shop has the Blender oven", o != null)
+				if o != null:
+					var p: Vector3 = sn.to_global(o.position + Vector3(1.2, 0.2, 3.2))
+					var f: Vector3 = sn.global_transform.basis * Vector3(-0.35, 0, -1)
+					await _view(p, atan2(f.x, f.z), -0.12, true)
+					await _snap("82_sangak_oven")
+				break
 		return
 	# 1. HUD on the street
 	m.player.teleport(Vector3(-30.0, City.SLAB + 0.1, 9.0), 0)
