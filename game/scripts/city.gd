@@ -500,6 +500,7 @@ func _small_shop(n: Node3D, shop: Array, w: float, d: float, gh: float, ext: Mat
 	_counter(n, cpos, clen, cmat, "s:" + sid, {}, str(ShopCatalog.PROMPT.get(cat, "خرید")))
 	(shopkeepers.back() as Humanoid).set_lod(28.0)
 	_small_interior(n, sid, cat, shop, w, depth, cpos, clen)
+	_back_wall_display(n, cat, accent, w, depth)
 	small_shops.append({"id": sid, "cat": cat, "title": shop[1], "node": n})
 
 func _small_interior(n: Node3D, sid: String, cat: String, shop: Array, w: float, depth: float, cpos: Vector3, clen: float) -> void:
@@ -613,6 +614,53 @@ func _small_interior(n: Node3D, sid: String, cat: String, shop: Array, w: float,
 			var fb := Vector3(-w / 2.0 + 1.0, 0, -depth + 1.0)
 			Mat.box(n, Vector3(1.2, 2.2, 0.05), fb + Vector3(0.6, 1.1, 0.6), Mat.col(Color(0.5, 0.1, 0.15), 0.95))
 			Mat.label3d(n, "اتاق پرو", fb + Vector3(0.6, 2.35, 0.64), 22, Color(1, 0.9, 0.7), 0, 2)
+
+## Two lit wall shelves on the back wall, stocked for the shop's trade (fills the view from the door).
+func _back_wall_display(n: Node3D, cat: String, accent: Color, w: float, depth: float) -> void:
+	if cat in ["grocery", "pharmacy"]:
+		return      # these already have a floor-standing shelf on the back wall
+	if cat in ["food", "cafe", "bank", "tech"]:
+		# posters / price boards instead of shelves
+		for k in 2:
+			var px: float = -w / 2.0 + 1.4 + k * 1.6
+			Mat.box(n, Vector3(1.1, 0.8, 0.03), Vector3(px, 2.1, -depth + 0.29), Mat.col(Color(0.12, 0.1, 0.1), 0.5))
+			Mat.box(n, Vector3(0.98, 0.68, 0.01), Vector3(px, 2.1, -depth + 0.31), Mat.col(accent.lightened(0.25 + k * 0.2), 0.6, 0, accent.lightened(0.3), 0.25))
+		return
+	var sx0: float = -w / 2.0 + 0.6
+	var sx1: float = w / 2.0 - 0.6
+	var board := Mat.col(Color(0.85, 0.78, 0.65) if cat != "pharmacy" else Color(0.96, 0.96, 0.97), 0.5)
+	var items := []
+	var cols := []
+	for lv in 2:
+		var y := 1.65 + lv * 0.55
+		Mat.box(n, Vector3(sx1 - sx0, 0.04, 0.32), Vector3((sx0 + sx1) / 2.0, y, -depth + 0.42), board)
+		Mat.box(n, Vector3(sx1 - sx0, 0.03, 0.02), Vector3((sx0 + sx1) / 2.0, y - 0.04, -depth + 0.27), Mat.col(Color(1, 0.95, 0.8), 0.3, 0, Color(1, 0.9, 0.7), 1.5))
+		var x := sx0 + 0.15
+		while x < sx1 - 0.15:
+			var c: Color
+			var sz := Vector3(0.12, 0.22, 0.16)
+			match cat:
+				"bakery":
+					sz = Vector3(0.32, 0.03, 0.26)
+					c = Color(0.78, 0.55, 0.3).lightened(rng.randf_range(-0.1, 0.1))
+				"clothes":
+					sz = Vector3(0.3, 0.18, 0.25)
+					c = [Color("#bf1f1f"), Color("#f2f2f2"), Color("#1a1a1a"), Color("#33528c"), Color("#a08a60")][rng.randi() % 5]
+				"barber":
+					sz = Vector3(0.07, 0.2, 0.07)
+					c = [Color(0.2, 0.5, 0.8), Color(0.9, 0.9, 0.95), Color(0.15, 0.15, 0.15), Color(0.85, 0.65, 0.2)][rng.randi() % 4]
+				"pharmacy":
+					sz = Vector3(0.12, 0.08, 0.16)
+					c = [Color(0.95, 0.95, 0.97), Color(0.2, 0.6, 0.35), Color(0.3, 0.55, 0.85), Color(0.9, 0.3, 0.3)][rng.randi() % 4]
+				_:
+					c = [accent, accent.lightened(0.4), Color(0.95, 0.95, 0.9), Color(0.9, 0.45, 0.1), Color(0.2, 0.55, 0.85)][rng.randi() % 5]
+			var t := Transform3D(Basis().scaled(sz / 0.2), Vector3(x, y + 0.02 + sz.y / 2.0, -depth + 0.42))
+			items.append(n.global_transform * t)
+			cols.append(c)
+			x += sz.x + 0.05
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.2, 0.2, 0.2)
+	Mat.multimesh(self, bm, items, cols, Mat.col(Color.WHITE, 0.6))
 
 ## A wall TV showing the menu: each dish with its price, the way Tehran fast-food shops do it.
 func _menu_tv(n: Node3D, pos: Vector3, its: Array, title: String) -> void:
