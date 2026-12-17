@@ -634,6 +634,9 @@ func _update_controls() -> void:
 	var near := _nearest_car()
 	hud.set_button("jump", not in_car)
 	hud.set_button("run", not in_car)
+	# v0.5 fix: camera button and the bag/status icons were hidden once by a sheet and never came back
+	hud.set_button("cam", true)
+	hud.set_side_buttons(not in_car)
 	if Input.is_action_just_pressed("run_toggle") and not in_car and not GameState.ui_blocking:
 		player.set_sprint(not player.sprint)
 		if player.sprint and GameState.energy < 3.0:

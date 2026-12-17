@@ -452,6 +452,13 @@ func set_button(name: String, visible_: bool, text := "") -> void:
 			l.text = text
 			_place_caption(name)
 
+## Per-frame: bag + status icons (top-left) follow the same rules as the touch buttons.
+func set_side_buttons(on: bool) -> void:
+	var v: bool = on and not GameState.ui_blocking and not phone_panel.visible and main_menu == null and creation_panel == null and splash == null
+	for c in side_btns.values():
+		if c.visible != v:
+			c.visible = v
+
 func _layout() -> void:
 	var vs := get_viewport().get_visible_rect().size
 	chip.position = Vector2(vs.x - 316, 12)
