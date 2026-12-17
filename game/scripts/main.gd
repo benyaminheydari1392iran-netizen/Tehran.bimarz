@@ -979,6 +979,20 @@ func _buy_haircut(it: Dictionary) -> void:
 	hud.show_toast("مبارک باشه! " + it.name)
 	save_now(false)
 
+## v0.5 clothes shop: take garments off a rail, try them on in the fitting room mirror, then pay.
+func try_on_rack(slot: String) -> void:
+	if city.points.has("fitting"):
+		player.teleport(city.points["fitting"], city.points["fitting_yaw"])
+	hud.open_wardrobe("shop", "اتاق پرو — پوشاک آریا", _on_wardrobe_done)
+	var d = hud.menu_panel
+	if d is Dresser:
+		var ok_slot := false
+		for t in d._tab_defs():
+			if t[0] == slot:
+				ok_slot = true
+		d._select_tab(slot if ok_slot else "top")
+	_tip_once("fitting", "از رگال برداشتی و رفتی اتاق پرو. لباس‌ها را امتحان کن؛ فقط چیزهایی که نداری پول دارند.")
+
 func _on_wardrobe_done(look: Dictionary, cost: int, d) -> void:
 	if cost > 0:
 		if not GameState.pay(cost, "خرید لباس"):

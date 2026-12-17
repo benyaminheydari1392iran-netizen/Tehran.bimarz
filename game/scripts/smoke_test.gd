@@ -27,7 +27,7 @@ func run(main_node, args: Array) -> void:
 			v3g = str(a)
 	var v4g := ""
 	for a in args:
-		if str(a).begins_with("v4"):
+		if str(a).begins_with("v4") or str(a) == "v5":
 			v4g = str(a)
 	if "netclient" in args:
 		await net_client(args)
@@ -1076,7 +1076,82 @@ func smoke_v5() -> void:
 	await wait(0.3)
 	var its := ShopCatalog.barber_items(str(GameState.appearance.get("gender", "m")))
 	m._buy_haircut(its[3])
+	var rack: Prop = null
+	for pr in m.city.props:
+		if is_instance_valid(pr) and pr.kind == "clothes_rack" and str(pr.state.get("slot", "")) == "bottom":
+			rack = pr
+	ok("v5 clothes rails labelled by garment", rack != null)
+	if rack:
+		rack.do_action("rack", m)
+		await wait(0.4)
+		ok("v5 rail -> fitting room opens that section", m.hud.menu_panel is Dresser and m.hud.menu_panel.tab == "bottom" and m.player.global_position.distance_to(m.city.points["fitting"]) < 1.0)
+		m.hud.close_menu()
 	ok("v5 barber changes the haircut", str(GameState.appearance.get("hair", "")) == str(its[3].id).substr(5), str(GameState.appearance.get("hair", "")))
+	m.hud.close_menu()
+
+func _v5_find(cat: String) -> Node3D:
+	for sh in m.city.small_shops:
+		if sh.cat == cat:
+			return sh.node
+	return null
+
+## Stand at local point lp of node n, looking toward local point look.
+func _v5_view(n: Node3D, lp: Vector3, look: Vector3, pitch := -0.08) -> void:
+	var p: Vector3 = n.global_transform * lp
+	var q: Vector3 = n.global_transform * look
+	var dir := q - p
+	m.player.teleport(p + Vector3(0, 0.1, 0), atan2(dir.x, dir.z))
+	m.player.yaw = atan2(dir.x, dir.z) + PI
+	m.player.pitch = pitch
+	await wait(1.0)
+
+func _v5_shots() -> void:
+	GameState.minutes = 17 * 60
+	var f := _v5_find("food")
+	if f:
+		await _v5_view(f, Vector3(0, 0, 9.0), Vector3(0, 2.0, 0), 0.05)
+		await _snap("50_shop_street")
+		await _v5_view(f, Vector3(0.0, 0, -1.0), Vector3(2.0, 1.6, -7.0))
+		await _snap("51_food_inside_tv")
+		m._serve_eat_in("koobideh")
+		m.hud.close_menu()
+		var chair: Prop = null
+		for c in f.get_children():
+			if c is Prop and c.kind == "chair":
+				chair = c
+				break
+		if chair:
+			m.eat_at_table(chair)
+			await wait(1.2)
+			m.player.first_person = false
+			await _snap("52_eat_at_table")
+			await wait(3.5)
+			m.player.stand_up()
+	for k in [["cafe", "53_cafe"], ["bakery", "54_bakery"], ["pharmacy", "55_pharmacy"], ["barber", "56_barber"], ["clothes", "57_clothes"], ["bank", "58_bank"]]:
+		var n := _v5_find(k[0])
+		if n:
+			await _v5_view(n, Vector3(0.0, 0, -0.8), Vector3(0.5, 1.4, -6.0))
+			await _snap(k[1])
+	var bike: Car = null
+	for c in m.cars:
+		if c.v3_id == "motor":
+			bike = c
+	if bike:
+		m.player.teleport(bike.door_world_pos() + Vector3(0, 0.3, 0))
+		await wait(0.3)
+		m._enter_car(bike)
+		await wait(1.5)
+		m.player.yaw = 0.9
+		await wait(0.8)
+		await _snap("59_bike_rider")
+	# shop sheet for a small shop
+	m._interact_small("kababi")
+	await wait(0.5)
+	await _snap("60_sheet_kababi")
+	m.hud.close_menu()
+	m._buy_small({"id": "joojeh", "name": "جوجه‌کباب", "price": 32000, "food": 70, "eatin": true}, "kababi")
+	await wait(0.5)
+	await _snap("61_here_or_takeaway")
 	m.hud.close_menu()
 
 func smoke_online_local() -> void:
@@ -1164,6 +1239,9 @@ func shots_v4(g: String) -> void:
 	m.hud.tip_panel.visible = false
 	if g == "v4ui":
 		await _v4_ui()
+		return
+	if g == "v5":
+		await _v5_shots()
 		return
 	# 1. HUD on the street
 	m.player.teleport(Vector3(-30.0, City.SLAB + 0.1, 9.0), 0)

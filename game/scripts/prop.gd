@@ -114,6 +114,7 @@ func _build() -> void:
 		"kiosk": _b_kiosk()
 		"chair": _b_chair()
 		"barber_chair": _b_barber_chair()
+		"clothes_rack": radius = 1.3
 	_after_build()
 
 func _collider_size() -> Vector3:
@@ -542,6 +543,8 @@ func actions(main) -> Array:
 			return [["sit", "نشستن"]]
 		"barber_chair":
 			return [["barber", "نشستن روی صندلی آرایشگاه"]]
+		"clothes_rack":
+			return [["rack", "برداشتن از رگال «" + str(state.get("label", "")) + "» و پرو"]]
 	return []
 
 func do_action(id: String, main) -> void:
@@ -630,6 +633,8 @@ func do_action(id: String, main) -> void:
 				main.sit_on(self)
 		"barber_chair":
 			main.open_barber(self)
+		"clothes_rack":
+			main.try_on_rack(str(state.get("slot", "top")))
 		"sofa", "bed":
 			if id == "sit":
 				main.sit_on(self)

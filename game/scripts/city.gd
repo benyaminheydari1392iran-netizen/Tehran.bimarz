@@ -934,6 +934,17 @@ func _int_clothes(n: Node3D, W: float, D: float) -> void:
 			Mat.box(n, Vector3(0.04, 1.65, 0.04), Vector3(cx - 1.5, 0.82, z), rail_m)
 			Mat.box(n, Vector3(0.04, 1.65, 0.04), Vector3(cx + 1.5, 0.82, z), rail_m)
 			Mat.add_box_collider(n, Vector3(3.0, 1.6, 0.6), Vector3(cx, 0.8, z))
+			# v0.5: every rail holds one kind of garment; pick from it and try it on at the mirror
+			var slots := [["top", "بالاتنه"], ["jacket", "کت و مانتو"], ["bottom", "شلوار و دامن"], ["shoes", "کفش"], ["hat", "کلاه"], ["headwear", "روسری و شال"]]
+			var si: int = (r * 2 + int(sx > 0)) % slots.size()
+			var rk := Prop.create("clothes_rack", n, Vector3(cx, 0, z + 0.75), 0.0)
+			rk.state["slot"] = slots[si][0]
+			rk.state["label"] = slots[si][1]
+			props.append(rk)
+			var tag := Mat.box(n, Vector3(1.1, 0.3, 0.03), Vector3(cx, 2.05, z), Mat.col(Color(0.1, 0.08, 0.08), 0.5))
+			tag.name = "RackTag"
+			Mat.label3d(n, slots[si][1], Vector3(cx, 2.05, z + 0.025), 26, Color(0.95, 0.8, 0.4), 0, 2)
+			Mat.label3d(n, slots[si][1], Vector3(cx, 2.05, z - 0.025), 26, Color(0.95, 0.8, 0.4), PI, 2)
 			for k in 14:
 				shirts.append(n.global_transform * Transform3D(Basis(Vector3.UP, PI / 2), Vector3(cx - 1.35 + k * 0.205, 1.25, z)))
 				sc.append(pal[(k / 3 + r * 2 + int(sx + 1)) % pal.size()])
@@ -975,8 +986,13 @@ func _int_clothes(n: Node3D, W: float, D: float) -> void:
 		mq.skin_mat.vertex_color_use_as_albedo = false
 		mq.set_process(false)
 		Mat.cyl(n, 0.4, 0.4, 0.2, Vector3(sx * (W / 2.0 - 2.5), 0.15, -0.9), Mat.col(Color(0.2, 0.2, 0.2), 0.3))
-	# mirror
-	Mat.box(n, Vector3(1.2, 2.2, 0.04), Vector3(W / 2.0 - 0.35, 1.4, -D + 2.0), Mat.col(Color(0.85, 0.9, 0.95), 0.02, 1.0))
+	# fitting room: mirror inside a curtained booth
+	Mat.box(n, Vector3(0.04, 2.2, 1.2), Vector3(W / 2.0 - 0.35, 1.4, -D + 2.0), Mat.col(Color(0.85, 0.9, 0.95), 0.02, 1.0))
+	Mat.box(n, Vector3(1.6, 2.4, 0.05), Vector3(W / 2.0 - 1.15, 1.2, -D + 2.85), Mat.col(Color(0.5, 0.1, 0.15), 0.95))
+	Mat.box(n, Vector3(1.6, 2.4, 0.05), Vector3(W / 2.0 - 1.15, 1.2, -D + 1.15), Mat.col(Color(0.5, 0.1, 0.15), 0.95))
+	Mat.label3d(n, "اتاق پرو", Vector3(W / 2.0 - 1.15, 2.55, -D + 2.9), 28, Color(1, 0.9, 0.7), 0, 2)
+	points["fitting"] = n.to_global(Vector3(W / 2.0 - 1.3, 0.05, -D + 2.0))
+	points["fitting_yaw"] = n.global_rotation.y - PI / 2
 	_counter(n, Vector3(-W / 2.0 + 2.0, 0, -D + 2.0), 2.4, Mat.col(Color(0.12, 0.1, 0.1), 0.4), "clothes",
 		_look(2, 1, Color(0.1, 0.1, 0.1), Color(0.3, 0.3, 0.32), 1), "خرید لباس")
 
