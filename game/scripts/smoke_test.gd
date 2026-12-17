@@ -63,6 +63,7 @@ func smoke_part2() -> void:
 	GameState.money = 3000000
 	await wait(1.0)
 	await smoke_v3()
+	await smoke_v5()
 	await smoke_online_local()
 	_summary()
 
@@ -185,7 +186,12 @@ func smoke(part1 := false) -> void:
 	var fal0 := GameState.count("falafel")
 	m._buy(m.SHOP_ITEMS["restaurant"][4], "restaurant")
 	m._buy(m.SHOP_ITEMS["restaurant"][0], "restaurant")
-	ok("restaurant buy: takeaway to bag + eat in", GameState.money == 50000 - 12000 - 35000 and GameState.count("falafel") == fal0 + 1 and GameState.hunger > 80.0, str(GameState.money))
+	m._serve_eat_in("koobideh")      # v0.5: «here or takeaway?» -> here: tray in hand
+	m.hud.close_menu()
+	ok("restaurant buy: takeaway to bag + eat-in tray in hand", GameState.money == 50000 - 12000 - 35000 and GameState.count("falafel") == fal0 + 1 and GameState.held == "koobideh", str(GameState.money))
+	m.use_held()
+	await wait(1.3)
+	ok("eat-in dish can also be eaten standing", GameState.hunger > 80.0 and GameState.held == "", "hunger=%.0f" % GameState.hunger)
 	GameState.money = 300000
 	m._buy(m.SHOP_ITEMS["phone"][0], "phone")
 	ok("phone shop: smartphone bought", GameState.phone_model == "smart")
@@ -1007,6 +1013,72 @@ func _v3e() -> void:
 
 
 # ---------------------------------------------------------------- online (experimental)
+## v0.5: motorbike rider visible, walk-in small shops, eat-in at a table, barber.
+func smoke_v5() -> void:
+	var bike: Car = null
+	for c in m.cars:
+		if c.v3_id == "motor":
+			bike = c
+	ok("v5 motorbike has no doors", bike != null and bike.is_bike and bike.doors.is_empty())
+	if bike:
+		m.player.teleport(bike.door_world_pos("door_l") + Vector3(0, 0.3, 0))
+		await wait(0.3)
+		m._enter_car(bike)
+		await wait(1.0)
+		var on: bool = m.player.vehicle == bike
+		ok("v5 rider visible and seated on the bike", on and m.player.model.visible and m.player.model.driving and m.player.model.global_position.distance_to(bike.global_position) < 1.2,
+			str(m.player.model.global_position) + " bike " + str(bike.global_position))
+		m._exit_car()
+		await wait(0.8)
+		ok("v5 off the bike, rider standing", m.player.vehicle == null and m.player.model.visible and not m.player.model.driving)
+	# walk-in shops
+	var cats := {}
+	for sh in m.city.small_shops:
+		cats[sh.cat] = int(cats.get(sh.cat, 0)) + 1
+	ok("v5 walk-in small shops across the city", m.city.small_shops.size() >= 12 and cats.size() >= 6, str(m.city.small_shops.size()) + " " + str(cats))
+	# every walk-in shop menu opens with goods (or its own screen)
+	var bad := []
+	for sh in m.city.small_shops:
+		if sh.cat in ["clothes", "bank", "barber"]:
+			continue
+		if ShopCatalog.items(sh.id).is_empty():
+			bad.append(sh.id)
+	ok("v5 every walk-in shop sells something", bad.is_empty(), str(bad))
+	# eat-in: buy a kebab, choose «here», sit at a chair, eat
+	GameState.hunger = 10.0
+	var cash0 := GameState.money
+	m._buy_small({"id": "koobideh", "name": "چلوکباب کوبیده", "price": 35000, "food": 75, "eatin": true}, "kababi")
+	await wait(0.3)
+	m._serve_eat_in("koobideh")
+	m.hud.close_menu()
+	await wait(0.3)
+	ok("v5 eat-in tray in hand", GameState.held == "koobideh" and GameState.money < cash0)
+	var chair: Prop = null
+	for pr in m.city.props:
+		if is_instance_valid(pr) and pr.kind == "chair" and pr.get_child_count() > 0:
+			chair = pr
+			break
+	ok("v5 chairs exist", chair != null)
+	if chair:
+		var acts: Array = chair.actions(m)
+		ok("v5 chair offers «sit and eat»", acts.size() > 0 and acts[0][0] == "eat_here", str(acts))
+		var f0: float = GameState.hunger
+		m.eat_at_table(chair)
+		await wait(4.5)
+		ok("v5 ate seated at the table", GameState.hunger > f0 + 60.0 and GameState.held == "" and m.player.sit_prop == chair, "hunger %f -> %f" % [f0, GameState.hunger])
+		m.player.stand_up()
+	# takeaway goes to the bag
+	var n0 := GameState.count("falafel")
+	m._serve_takeaway("falafel")
+	ok("v5 takeaway into the bag", GameState.count("falafel") == n0 + 1)
+	# barber
+	m.open_barber(null, "آرایشگاه")
+	await wait(0.3)
+	var its := ShopCatalog.barber_items(str(GameState.appearance.get("gender", "m")))
+	m._buy_haircut(its[3])
+	ok("v5 barber changes the haircut", str(GameState.appearance.get("hair", "")) == str(its[3].id).substr(5), str(GameState.appearance.get("hair", "")))
+	m.hud.close_menu()
+
 func smoke_online_local() -> void:
 	ok("offline by default (no network peer)", not Network.is_active() and m.remote.is_empty())
 	Network.connect_to("ws://127.0.0.1:7999", "تست", GameState.appearance)

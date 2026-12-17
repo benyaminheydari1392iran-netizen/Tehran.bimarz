@@ -47,6 +47,7 @@ var started := false
 var cash := 0                  # paper money in the wallet (gun seller and kiosks take cash only)
 var inventory := {}            # item id -> count (Items.DEFS)
 var held := ""                 # item id in the right hand ("" = empty hand)
+var eat_in := ""               # v0.5: dish bought to eat inside (tray in hand until seated)
 var ammo := {}                 # weapon id -> spare rounds
 var mag := {}                  # weapon id -> rounds in the magazine
 var wanted := 0                # police stars 0..3

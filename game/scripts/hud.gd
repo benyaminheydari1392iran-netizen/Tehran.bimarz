@@ -1280,7 +1280,7 @@ func close_quiz() -> void:
 	GameState.ui_blocking = menu_panel != null or creation_panel != null or main_menu != null
 
 # ------------------------------------------------------------ dialogs
-func confirm(text: String, yes_text: String, on_yes: Callable, no_text := "نه") -> void:
+func confirm(text: String, yes_text: String, on_yes: Callable, no_text := "نه", on_no := Callable()) -> void:
 	close_menu()
 	GameState.ui_blocking = true
 	var holder := Control.new()
@@ -1307,7 +1307,7 @@ func confirm(text: String, yes_text: String, on_yes: Callable, no_text := "نه"
 	by.custom_minimum_size = Vector2(220, 64)
 	h.add_child(by)
 	if no_text != "":
-		var bn := UiKit.btn(no_text, close_menu, 26, "outline")
+		var bn := UiKit.btn(no_text, func(): close_menu(); if on_no.is_valid(): on_no.call(), 26, "outline")
 		bn.custom_minimum_size = Vector2(160, 64)
 		h.add_child(bn)
 

@@ -112,6 +112,8 @@ func _build() -> void:
 		"gun_dealer": _b_gun_dealer()
 		"target": _b_target()
 		"kiosk": _b_kiosk()
+		"chair": _b_chair()
+		"barber_chair": _b_barber_chair()
 	_after_build()
 
 func _collider_size() -> Vector3:
@@ -373,6 +375,31 @@ func _b_bed() -> void:
 	Mat.box(self, Vector3(1.0, 0.7, 0.06), Vector3(0, 0.5, -1.0), Mat.tex("wood_floor", Color(0.45, 0.3, 0.2), 1.0))
 	seat_pos = Vector3(0.75, 0, 0)
 
+## v0.5: café/restaurant chair (faces +Z; the table is in front of it).
+func _b_chair() -> void:
+	radius = 1.1
+	var wood := Mat.tex("wood_floor", Color(0.5, 0.32, 0.2), 1.0, 0.6)
+	Mat.box(self, Vector3(0.45, 0.05, 0.45), Vector3(0, 0.46, 0), wood)
+	for sx in [-0.19, 0.19]:
+		for sz in [-0.19, 0.19]:
+			Mat.box(self, Vector3(0.04, 0.46, 0.04), Vector3(sx, 0.23, sz), wood)
+	Mat.box(self, Vector3(0.45, 0.45, 0.04), Vector3(0, 0.7, -0.21), wood)
+	seat_pos = Vector3(0, 0, 0.05)
+
+func _b_barber_chair() -> void:
+	radius = 1.3
+	var red := Mat.col(Color(0.55, 0.08, 0.08), 0.4, 0.1)
+	var chrome := Mat.col(Color(0.8, 0.8, 0.82), 0.2, 0.9)
+	Mat.cyl(self, 0.25, 0.3, 0.06, Vector3(0, 0.03, 0), chrome)
+	Mat.cyl(self, 0.06, 0.06, 0.4, Vector3(0, 0.25, 0), chrome)
+	Mat.box(self, Vector3(0.55, 0.12, 0.55), Vector3(0, 0.5, 0), red)
+	Mat.box(self, Vector3(0.55, 0.65, 0.1), Vector3(0, 0.85, -0.25), red)
+	for sx in [-1.0, 1.0]:
+		Mat.box(self, Vector3(0.07, 0.06, 0.45), Vector3(sx * 0.3, 0.7, 0), chrome)
+	Mat.box(self, Vector3(0.4, 0.04, 0.2), Vector3(0, 0.2, 0.35), chrome)
+	Mat.add_box_collider(self, Vector3(0.6, 0.6, 0.6), Vector3(0, 0.3, 0))
+	seat_pos = Vector3(0, 0.08, 0.05)
+
 func _b_atm() -> void:
 	Mat.box(self, Vector3(0.8, 1.7, 0.6), Vector3(0, 0.85, 0), Mat.col(Color(0.08, 0.25, 0.55), 0.4, 0.4), true)
 	Mat.box(self, Vector3(0.5, 0.35, 0.02), Vector3(0, 1.25, 0.31), Mat.col(Color(0.1, 0.4, 0.3), 0.2, 0, Color(0.3, 1.0, 0.6), 1.2))
@@ -507,6 +534,14 @@ func actions(main) -> Array:
 			return [["guns", "حرف زدن با فروشنده"]]
 		"kiosk":
 			return [["kiosk", "خرید از دکه"]]
+		"chair":
+			if GameState.held != "" and Items.def(GameState.held).has("dish"):
+				return [["eat_here", "نشستن و خوردن " + Items.name_fa(GameState.held)], ["sit", "فقط نشستن"]]
+			if GameState.held != "" and Items.is_consumable(GameState.held) and str(Items.def(GameState.held).get("kind", "")) != "med":
+				return [["eat_here", "نشستن و خوردن " + Items.name_fa(GameState.held)], ["sit", "فقط نشستن"]]
+			return [["sit", "نشستن"]]
+		"barber_chair":
+			return [["barber", "نشستن روی صندلی آرایشگاه"]]
 	return []
 
 func do_action(id: String, main) -> void:
@@ -588,6 +623,13 @@ func do_action(id: String, main) -> void:
 			if link:
 				link.set_tv(true)
 			main.open_console_game(self)
+		"chair":
+			if id == "eat_here":
+				main.eat_at_table(self)
+			else:
+				main.sit_on(self)
+		"barber_chair":
+			main.open_barber(self)
 		"sofa", "bed":
 			if id == "sit":
 				main.sit_on(self)

@@ -73,10 +73,10 @@ const SHOP_ITEMS := {
 		{"id": "painkiller", "name": "قرص مسکن", "price": 4000, "desc": "+۱۵ سلامتی"},
 	],
 	"restaurant": [
-		{"id": "koobideh", "name": "چلوکباب کوبیده", "price": 35000, "food": 75, "desc": "همین‌جا می‌خوری"},
-		{"id": "joojeh", "name": "جوجه‌کباب", "price": 32000, "food": 70, "desc": "همین‌جا می‌خوری"},
-		{"id": "ghormeh", "name": "قورمه‌سبزی", "price": 28000, "food": 65, "desc": "همین‌جا می‌خوری"},
-		{"id": "chai", "name": "چای و قند", "price": 3000, "drink": 25, "energy": 10, "desc": "+انرژی"},
+		{"id": "koobideh", "name": "چلوکباب کوبیده", "price": 35000, "food": 75, "desc": "اینجا سر میز یا بیرون‌بر"},
+		{"id": "joojeh", "name": "جوجه‌کباب", "price": 32000, "food": 70, "desc": "اینجا سر میز یا بیرون‌بر"},
+		{"id": "ghormeh", "name": "قورمه‌سبزی", "price": 28000, "food": 65, "desc": "اینجا سر میز یا بیرون‌بر"},
+		{"id": "chai", "name": "چای و قند", "price": 3000, "drink": 25, "energy": 10, "desc": "+انرژی؛ سر میز بنوش"},
 		{"id": "falafel", "name": "ساندویچ فلافل (بیرون‌بر)", "price": 12000, "food": 35, "desc": "در کیف"},
 		{"id": "doogh", "name": "دوغ (بیرون‌بر)", "price": 5000, "food": 6, "drink": 40, "desc": "در کیف"},
 	],
@@ -661,7 +661,11 @@ func _update_controls() -> void:
 	if label != "":
 		var icons := {"supermarket": "cart", "clothes": "shirt", "restaurant": "eat", "phone": "phone",
 			"hospital": "plus", "hostel": "bed", "hostel_bed": "bed", "bench": "bed", "school": "chat"}
-		hud.set_icon("interact", str(icons.get(str(current_zone.get_meta("shop")), "hand")))
+		var skind := str(current_zone.get_meta("shop"))
+		if skind.begins_with("s:"):
+			hud.set_icon("interact", str(ShopCatalog.ICON.get(ShopCatalog.cat(skind.substr(2)), "hand")))
+		else:
+			hud.set_icon("interact", str(icons.get(skind, "hand")))
 	if label != "" and Input.is_action_just_pressed("interact") and not GameState.ui_blocking:
 		_interact(str(current_zone.get_meta("shop")))
 
@@ -699,8 +703,12 @@ func _enter_car(c: Car) -> void:
 	player.enter_vehicle(c)
 	_car_anim = false
 	c.swing_door("door_l", false, 0.3)
-	_tip_once("car", "پشت فرمان نشستی!\nجوی‌استیک: بالا = گاز، پایین = ترمز/دنده‌عقب، چپ و راست = فرمان.\nدکمه «ترمزدستی» و «پیاده شو» سمت راست است. دکمه «دوربین» نمای داخل ماشین را نشان می‌دهد.")
-	_tip_once("car_door", "در ماشین را باز کردی و نشستی. برای پیاده شدن هم در باز می‌شود؛ مراقب ماشین‌های عبوری باش.")
+	if c.is_bike:
+		_tip_once("bike", "سوار موتور شدی!\nجوی‌استیک: بالا = گاز، پایین = ترمز، چپ و راست = فرمان. «پیاده شو» سمت راست است.")
+	else:
+		_tip_once("car", "پشت فرمان نشستی!\nجوی‌استیک: بالا = گاز، پایین = ترمز/دنده‌عقب، چپ و راست = فرمان.\nدکمه «ترمزدستی» و «پیاده شو» سمت راست است. دکمه «دوربین» نمای داخل ماشین را نشان می‌دهد.")
+	if not c.is_bike:
+		_tip_once("car_door", "در ماشین را باز کردی و نشستی. برای پیاده شدن هم در باز می‌شود؛ مراقب ماشین‌های عبوری باش.")
 	if not GameState.has_license and not c.is_school_car and not _no_license_warned:
 		_no_license_warned = true
 		hud.show_toast("هنوز گواهینامه نداری! فعلاً پلیسی نیست، ولی برای کار در اسنپ گواهینامه لازم است.")
@@ -762,6 +770,10 @@ func _on_enter_building(b: String) -> void:
 		"hostel": "مسافرخانه: با پرداخت کرایه یک شب، اینجا بخواب و صبح همین‌جا بیدار شو.",
 		"bus": "",
 	}
+	if b.begins_with("s:"):
+		var c := ShopCatalog.cat(b.substr(2))
+		_tip_once("enter_cat_" + c, _small_title(b.substr(2)) + ": " + str(ShopCatalog.HINT.get(c, "")))
+		return
 	if tips.get(b, "") != "":
 		_tip_once("enter_" + b, tips[b])
 
@@ -773,6 +785,9 @@ func _tip_once(key: String, text: String) -> void:
 
 # ------------------------------------------------------------ interactions
 func _interact(kind: String) -> void:
+	if kind.begins_with("s:"):
+		_interact_small(kind.substr(2))
+		return
 	match kind:
 		"clothes":
 			hud.open_wardrobe("shop", "پوشاک آریا", _on_wardrobe_done)
@@ -794,6 +809,13 @@ func _interact(kind: String) -> void:
 			_ask_sleep("bus")
 
 func _buy(it: Dictionary, kind: String) -> void:
+	if kind == "restaurant" and str(it.id) in ["koobideh", "joojeh", "ghormeh", "chai"]:
+		var it2 := it.duplicate()
+		if it2.id == "chai":
+			it2.id = "tea"
+		it2["eatin"] = true
+		_buy_small(it2, "kababi_main")
+		return
 	if kind == "phone" and it.id == "smart" and GameState.phone_model == "smart":
 		hud.show_toast("این گوشی را داری!")
 		return
@@ -850,6 +872,111 @@ func _buy(it: Dictionary, kind: String) -> void:
 	hud.close_menu()
 	if kind != "hostel" and kind != "hospital":
 		hud.open_menu(_shop_title(kind), "", SHOP_ITEMS[kind], _buy.bind(kind))
+	save_now(false)
+
+# ------------------------------------------------------------ v0.5 walk-in small shops
+func _small_title(sid: String) -> String:
+	for sh in City.CHENAR_SHOPS:
+		if sh[0] == sid:
+			return str(sh[1])
+	return "کبابی حاج‌علی" if sid == "kababi_main" else ""
+
+func _interact_small(sid: String) -> void:
+	var c := ShopCatalog.cat(sid)
+	var title := _small_title(sid)
+	match c:
+		"clothes":
+			hud.open_wardrobe("shop", title, _on_wardrobe_done)
+		"bank":
+			hud.open_atm()
+		"barber":
+			open_barber(null, title)
+		_:
+			hud.open_menu(title, "فروشنده: " + str(ShopCatalog.GREET.get(c, "")), ShopCatalog.items(sid), _buy_small.bind(sid))
+
+## Buys from a small shop. Eat-in food asks: eat here (tray in hand, sit at a table) or takeaway (bag).
+func _buy_small(it: Dictionary, sid: String) -> void:
+	var c := ShopCatalog.cat(sid)
+	if c == "tech":
+		_buy(it, "phone")
+		return
+	if not GameState.pay(int(it.price), it.name):
+		return
+	log_tx("خرید " + it.name + "  -" + GameState.fa_money(int(it.price)))
+	var id := str(it.id)
+	hud.close_menu()
+	if it.get("eatin", false):
+		hud.confirm(it.name + "\nاینجا می‌خوری یا می‌بری؟", "اینجا می‌خورم",
+			func(): _serve_eat_in(id),
+			"بیرون‌بر", func(): _serve_takeaway(id))
+	else:
+		GameState.give(id)
+		hud.show_toast(it.name + " در کیفت گذاشته شد.")
+		hud.open_menu(_small_title(sid), "", ShopCatalog.items(sid), _buy_small.bind(sid))
+	save_now(false)
+
+func _serve_eat_in(id: String) -> void:
+	GameState.give(id)
+	hold_item(id)
+	GameState.eat_in = id
+	hud.show_toast(Items.name_fa(id) + " دستت است. برو سر یکی از میزها بنشین.")
+	_tip_once("eat_in", "غذا دستت است. نزدیک یک صندلی برو و «نشستن و خوردن» را بزن.\nنشسته خوردن سیری و انرژی بیشتری می‌دهد.")
+
+func _serve_takeaway(id: String) -> void:
+	GameState.give(id)
+	hud.show_toast("بیرون‌بر: " + Items.name_fa(id) + " در کیفت گذاشته شد.")
+
+## Sit on a café/restaurant chair and eat what is in hand; the dish is put on the table.
+func eat_at_table(pr: Prop) -> void:
+	var id := GameState.held
+	if id == "" or _eating:
+		return
+	GameState.held = ""
+	player.drop_held(false)
+	var yaw: float = pr.global_rotation.y
+	player.sit(pr, pr.to_global(pr.seat_pos) + Vector3(0, 0.05, 0), yaw)
+	var dish := Items.make(id)
+	dish.scale = Vector3.ONE * 1.3
+	get_tree().current_scene.add_child(dish)
+	dish.global_position = pr.to_global(Vector3(0, 0.8, 0.5))
+	dish.global_rotation = Vector3(0, yaw + PI, 0)
+	dish.name = "TableDish"
+	_eating = true
+	for i in 3:
+		player.model.set_arm_pose("eat", true, 0.2)
+		await get_tree().create_timer(0.8).timeout
+		player.model.set_arm_pose("", false, 0.25)
+		await get_tree().create_timer(0.4).timeout
+	_eating = false
+	if consume_item(id):
+		GameState.eat(10.0)        # sitting down for a meal: a little extra
+		GameState.energy = clamp(GameState.energy + 6.0, 0.0, 100.0)
+		hud.show_toast("نوش جان! نشسته غذا خوردی: +سیری و +انرژی بیشتر.")
+	GameState.eat_in = ""
+	if is_instance_valid(dish):
+		get_tree().create_timer(4.0).timeout.connect(func(): if is_instance_valid(dish): dish.queue_free())
+	save_now(false)
+
+## Barber: choose a haircut / beard style; the look changes at once.
+func open_barber(pr = null, title := "آرایشگاه") -> void:
+	if pr != null:
+		var p: Prop = pr
+		player.sit(p, p.to_global(p.seat_pos) + Vector3(0, 0.05, 0), p.global_rotation.y)
+	var g := str(GameState.appearance.get("gender", "m"))
+	hud.open_menu(title, "آرایشگر: " + str(ShopCatalog.GREET.barber), ShopCatalog.barber_items(g), _buy_haircut)
+
+func _buy_haircut(it: Dictionary) -> void:
+	var id := str(it.id)
+	if not GameState.pay(int(it.price), it.name):
+		return
+	log_tx(it.name + "  -" + GameState.fa_money(int(it.price)))
+	if id.begins_with("hair:"):
+		GameState.appearance["hair"] = id.substr(5)
+	elif id.begins_with("beard:"):
+		GameState.appearance["beard"] = id.substr(6)
+	player.model.apply_appearance(GameState.appearance)
+	hud.close_menu()
+	hud.show_toast("مبارک باشه! " + it.name)
 	save_now(false)
 
 func _on_wardrobe_done(look: Dictionary, cost: int, d) -> void:

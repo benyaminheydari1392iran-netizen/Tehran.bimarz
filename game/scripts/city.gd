@@ -280,7 +280,19 @@ func _generic(pos: Vector3, yaw: float, w: float, d: float, floors: int) -> void
 			tint = Color(1, 1, 1)
 	var h := 3.8 + floors * 3.1
 	var mat := Mat.tex(fac, tint, 3.0, 0.9)
-	var body := Mat.box(n, Vector3(w, h, d), Vector3(0, h / 2.0, -d / 2.0), mat, true)
+	# v0.5: pick the ground-floor shop first; walk-in categories (ShopCatalog) get a real interior
+	var shop: Array = []
+	if rng.randf() < 0.92:
+		shop = CHENAR_SHOPS[_shop_i % CHENAR_SHOPS.size()]
+		_shop_i += 1
+	var walk_in: bool = shop.size() > 0 and ShopCatalog.enterable(str(shop[0])) and w >= 8.0 and d >= 8.0
+	var body: MeshInstance3D
+	if walk_in:
+		var gh0 := 3.8
+		body = Mat.box(n, Vector3(w, h - gh0, d), Vector3(0, gh0 + (h - gh0) / 2.0, -d / 2.0), mat, true)
+		_small_shop(n, shop, w, d, gh0, mat)
+	else:
+		body = Mat.box(n, Vector3(w, h, d), Vector3(0, h / 2.0, -d / 2.0), mat, true)
 	body.visibility_range_end = 260.0
 	# cornice + parapet
 	var corn := Mat.col(tint.darkened(0.25), 0.8)
@@ -288,9 +300,7 @@ func _generic(pos: Vector3, yaw: float, w: float, d: float, floors: int) -> void
 	Mat.box(n, Vector3(w + 0.2, 0.3, 0.4), Vector3(0, 3.75, 0.15), corn)
 	# ground floor shop front
 	var gl := n.global_transform
-	if rng.randf() < 0.92:
-		var shop: Array = CHENAR_SHOPS[_shop_i % CHENAR_SHOPS.size()]
-		_shop_i += 1
+	if shop.size() > 0:
 		var sc: Color = shop[2]
 		var sw: float = min(w - 1.0, 7.0)
 		Mat.box(n, Vector3(sw, 0.85, 0.2), Vector3(0, 3.15, 0.1), Mat.col(sc, 0.5, 0.0, sc, 0.25))
@@ -298,7 +308,9 @@ func _generic(pos: Vector3, yaw: float, w: float, d: float, floors: int) -> void
 		Mat.label3d(n, shop[1], Vector3(0, 3.15, 0.215), 46, shop[3])
 		# awning in the sign colour
 		Mat.box(n, Vector3(sw - 0.2, 0.06, 0.9), Vector3(0, 2.72, 0.5), Mat.col(sc.darkened(0.15), 0.7))
-		if rng.randf() < 0.35:
+		if walk_in:
+			pass      # real door + glazing built by _small_shop
+		elif rng.randf() < 0.35:
 			# rolled-down metal shutter
 			Mat.box(n, Vector3(sw - 0.4, 2.5, 0.06), Vector3(0, 1.4, 0.03), Mat.tex("concrete_floor_02", Color(0.55, 0.57, 0.6), 1.0, 0.5))
 		else:
@@ -368,6 +380,230 @@ func _generic(pos: Vector3, yaw: float, w: float, d: float, floors: int) -> void
 	# rooftop clutter
 	for i in rng.randi_range(1, 3):
 		tank_t.append(gl * Transform3D(Basis(), Vector3(rng.randf_range(-w / 3, w / 3), h + 0.7, -rng.randf_range(2, d - 2))))
+
+# ---------------------------------------------------------------- v0.5 walk-in small shops
+var small_shops: Array = []      # [{"id", "cat", "title", "node"}] for the map + smoke test
+
+## Hollow ground floor (3.8 m) of a generic building turned into a walk-in shop: glazed front with a
+## door, themed interior walls/floor, counter + shopkeeper, and category dressing.
+func _small_shop(n: Node3D, shop: Array, w: float, d: float, gh: float, ext: Material) -> void:
+	var sid: String = shop[0]
+	var cat := ShopCatalog.cat(sid)
+	var accent: Color = shop[2]
+	var depth: float = min(d - 0.4, 9.0)
+	var t := 0.25
+	var in_wall: Material
+	var floor_m: Material
+	match cat:
+		"food", "cafe":
+			in_wall = Mat.tex("brick_4", Color(1.0, 0.86, 0.74), 1.6)
+			floor_m = Mat.tex("blue_floor_tiles_01", Color(0.9, 0.82, 0.72), 1.2, 0.4)
+		"bakery":
+			in_wall = Mat.col(Color(0.95, 0.9, 0.8), 0.9)
+			floor_m = Mat.tex("concrete_floor_02", Color(0.85, 0.8, 0.72), 1.5, 0.6)
+		"pharmacy", "bank", "tech":
+			in_wall = Mat.col(Color(0.94, 0.96, 0.97), 0.8)
+			floor_m = Mat.tex("marble_01", Color(0.92, 0.93, 0.95), 1.6, 0.25)
+		"barber", "clothes":
+			in_wall = Mat.col(Color(0.9, 0.86, 0.82), 0.85)
+			floor_m = Mat.tex("wood_floor", Color(0.82, 0.72, 0.6), 1.6, 0.5)
+		_:
+			in_wall = Mat.col(Color(0.93, 0.93, 0.9), 0.9)
+			floor_m = Mat.tex("marble_01", Color(0.9, 0.9, 0.88), 1.6, 0.35)
+	# shell
+	Mat.box(n, Vector3(w - 0.1, 0.06, depth), Vector3(0, 0.03, -depth / 2.0), floor_m)
+	Mat.box(n, Vector3(w - 0.1, 0.06, depth), Vector3(0, gh - 0.05, -depth / 2.0), Mat.col(Color(0.96, 0.96, 0.94), 0.9))
+	for sx in [-1.0, 1.0]:
+		Mat.box(n, Vector3(t, gh, depth), Vector3(sx * (w / 2.0 - t / 2.0), gh / 2.0, -depth / 2.0), ext, true)
+		Mat.box(n, Vector3(0.02, gh - 0.1, depth - 0.3), Vector3(sx * (w / 2.0 - t - 0.011), gh / 2.0, -depth / 2.0), in_wall)
+	Mat.box(n, Vector3(w, gh, t), Vector3(0, gh / 2.0, -depth + t / 2.0), ext, true)
+	Mat.box(n, Vector3(w - 0.6, gh - 0.1, 0.02), Vector3(0, gh / 2.0, -depth + t + 0.011), in_wall)
+	if d - depth > 0.3:
+		Mat.box(n, Vector3(w, gh, d - depth), Vector3(0, gh / 2.0, -depth - (d - depth) / 2.0), ext, true)
+	# front: door (1.7 m) in the middle, glazed bays either side, stall riser + lintel
+	var door_w := 1.7
+	var door_h := 2.6
+	var seg := (w - door_w) / 2.0
+	var frame := Mat.col(Color(0.18, 0.18, 0.2), 0.4, 0.6)
+	for sx in [-1.0, 1.0]:
+		var cx: float = sx * (door_w / 2.0 + seg / 2.0)
+		Mat.box(n, Vector3(seg, 0.55, t), Vector3(cx, 0.275, -t / 2.0), ext, true)
+		Mat.box(n, Vector3(seg - 0.2, door_h - 0.55, 0.04), Vector3(cx, 0.55 + (door_h - 0.55) / 2.0, -t / 2.0), Mat.glass(Color(0.75, 0.85, 0.9, 0.22)), true)
+		Mat.box(n, Vector3(0.12, door_h, t + 0.04), Vector3(sx * (door_w / 2.0 + 0.06), door_h / 2.0, -t / 2.0), frame, true)
+		Mat.box(n, Vector3(0.12, door_h, t + 0.04), Vector3(sx * (w / 2.0 - 0.06), door_h / 2.0, -t / 2.0), frame)
+	Mat.box(n, Vector3(w, gh - door_h, t), Vector3(0, door_h + (gh - door_h) / 2.0, -t / 2.0), ext, true)
+	Mat.box(n, Vector3(w - 0.2, 0.07, 0.06), Vector3(0, door_h, 0.0), frame)
+	# open glass door leaf swung inward (reads as a real door from the street)
+	var leaf := Node3D.new()
+	leaf.position = Vector3(-door_w / 2.0 + 0.04, 0, -t / 2.0)
+	leaf.rotation.y = -1.25
+	n.add_child(leaf)
+	Mat.box(leaf, Vector3(door_w - 0.12, door_h - 0.08, 0.04), Vector3((door_w - 0.12) / 2.0, door_h / 2.0, 0), Mat.glass(Color(0.75, 0.85, 0.9, 0.25)))
+	Mat.box(leaf, Vector3(0.04, door_h - 0.08, 0.06), Vector3(door_w - 0.14, door_h / 2.0, 0), frame)
+	Mat.box(leaf, Vector3(0.03, 0.3, 0.05), Vector3(door_w - 0.3, 1.05, 0.05), Mat.col(Color(0.8, 0.8, 0.82), 0.2, 0.9))
+	# "باز است" plaque + doormat
+	Mat.box(n, Vector3(0.5, 0.18, 0.02), Vector3(door_w / 2.0 + 0.5, 1.65, 0.01), Mat.col(Color(0.1, 0.5, 0.25), 0.5, 0, Color(0.2, 0.9, 0.4), 0.8))
+	Mat.label3d(n, "باز است", Vector3(door_w / 2.0 + 0.5, 1.65, 0.025), 18, Color.WHITE, 0, 2)
+	Mat.box(n, Vector3(1.5, 0.02, 0.9), Vector3(0, 0.06, 0.55), Mat.col(Color(0.18, 0.13, 0.1), 1.0))
+	# warm light inside (fades out with distance so the street does not pay for it)
+	var ol := OmniLight3D.new()
+	ol.position = Vector3(0, gh - 0.7, -depth / 2.0)
+	ol.omni_range = max(w, depth) * 0.85
+	ol.light_energy = 1.3
+	ol.light_color = Color(1, 0.9, 0.75) if cat in ["food", "cafe", "bakery", "barber", "clothes"] else Color(0.95, 1.0, 1.0)
+	ol.distance_fade_enabled = true
+	ol.distance_fade_begin = 22.0
+	ol.distance_fade_length = 8.0
+	n.add_child(ol)
+	Mat.box(n, Vector3(min(w - 2.0, 4.0), 0.04, 0.5), Vector3(0, gh - 0.1, -depth * 0.45), Mat.col(Color.WHITE, 0.5, 0, ol.light_color, 2.0))
+	# interior zone (tips + the map) and the counter interaction
+	var zone := Area3D.new()
+	zone.collision_layer = 0
+	zone.collision_mask = 2
+	var zcs := CollisionShape3D.new()
+	var zb := BoxShape3D.new()
+	zb.size = Vector3(w - 0.8, 2.6, depth - 0.6)
+	zcs.shape = zb
+	zone.add_child(zcs)
+	zone.position = Vector3(0, 1.3, -depth / 2.0)
+	zone.set_meta("building", "s:" + sid)
+	zone.set_meta("title", shop[1])
+	n.add_child(zone)
+	interactables.append(zone)
+	var clen: float = clamp(w * 0.4, 2.0, 3.4)
+	var cpos := Vector3(w / 2.0 - clen / 2.0 - 0.9, 0, -depth + 1.9)
+	var cmat := Mat.col(accent.darkened(0.35), 0.5, 0.1)
+	if cat in ["pharmacy", "bank", "tech"]:
+		cmat = Mat.col(Color(0.95, 0.95, 0.96), 0.35, 0.1)
+	_counter(n, cpos, clen, cmat, "s:" + sid, {}, str(ShopCatalog.PROMPT.get(cat, "خرید")))
+	(shopkeepers.back() as Humanoid).set_lod(28.0)
+	_small_interior(n, sid, cat, shop, w, depth, cpos, clen)
+	small_shops.append({"id": sid, "cat": cat, "title": shop[1], "node": n})
+
+func _small_interior(n: Node3D, sid: String, cat: String, shop: Array, w: float, depth: float, cpos: Vector3, clen: float) -> void:
+	var accent: Color = shop[2]
+	var wood := Mat.tex("wood_floor", Color(0.55, 0.36, 0.22), 1.0, 0.6)
+	var left_x := -w / 2.0 + 0.35
+	match cat:
+		"food", "cafe":
+			# two tables, two chairs each (chairs are sit props; eat-in trays are eaten here)
+			var ntab: int = 2 if w >= 9.5 else 1
+			for i in ntab:
+				var tp := Vector3(-w / 2.0 + 1.6 + i * 2.6, 0, -depth / 2.0 + 0.6)
+				if cat == "cafe" and sid == "chaikhane":
+					# takht (carpeted daybed) of a traditional teahouse
+					Mat.box(n, Vector3(1.6, 0.45, 1.1), tp + Vector3(0, 0.225, 0), wood, true)
+					Mat.box(n, Vector3(1.55, 0.04, 1.05), tp + Vector3(0, 0.47, 0), Mat.col(Color(0.62, 0.12, 0.12), 0.95))
+					var pt := Prop.create("chair", n, tp + Vector3(0, 0.0, 0.3), PI)
+					for ch in pt.get_children():
+						ch.queue_free()       # sit on the takht itself
+					props.append(pt)
+					continue
+				Mat.box(n, Vector3(1.0, 0.04, 0.75), tp + Vector3(0, 0.75, 0), Mat.col(Color(0.95, 0.94, 0.9), 0.5))
+				Mat.cyl(n, 0.05, 0.08, 0.73, tp + Vector3(0, 0.365, 0), Mat.col(Color(0.2, 0.2, 0.22), 0.4, 0.7))
+				Mat.add_box_collider(n, Vector3(1.0, 0.78, 0.75), tp + Vector3(0, 0.39, 0))
+				Mat.cyl(n, 0.03, 0.03, 0.12, tp + Vector3(0.3, 0.83, 0.1), Mat.col(Color(0.9, 0.2, 0.15), 0.5))   # sumac shaker
+				props.append(Prop.create("chair", n, tp + Vector3(0, 0, 0.75), PI))
+				props.append(Prop.create("chair", n, tp + Vector3(0, 0, -0.75), 0.0))
+			# wall TV menu board (picture of the dishes + prices), above the counter
+			_menu_tv(n, Vector3(cpos.x, 2.75, -depth + 0.3), ShopCatalog.items(sid), shop[1])
+			if cat == "food":
+				# grill with glowing coals and skewers behind the counter
+				var gp := Vector3(cpos.x - clen / 2.0 + 0.6, 0, -depth + 0.65)
+				Mat.box(n, Vector3(1.2, 0.9, 0.55), gp + Vector3(0, 0.45, 0), Mat.col(Color(0.15, 0.15, 0.15), 0.4, 0.7), true)
+				Mat.box(n, Vector3(1.1, 0.04, 0.45), gp + Vector3(0, 0.92, 0), Mat.col(Color(0.9, 0.3, 0.05), 0.9, 0, Color(1.0, 0.35, 0.05), 2.5))
+				for k in 5:
+					Mat.box(n, Vector3(0.02, 0.03, 0.6), gp + Vector3(-0.4 + k * 0.2, 0.98, 0), Mat.col(Color(0.45, 0.22, 0.1), 0.8))
+			else:
+				# samovar on the counter
+				Mat.cyl(n, 0.13, 0.16, 0.42, cpos + Vector3(-clen / 2.0 + 0.3, 1.31, 0), Mat.col(Color(0.8, 0.65, 0.3), 0.25, 0.9))
+				Mat.cyl(n, 0.07, 0.05, 0.12, cpos + Vector3(-clen / 2.0 + 0.3, 1.58, 0), Mat.col(Color(0.95, 0.95, 0.95), 0.3))
+		"bakery":
+			# tanoor (oven mouth glowing) and bread racks
+			var op := Vector3(cpos.x, 0, -depth + 0.55)
+			Mat.box(n, Vector3(1.8, 1.6, 0.6), op + Vector3(0, 0.8, 0), Mat.tex("brick_4", Color(0.85, 0.6, 0.45), 1.0), true)
+			Mat.box(n, Vector3(0.9, 0.45, 0.04), op + Vector3(0, 0.95, 0.31), Mat.col(Color(1, 0.45, 0.1), 0.9, 0, Color(1, 0.45, 0.08), 3.0))
+			for i in 3:
+				Mat.box(n, Vector3(1.6, 0.03, 0.45), Vector3(left_x + 0.25, 0.5 + i * 0.5, -depth / 2.0), wood, i == 0)
+				for k in 4:
+					var bb := Mat.box(n, Vector3(0.24, 0.025, 0.4), Vector3(left_x + 0.25, 0.53 + i * 0.5, -depth / 2.0 - 0.6 + k * 0.4), Mat.col(Color(0.78, 0.55, 0.3), 0.9))
+					bb.rotation.z = 0.08
+			if sid in ["ghannadi", "shirini"]:
+				# glass pastry display in front of the counter
+				Mat.box(n, Vector3(clen, 0.9, 0.5), cpos + Vector3(0, 0.45, 0.65), Mat.col(Color(0.95, 0.95, 0.95), 0.4), true)
+				Mat.box(n, Vector3(clen, 0.35, 0.5), cpos + Vector3(0, 1.08, 0.65), Mat.glass(Color(0.85, 0.95, 1.0, 0.2)))
+				for k in int(clen / 0.18):
+					Mat.sphere(n, 0.05, cpos + Vector3(-clen / 2.0 + 0.1 + k * 0.18, 0.95, 0.65), Mat.col([Color(0.95, 0.85, 0.6), Color(0.6, 0.35, 0.2), Color(0.98, 0.7, 0.75)][k % 3], 0.6), Vector3(1, 0.6, 1), 8)
+		"grocery", "pharmacy":
+			var boxes := []
+			var bc := []
+			var bots := []
+			var botc := []
+			var pal := [accent, accent.lightened(0.4), Color(0.95, 0.95, 0.9), Color(0.9, 0.45, 0.1), Color(0.2, 0.55, 0.85)]
+			if cat == "pharmacy":
+				pal = [Color(0.95, 0.95, 0.97), Color(0.2, 0.6, 0.35), Color(0.3, 0.55, 0.85), Color(0.9, 0.3, 0.3)]
+			_shelf(n, Vector3(left_x + 0.3, 0, -depth / 2.0), min(depth - 2.5, 4.0), 4, PI / 2, boxes, bc, bots, botc, pal, 0.45)
+			_shelf(n, Vector3(cpos.x - 0.2, 0, -depth + 0.55), clen + 0.6, 4, 0.0, boxes, bc, bots, botc, pal, 0.45)
+			_goods_batch(n, boxes, bc, bots, botc)
+			if cat == "pharmacy":
+				var cross := Mat.box(n, Vector3(0.8, 0.25, 0.08), Vector3(w / 2.0 - 0.7, 3.25, 0.3), Mat.col(Color(0.1, 0.7, 0.3), 0.4, 0, Color(0.1, 1.0, 0.4), 2.5))
+				var cross2 := Mat.box(n, Vector3(0.25, 0.8, 0.08), Vector3(w / 2.0 - 0.7, 3.25, 0.3), Mat.col(Color(0.1, 0.7, 0.3), 0.4, 0, Color(0.1, 1.0, 0.4), 2.5))
+				cross.name = "PharmacyCross"
+				cross2.name = "PharmacyCross2"
+			else:
+				# fruit / produce crates at the window
+				for k in 3:
+					var cp := Vector3(-w / 2.0 + 1.2 + k * 0.8, 0, -0.9)
+					Mat.box(n, Vector3(0.65, 0.35, 0.45), cp + Vector3(0, 0.45, 0), wood, k == 0)
+					Mat.box(n, Vector3(0.6, 0.06, 0.4), cp + Vector3(0, 0.63, 0), Mat.col([Color(0.85, 0.15, 0.1), Color(0.95, 0.6, 0.1), Color(0.4, 0.7, 0.2)][k], 0.6))
+		"barber":
+			for i in 2:
+				var bp := Vector3(left_x + 0.9, 0, -1.6 - i * 1.8)
+				Mat.box(n, Vector3(0.04, 1.1, 0.9), Vector3(left_x + 0.02, 1.55, bp.z), Mat.col(Color(0.8, 0.9, 0.95), 0.05, 0.9))   # mirror
+				Mat.box(n, Vector3(0.4, 0.06, 1.1), Vector3(left_x + 0.25, 0.9, bp.z), Mat.col(Color(0.95, 0.95, 0.95), 0.3))
+				props.append(Prop.create("barber_chair", n, bp, -PI / 2))
+			# barber pole outside
+			var pole := Mat.cyl(n, 0.08, 0.08, 0.7, Vector3(w / 2.0 - 0.45, 2.3, 0.15), Mat.col(Color(0.95, 0.95, 0.95), 0.4, 0, Color(0.9, 0.2, 0.2), 0.6))
+			pole.name = "BarberPole"
+		"bank":
+			# teller glass + an ATM inside + waiting seats
+			Mat.box(n, Vector3(clen, 1.0, 0.03), cpos + Vector3(0, 1.6, 0.36), Mat.glass(Color(0.85, 0.95, 1.0, 0.25)))
+			props.append(Prop.create("atm", n, Vector3(left_x + 0.35, 0, -depth + 1.2), PI / 2))
+			for k in 3:
+				props.append(Prop.create("chair", n, Vector3(left_x + 0.6, 0, -1.4 - k * 0.6), PI / 2))
+			Mat.label3d(n, "نوبت: ۱۲۳", Vector3(cpos.x, 2.55, -depth + 0.3), 26, Color(1, 0.3, 0.2), 0, 2)
+		"tech":
+			for k in 2:
+				var tp2 := Vector3(-w / 2.0 + 1.5 + k * 1.6, 0, -depth / 2.0 + 0.4)
+				Mat.box(n, Vector3(1.2, 0.95, 0.6), tp2 + Vector3(0, 0.475, 0), Mat.col(Color(0.95, 0.95, 0.96), 0.3), true)
+				for j in 4:
+					Mat.box(n, Vector3(0.08, 0.15, 0.01), tp2 + Vector3(-0.45 + j * 0.3, 1.03, 0), Mat.col(Color(0.05, 0.05, 0.08), 0.2, 0, Color(0.3, 0.6, 1.0), 0.8))
+			_menu_tv(n, Vector3(cpos.x, 2.75, -depth + 0.3), ShopCatalog.items(sid), shop[1])
+		"clothes":
+			# rails of hanging garments (pick, try on in the fitting booth, then pay)
+			for r in 2:
+				var rp := Vector3(left_x + 0.4, 0, -1.6 - r * 2.0)
+				Mat.box(n, Vector3(0.04, 0.04, 1.6), rp + Vector3(0, 1.7, 0), Mat.col(Color(0.7, 0.7, 0.72), 0.2, 0.9))
+				for k in 7:
+					var gc: Color = [Color("#bf1f1f"), Color("#f2f2f2"), Color("#1a1a1a"), Color("#338c4d"), Color("#d9a62e"), Color("#33528c"), Color("#a08a60")][(k + r * 3) % 7]
+					Mat.box(n, Vector3(0.36, 0.7, 0.05), rp + Vector3(0.05, 1.3, -0.7 + k * 0.22), Mat.col(gc, 0.85), false, PI / 2)
+			# fitting booth with curtain
+			var fb := Vector3(-w / 2.0 + 1.0, 0, -depth + 1.0)
+			Mat.box(n, Vector3(1.2, 2.2, 0.05), fb + Vector3(0.6, 1.1, 0.6), Mat.col(Color(0.5, 0.1, 0.15), 0.95))
+			Mat.label3d(n, "اتاق پرو", fb + Vector3(0.6, 2.35, 0.64), 22, Color(1, 0.9, 0.7), 0, 2)
+
+## A wall TV showing the menu: each dish with its price, the way Tehran fast-food shops do it.
+func _menu_tv(n: Node3D, pos: Vector3, its: Array, title: String) -> void:
+	var rows: int = min(its.size(), 5)
+	var hgt := 0.45 + rows * 0.2
+	Mat.box(n, Vector3(1.9, hgt + 0.1, 0.06), pos, Mat.col(Color(0.03, 0.03, 0.03), 0.3, 0.5))
+	Mat.box(n, Vector3(1.8, hgt, 0.01), pos + Vector3(0, 0, 0.035), Mat.col(Color(0.05, 0.05, 0.08), 0.2, 0, Color(0.12, 0.1, 0.18), 1.0))
+	var tl := Mat.label3d(n, title, pos + Vector3(0, hgt / 2.0 - 0.15, 0.045), 22, Color(1, 0.82, 0.3), 0, 0)
+	tl.name = "MenuTVTitle"
+	var txt := ""
+	for i in rows:
+		txt += str(its[i].name) + "  ......  " + GameState.fa_num(int(its[i].price) / 1000) + " هزار\n"
+	Mat.label3d(n, txt.strip_edges(), pos + Vector3(0, -0.08, 0.045), 16, Color(0.95, 0.95, 0.95), 0, 0)
 
 # ---------------------------------------------------------------- special buildings
 func _specials() -> void:
@@ -560,7 +796,10 @@ func _counter(n: Node3D, pos: Vector3, length: float, mat: Material, kind: Strin
 		"school": "instructor", "hospital": "nurse", "hostel": "shopkeeper"}
 	var krng := RandomNumberGenerator.new()
 	krng.seed = hash(kind) + 11
-	k.apply_appearance(Wardrobe.role_look(roles.get(kind, "shopkeeper"), krng))
+	var role: String = roles.get(kind, "shopkeeper")
+	if kind.begins_with("s:"):
+		role = str(ShopCatalog.ROLE.get(ShopCatalog.cat(kind.substr(2)), "shopkeeper"))
+	k.apply_appearance(Wardrobe.role_look(role, krng))
 	k.talking = true
 	shopkeepers.append(k)
 	# interaction zone in front of the counter
@@ -750,9 +989,9 @@ func _int_restaurant(n: Node3D, W: float, D: float) -> void:
 			Mat.box(n, Vector3(1.4, 0.05, 0.9), p + Vector3(0, 0.76, 0), cloth)
 			Mat.box(n, Vector3(0.1, 0.74, 0.1), p + Vector3(0, 0.37, 0), wood)
 			Mat.add_box_collider(n, Vector3(1.4, 0.8, 0.9), p + Vector3(0, 0.4, 0))
-			for sx in [-1.0, 1.0]:
-				Mat.box(n, Vector3(0.45, 0.05, 0.45), p + Vector3(sx * 0.4, 0.46, 0.75 * sx), wood)
-				Mat.box(n, Vector3(0.45, 0.5, 0.05), p + Vector3(sx * 0.4, 0.72, 0.97 * sx), wood)
+			# v0.5: real chairs: sit down with a tray to eat here
+			props.append(Prop.create("chair", n, p + Vector3(0, 0, 0.8), PI))
+			props.append(Prop.create("chair", n, p + Vector3(0, 0, -0.8), 0.0))
 			# plates with rice + kebab
 			Mat.cyl(n, 0.14, 0.12, 0.02, p + Vector3(0.3, 0.8, 0), Mat.col(Color(0.95, 0.95, 0.95), 0.3))
 			Mat.sphere(n, 0.09, p + Vector3(0.3, 0.82, 0), Mat.col(Color(0.98, 0.95, 0.85), 0.8), Vector3(1, 0.45, 1), 10)
