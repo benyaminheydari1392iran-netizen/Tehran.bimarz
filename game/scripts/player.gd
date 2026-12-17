@@ -167,6 +167,9 @@ func _physics_process(delta: float) -> void:
 	if vehicle != null:
 		global_position = vehicle.global_position + Vector3(0, 0.3, 0)
 		velocity = Vector3.ZERO
+		if vehicle.is_bike:
+			model.global_transform = vehicle.global_transform * Transform3D(Basis(), Car.BIKE_SEAT)
+			model.set_head_visible(not first_person)
 		_update_vehicle_camera(delta)
 		return
 	if sit_prop != null:
@@ -262,7 +265,7 @@ func _update_vehicle_camera(delta: float) -> void:
 	var car_yaw := car.global_rotation.y
 	car.set_interior_view(first_person)
 	if first_person:
-		var seat := car.global_transform * Vector3(0.32, 1.28, 0.05)
+		var seat := car.global_transform * (Vector3(0.0, 1.5, 0.05) if car.is_bike else Vector3(0.32, 1.28, 0.05))
 		cam_yaw_node.global_position = seat
 		cam_yaw_node.rotation = Vector3(0, car_yaw + PI + clamp(yaw, -1.5, 1.5), 0)
 		cam_pitch_node.rotation = Vector3(clamp(pitch, -0.6, 0.4) * 0.5, 0, 0)
@@ -286,7 +289,9 @@ func enter_vehicle(car: Car) -> void:
 	car.driver = self
 	stand_up()
 	drop_held(false)
-	model.visible = false
+	# v0.5: on a motorbike the rider stays visible, seated astride; a car hides him in the cabin
+	model.visible = car.is_bike
+	model.driving = car.is_bike
 	for c in get_children():
 		if c is CollisionShape3D:
 			c.disabled = true
@@ -310,13 +315,16 @@ func exit_vehicle() -> void:
 	GameState.in_vehicle = null
 	# step out on the driver's (left) side, fall back to the other side
 	var side := car.global_transform.basis.x.normalized()
-	var p := car.global_position + side * 1.8 + Vector3(0, 0.3, 0)
+	var p := car.global_position + side * (0.9 if car.is_bike else 1.8) + Vector3(0, 0.3, 0)
 	global_position = p
 	velocity = Vector3.ZERO
 	for c in get_children():
 		if c is CollisionShape3D:
 			c.disabled = false
 	model.visible = true
+	model.driving = false
+	model.position = Vector3.ZERO
+	model.rotation = Vector3(0, car.global_rotation.y, 0)
 	yaw = car.global_rotation.y + PI
 	exited_vehicle.emit(car)
 
