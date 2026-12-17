@@ -10,6 +10,7 @@ const DEFS := {
 	"toast":   {"name": "نان تست داغ", "kind": "food", "food": 26, "energy": 4, "price": 0, "pose": "hold"},
 	"cheese":  {"name": "نان و پنیر", "kind": "food", "food": 28, "price": 12000, "pose": "hold"},
 	"puff":    {"name": "پفک", "kind": "food", "food": 8, "price": 6000, "pose": "hold"},
+	"kaik":    {"name": "کیک یزدی", "kind": "food", "food": 14, "energy": 3, "price": 5000, "pose": "hold"},
 	"beans":   {"name": "کنسرو لوبیا", "kind": "food", "food": 35, "price": 15000, "pose": "hold"},
 	"falafel": {"name": "ساندویچ فلافل", "kind": "food", "food": 35, "price": 12000, "pose": "hold"},
 	"chips":   {"name": "چیپس", "kind": "food", "food": 10, "price": 7000, "pose": "hold"},

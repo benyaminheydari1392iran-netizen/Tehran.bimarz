@@ -828,6 +828,10 @@ func _interact(kind: String) -> void:
 			_school_desk()
 		"k12_office":
 			_school_office()
+		"k12_bufe":
+			_interact_small("bufe")
+		"homework":
+			_do_homework()
 		"hostel_bed":
 			if GameState.has_room(_night_id()):
 				_ask_sleep("hostel")
@@ -909,6 +913,8 @@ func _small_title(sid: String) -> String:
 			return str(sh[1])
 	if City.BAZAAR_TITLES.has(sid):
 		return "بازار: " + str(City.BAZAAR_TITLES[sid])
+	if sid == "bufe":
+		return "بوفهٔ مدرسه"
 	return "کبابی حاج‌علی" if sid == "kababi_main" else ""
 
 func _interact_small(sid: String) -> void:
@@ -1957,6 +1963,11 @@ func _start_lesson(p: int) -> void:
 	if city.teacher:
 		city.teacher.talking = true
 	var late: bool = GameState.minutes > float(School.PERIODS[p][0]) + 10.0
+	var hw_note := ""
+	if GameState.homework.has(sub) and int(GameState.homework[sub]) < GameState.day:
+		GameState.homework.erase(sub)
+		School.add_mark(sub, "cont", 8.0)
+		hw_note = "\n\nمعلم: «تکلیفت کو؟» (بدون تکلیف — نمرهٔ ۸ ثبت شد)"
 	lesson = {"p": p, "s": sub, "kind": "cont", "late": late}
 	var t := School.period_label(p) + " — " + str(School.SUBJECT_FA.get(sub, sub))
 	if bk != "":
@@ -1964,6 +1975,7 @@ func _start_lesson(p: int) -> void:
 	t += "\n\nمعلم: «" + line + "»"
 	if late:
 		t += "\n\n(دیر رسیدی! از نمرهٔ این جلسه کم می‌شود.)"
+	t += hw_note
 	hud.confirm(t, "گوش دادن و پرسش کلاسی", func(): _run_quiz(3), "بعداً", func(): pass)
 
 func _start_exam(sub: String, k: String) -> void:
@@ -1982,7 +1994,7 @@ func _run_quiz(n: int) -> void:
 	_show_school_q()
 
 func _show_school_q() -> void:
-	var title := ("امتحان " if str(lesson.kind) != "cont" else "پرسش کلاسی ") + str(School.SUBJECT_FA.get(str(lesson.s), ""))
+	var title: String = {"cont": "پرسش کلاسی ", "hw": "تکلیف ", "konkur": "کنکور سراسری — "}.get(str(lesson.kind), "امتحان ") + str(School.SUBJECT_FA.get(str(lesson.s), ""))
 	hud.open_quiz(lesson.qs[lesson.i], lesson.i, lesson.qs.size(), _on_school_answer, title)
 
 func _on_school_answer(i: int) -> void:
@@ -2006,14 +2018,26 @@ func _finish_school_quiz() -> void:
 		mark = maxf(0.0, mark - 2.0)
 	var sub := str(lesson.s)
 	var kind := str(lesson.kind)
-	School.add_mark(sub, kind, mark)
+	if kind != "konkur":
+		School.add_mark(sub, "cont" if kind == "hw" else kind, mark)
 	var nm := str(School.SUBJECT_FA.get(sub, sub))
 	var shown := School.descriptive(mark) if GameState.grade <= 6 else (GameState.fa_num(snappedf(mark, 0.25)) + " از ۲۰")
+	if kind == "hw":
+		GameState.homework.erase(sub)
+		GameState.minutes += 40.0
+		GameState.energy = maxf(0.0, GameState.energy - 3.0)
+		hud.confirm("تکلیف " + nm + " نوشته شد. نمره: " + shown + "\nفردا معلم دفترت را می‌بیند.", "باشه", func(): pass, "")
+		save_now(false)
+		return
+	if kind == "konkur":
+		_konkur_result(int(lesson.score), n)
+		return
 	if kind == "cont":
+		GameState.homework[sub] = GameState.day
 		GameState.attended["%d:%d" % [GameState.day, int(lesson.p)]] = true
 		GameState.minutes = maxf(GameState.minutes, float(School.PERIODS[int(lesson.p)][1]))
 		GameState.energy = maxf(0.0, GameState.energy - 4.0)
-		hud.confirm("نمرهٔ پرسش کلاسی " + nm + ": " + shown + "\nزنگ تفریح! می‌توانی از بوفه خوراکی بخری یا برای زنگ بعد سر جایت بمانی.", "باشه", func(): pass, "")
+		hud.confirm("نمرهٔ پرسش کلاسی " + nm + ": " + shown + "\nتکلیف شب: تمرین‌های این درس (در خانه، کنار میز هال).\nزنگ تفریح! از بوفهٔ مدرسه خوراکی بخر یا برای زنگ بعد سر جایت بمان.", "باشه", func(): pass, "")
 	else:
 		GameState.attended["%d:e:%s" % [GameState.day, sub]] = true
 		GameState.minutes += 45.0
@@ -2063,10 +2087,13 @@ func _school_new_day() -> void:
 
 func _school_office() -> void:
 	if not School.is_student():
-		if GameState.graduated:
-			hud.confirm("مدیر: «تو دیپلمت را گرفته‌ای! برای کنکور کتاب‌های پایهٔ دوازدهم را هنوز داری.»", "باشه", func(): pass, "")
-		else:
-			hud.confirm("مدیر: «این مدرسه برای دانش‌آموزان ۶ تا ۱۸ سال است.»", "باشه", func(): pass, "")
+		if GameState.age < 6:
+			return
+		var its := [{"id": "konkur", "name": "کنکور سراسری", "price": 0, "button": "شرکت",
+			"desc": ("بهترین رتبه‌ات: " + GameState.fa_num(GameState.konkur_rank) + " — " + GameState.university) if GameState.konkur_rank > 0 else "ده سؤال از درس‌های پایهٔ دوازدهم؛ رتبه و قبولی دانشگاه"}]
+		hud.open_menu(_school_title() + " — دفتر", "مدیر: «" + ("دیپلمت مبارک! " if GameState.graduated else "") + "کنکور سراسری را اینجا برگزار می‌کنیم.»", its, func(_it):
+			hud.close_menu()
+			_start_konkur())
 		return
 	var items := [
 		{"id": "books", "name": "کتاب‌های درسی", "desc": School.grade_title() + " — " + GameState.fa_num(School.books().size()) + " کتاب", "price": 0, "button": "دیدن"},
@@ -2184,4 +2211,72 @@ func install_mod_url(url: String) -> void:
 	if req.request(url) != OK:
 		req.queue_free()
 		hud.show_toast("دانلود شروع نشد.")
+
+# ------------------------------------------------------------ v0.6 homework + konkur
+func _do_homework() -> void:
+	if not School.is_student():
+		hud.show_toast("کنار میز هال: جای درس خواندن بچه‌های مدرسه‌ای.")
+		return
+	if GameState.homework.is_empty():
+		hud.show_toast("امروز تکلیفی نداری. آفرین!")
+		return
+	var sub := str(GameState.homework.keys()[0])
+	lesson = {"p": -1, "s": sub, "kind": "hw"}
+	hud.confirm("تکلیف " + str(School.SUBJECT_FA.get(sub, sub)) + "\n" + School.lesson_line(sub, GameState.grade), "نوشتن تکلیف",
+		func(): _run_quiz(3), "بعداً", func(): pass)
+
+func _start_konkur() -> void:
+	if GameState.track == "":
+		var items := []
+		for k in ["riazi", "tajrobi", "ensani"]:
+			items.append({"id": k, "name": "گروه " + str(School.TRACK_FA[k]), "price": 0, "button": "انتخاب", "desc": ""})
+		hud.open_menu("کنکور سراسری", "در کدام گروه آزمایشی شرکت می‌کنی؟", items, func(it: Dictionary):
+			GameState.track = str(it.id)
+			hud.close_menu()
+			_start_konkur())
+		return
+	var subs: Array = {"riazi": ["math", "science", "farsi", "dini", "arabi", "english"], "tajrobi": ["science", "math", "farsi", "dini", "arabi", "english"],
+		"ensani": ["farsi", "social", "arabi", "dini", "english", "math"]}[GameState.track]
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var qs := []
+	for i in 10:
+		var sub: String = subs[i % subs.size()]
+		qs.append_array(School.questions(sub, 12, 1, rng))
+	lesson = {"p": -1, "s": "", "kind": "konkur", "qs": qs, "i": 0, "score": 0}
+	hud.confirm("کنکور سراسری — گروه " + str(School.TRACK_FA[GameState.track]) + "\nده سؤال از درس‌های اختصاصی و عمومی. موفق باشی!", "شروع",
+		func(): _show_school_q(), "بعداً", func(): pass)
+
+## Rank from the share of right answers; university and field from the rank and the track.
+func _konkur_result(score: int, n: int) -> void:
+	var pct := float(score) / float(n)
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var rank := int(clampf(pow(1.0 - pct, 2.2) * 420000.0 + rng.randf_range(20.0, 900.0), 1.0, 500000.0))
+	var fields: Array = {"riazi": ["مهندسی کامپیوتر", "مهندسی برق", "مهندسی مکانیک", "مهندسی عمران"],
+		"tajrobi": ["پزشکی", "دندان‌پزشکی", "داروسازی", "پرستاری"], "ensani": ["حقوق", "روان‌شناسی", "علوم سیاسی", "ادبیات فارسی"]}[GameState.track]
+	var uni := ""
+	var fi := 0
+	if rank < 1500:
+		uni = {"riazi": "دانشگاه صنعتی شریف", "tajrobi": "دانشگاه علوم پزشکی تهران", "ensani": "دانشگاه تهران"}[GameState.track]
+	elif rank < 8000:
+		uni = "دانشگاه تهران"
+		fi = 1
+	elif rank < 30000:
+		uni = "دانشگاه کاشان"
+		fi = 2
+	elif rank < 120000:
+		uni = "دانشگاه آزاد اسلامی"
+		fi = 3
+	var line := ""
+	if uni == "":
+		line = "رتبه‌ات " + GameState.fa_num(rank) + " شد؛ امسال قبول نشدی. سال بعد دوباره امتحان بده!"
+	else:
+		line = "رتبه‌ات " + GameState.fa_num(rank) + " شد!\nقبولی: " + str(fields[fi]) + " — " + uni
+	if uni != "" and (GameState.konkur_rank == 0 or rank < GameState.konkur_rank):
+		GameState.konkur_rank = rank
+		GameState.university = str(fields[fi]) + " — " + uni
+		GameState.send_message("سازمان سنجش", "نتیجهٔ کنکور: رتبهٔ " + GameState.fa_num(rank) + "، " + GameState.university)
+	hud.confirm("کنکور: " + GameState.fa_num(score) + " از " + GameState.fa_num(n) + " درست\n" + line, "باشه", func(): pass, "")
+	save_now(false)
 

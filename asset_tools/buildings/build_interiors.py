@@ -1473,7 +1473,7 @@ def build_k12():
     t = 0.31
     xl, xr = -W / 2 + t, W / 2 - t
     yb = D - t
-    yp = 1.5                      # partition between the entrance vestibule and the classroom
+    yp = 2.6                      # partition between the entrance hall (office + buffet) and the classroom
     floor = mat("k_floor", img=image("k_floor", tex_mosaic()), rough=0.55)
     wall = mat("k_wall", img=image("k_wall", B.tex_plaster(256, '#EDE4C8', 22)), rough=0.85)
     dado = mat("k_dado", img=image("k_dado", B.tex_stone(256, '#BDB4A2', 23, 4, 3)), rough=0.5)
@@ -1587,6 +1587,108 @@ def build_k12():
     objs.append(dk.obj())
     export(os.path.join(OUT, "interior_k12.glb"), objs)
 
+# ============================================================ school front (نمای مدرسه)
+# References (2026-12-18; /workspace/work/ref/school_ext): Iranian school walls painted in the
+# flag's green/white/red bands with the red emblem, barred windows (steel grilles), tricolour
+# painted columns, flagpoles, a blue name board and a loudspeaker horn on the parapet, a low
+# concrete assembly platform (سکوی صبحگاه).
+def tex_flag(n=256):
+    h = n // 2
+    img = np.ones((h, n, 3)) * np.array(hexc('#FFFFFF'))
+    img[: h // 3] = np.array(hexc('#239F40'))
+    img[2 * h // 3:] = np.array(hexc('#DA0000'))
+    y, x = np.mgrid[0:h, 0:n]
+    cx, cy = n / 2, h / 2
+    r = np.hypot((x - cx) / 1.0, (y - cy) * 1.0)
+    emb = ((np.abs(x - cx) < 2.5) & (np.abs(y - cy) < 13)) | ((r > 9) & (r < 12) & (y > cy - 6))
+    img[emb] = np.array(hexc('#DA0000'))
+    for yy in (h // 3 - 3, 2 * h // 3 + 1):
+        img[yy:yy + 2, ::6] = np.array(hexc('#FFFFFF'))
+    return np.clip(img, 0, 1)
+
+def tex_band_wall(n=512):
+    """Tricolour painted school wall: green top, white middle with the emblem, red bottom."""
+    img = np.ones((n, n, 3)) * np.array(hexc('#F4F2EE'))
+    img[: n // 4] = np.array(hexc('#1F8F78'))
+    img[n * 3 // 5:] = np.array(hexc('#D8344B'))
+    y, x = np.mgrid[0:n, 0:n]
+    cx, cy = n * 0.5, n * 0.42
+    r = np.hypot(x - cx, y - cy)
+    emb = ((np.abs(x - cx) < 3) & (np.abs(y - cy) < 26)) | ((r > 18) & (r < 23) & (y > cy - 10))
+    img[emb] = np.array(hexc('#C8102E'))
+    img *= (0.94 + 0.08 * fbm(n, n, 8, 3, 301))[..., None]
+    return np.clip(img, 0, 1)
+
+def build_school_front():
+    reset()
+    B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
+    W, gh, H = 14.0, 4.4, 8.0
+    band = mat("sf_band", img=image("sf_band", tex_band_wall()), rough=0.8)
+    grille = mat("sf_grille", color=hexc('#E8E8E8'), rough=0.4, metal=0.6)
+    glass = mat("sf_glass", color=hexc('#9FB8C8'), rough=0.1, emit=(hexc('#CFE3F0'), 0.25))
+    green = mat("sf_green", color=hexc('#1F8F78'), rough=0.5, metal=0.3)
+    white = mat("sf_white", color=hexc('#F4F2EE'), rough=0.7)
+    red = mat("sf_red", color=hexc('#D8344B'), rough=0.6)
+    pole = mat("sf_pole", color=hexc('#D9D9D9'), rough=0.3, metal=0.8)
+    flag = mat("sf_flag", img=image("sf_flag", tex_flag()), rough=0.8)
+    flag.use_backface_culling = False
+    conc = mat("sf_conc", img=image("sf_conc", B.tex_plaster(256, '#B9B5AC', 31)), rough=0.9)
+    horn = mat("sf_horn", color=hexc('#DADAD6'), rough=0.5, metal=0.4)
+    objs = []
+    fm = MB("school_front")
+    # painted band panels on both sides of the 2.4 m door, on the ground floor (front face y = -0.02)
+    door = 2.4
+    for sx in (-1, 1):
+        a, b = sx * (door / 2 + 0.35), sx * (W / 2 - 0.05)
+        x0, x1 = min(a, b), max(a, b)
+        fm.face([(x0, -0.17, 0.0), (x1, -0.17, 0.0), (x1, -0.17, gh - 0.05), (x0, -0.17, gh - 0.05)], band,
+                uvs=[(0, 0), ((x1 - x0) / 4.4, 0), ((x1 - x0) / 4.4, 1), (0, 1)])
+        # two barred windows per side
+        for k in range(2):
+            wx = x0 + (x1 - x0) * (0.27 + 0.46 * k)
+            fm.box((wx, -0.18, 2.35), (1.5, 0.02, 1.25), glass)
+            fm.box((wx, -0.2, 1.7), (1.7, 0.08, 0.06), white)
+            for gx in range(8):
+                fm.box((wx - 0.7 + gx * 0.2, -0.24, 2.35), (0.025, 0.025, 1.3), grille)
+            for gz in (1.75, 2.35, 2.95):
+                fm.box((wx, -0.24, gz), (1.55, 0.03, 0.03), grille)
+        # tricolour painted pilaster at the corner
+        px = sx * (W / 2 - 0.2)
+        for (z0, z1, m_) in ((0.0, 1.5, red), (1.5, 3.0, white), (3.0, gh, green)):
+            fm.box((px, -0.25, (z0 + z1) / 2), (0.42, 0.18, z1 - z0), m_)
+    # steel double door frame (green) and a canopy
+    for sx in (-1, 1):
+        fm.box((sx * (door / 2 + 0.05), -0.2, 1.5), (0.1, 0.1, 3.0), green)
+    fm.box((0, -0.2, 3.02), (door + 0.2, 0.1, 0.1), green)
+    fm.box((0, -0.9, 3.35), (door + 1.6, 1.5, 0.08), green)
+    # upper floor: windows with grilles on the brick
+    for k in range(4):
+        wx = -4.8 + k * 3.2
+        fm.box((wx, -0.17, 6.2), (1.6, 0.02, 1.3), glass)
+        fm.box((wx, -0.2, 5.5), (1.8, 0.1, 0.06), white)
+        for gx in range(8):
+            fm.box((wx - 0.75 + gx * 0.214, -0.22, 6.2), (0.025, 0.025, 1.35), grille)
+    # loudspeaker horn on the parapet
+    fm.box((W / 2 - 1.2, -0.3, H + 0.45), (0.06, 0.06, 0.9), pole)
+    fm.box((W / 2 - 1.2, -0.45, H + 0.85), (0.3, 0.35, 0.3), horn)
+    # flagpole + flag on the pavement, low assembly platform
+    fx, fy = -W / 2 + 1.0, -1.4
+    fm.box((fx, fy, 0.15), (0.6, 0.6, 0.3), conc)
+    fm.box((fx, fy, 3.5), (0.07, 0.07, 6.7), pole)
+    fm.box((fx, fy, 6.88), (0.12, 0.12, 0.08), pole)
+    # flag: slightly waved strip, 1.5 x 0.75
+    segs = 10
+    for i in range(segs):
+        u0, u1 = i / segs, (i + 1) / segs
+        x0, x1 = fx + 0.05 + u0 * 1.5, fx + 0.05 + u1 * 1.5
+        y0, y1 = fy + 0.08 * math.sin(u0 * 6.0), fy + 0.08 * math.sin(u1 * 6.0)
+        fm.face([(x0, y0, 5.95), (x1, y1, 5.95), (x1, y1, 6.7), (x0, y0, 6.7)], flag,
+                uvs=[(u0, 0), (u1, 0), (u1, 1), (u0, 1)])
+    fm.box((W / 2 - 2.6, -1.6, 0.18), (3.2, 1.6, 0.36), conc)            # سکوی صبحگاه
+    fm.box((W / 2 - 2.6, -2.45, 0.05), (3.2, 0.1, 0.1), red)
+    objs.append(fm.obj())
+    export(os.path.join(OUT, "shopfront_k12.glb"), objs)
+
 def build_chair():
     reset()
     B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
@@ -1609,6 +1711,7 @@ if WHAT in ("all", "bazaar"):
     build_bazaar()
 if WHAT in ("all", "k12"):
     build_k12()
+    build_school_front()
 if WHAT in ("all", "chair"):
     build_chair()
 print("DONE interiors")

@@ -1373,7 +1373,7 @@ func shots_v4(g: String) -> void:
 		GameState.appearance["gender"] = "f"
 		m.city.refresh_school()
 		await wait(0.5)
-		await _shop_view("k12", Vector3(5.6, 0.2, -2.2), 0.45, -0.1)
+		await _shop_view("k12", Vector3(5.6, 0.2, -3.0), 0.45, -0.1)
 		await _snap("88_class_back")
 		await _shop_view("k12", Vector3(-2.2, 0.2, -6.6), -0.5, 0.02)
 		await _snap("89_class_desks")
@@ -1386,7 +1386,16 @@ func shots_v4(g: String) -> void:
 		await wait(0.8)
 		await _snap("91_class_lesson")
 		m.hud.close_menu()
+		await _shop_view("k12", Vector3(0.3, 1.0, -4.2), 0.0, -0.05)
+		m.player.sit(m.city.school_seat, m.city.school_node.to_global(City.K12_SEAT), m.city.school_node.global_rotation.y + PI)
+		m.player.first_person = false
+		await wait(0.6)
+		await _snap("95_class_seated")
 		m.player.stand_up()
+		await _shop_view("k12", Vector3(-1.5, 0.2, -0.3), 1.1, -0.05)
+		await _snap("94_class_buffet")
+		await _shop_view("k12", Vector3(1.0, 0.2, 9.0), 0.0, 0.12)
+		await _snap("93_school_front")
 		m._open_books()
 		await wait(0.6)
 		await _snap("92_class_books")
@@ -1611,6 +1620,27 @@ func smoke_v6() -> void:
 	var sub0 := School.subject_at(0)
 	ok("class mark recorded (20)", GameState.marks.has(sub0) and float((GameState.marks[sub0].cont as Array)[0]) == 20.0)
 	ok("period marked attended", GameState.attended.has("1:0"))
+	ok("homework set", GameState.homework.has(sub0))
+	m._do_homework()
+	m.hud.close_menu()
+	m._run_quiz(3)
+	for i in 3:
+		m._on_school_answer(int(m.lesson.qs[m.lesson.i].c))
+	m.hud.close_menu()
+	ok("homework done", not GameState.homework.has(sub0) and (GameState.marks[sub0].cont as Array).size() == 2)
+	m._interact("k12_bufe")
+	await wait(0.2)
+	var kaik := false
+	for it in m._small_items("bufe"):
+		kaik = kaik or str(it.id) == "kaik"
+	ok("school buffet sells cake", m.hud.menu_panel != null and kaik)
+	m.hud.close_menu()
+	var bank_ok := true
+	for key in SchoolQ.MORE:
+		for q in SchoolQ.MORE[key]:
+			bank_ok = bank_ok and (q as Array).size() == 5
+	ok("extra question bank well-formed", bank_ok)
+	ok("stage-4 religion questions exist", School.questions("dini", 11, 4, rng).size() == 4)
 	# skipping period 2 counts as an absence
 	var prev := GameState.minutes
 	GameState.minutes = School.PERIODS[1][1] + 1.0
@@ -1640,6 +1670,25 @@ func smoke_v6() -> void:
 	GameState.track = "tajrobi"
 	ok("grade 10 tajrobi books", School.books().size() >= 5 and School.subjects().has("science"))
 	ok("high school sign", m.city.school_sign.text.begins_with("دبیرستان"))
+	# konkur after the diploma
+	GameState.grade = 12
+	GameState.age = 18
+	School.new_year(true)
+	ok("graduated after grade 12", GameState.graduated and not School.is_student())
+	m._school_office()
+	await wait(0.2)
+	ok("office offers the konkur", m.hud.menu_panel != null)
+	m.hud.close_menu()
+	m._start_konkur()
+	m.hud.close_menu()
+	m._show_school_q()
+	for i in 10:
+		m._on_school_answer(int(m.lesson.qs[m.lesson.i].c))
+	m.hud.close_menu()
+	ok("konkur gives a rank and a university", GameState.konkur_rank > 0 and GameState.konkur_rank < 1500 and GameState.university.contains("علوم پزشکی"), str(GameState.konkur_rank) + " " + GameState.university)
+	GameState.graduated = false
+	GameState.konkur_rank = 0
+	GameState.university = ""
 	# restore an adult player for the rest of the run
 	GameState.age = keep.age
 	GameState.grade = keep.grade

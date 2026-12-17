@@ -66,6 +66,9 @@ var absences := 0
 var attended := {}              # "day:period" -> true (lesson or exam done)
 var school_year_start := 1
 var books_given := false
+var homework := {}              # subject -> game day it was set (v0.6)
+var university := ""            # after the konkur (v0.6)
+var konkur_rank := 0
 
 # runtime only
 var ui_blocking := false
@@ -205,6 +208,9 @@ func reset_new_game() -> void:
 	track = ""
 	graduated = false
 	marks = {}
+	homework = {}
+	university = ""
+	konkur_rank = 0
 	retake = []
 	absences = 0
 	attended = {}
@@ -222,7 +228,7 @@ func to_dict() -> Dictionary:
 		"owned": owned, "hometown": hometown, "energy": energy, "thirst": thirst,
 		"cash": cash, "inventory": inventory, "held": held, "ammo": ammo, "mag": mag, "wanted": wanted,
 		"fridge": fridge, "fridge_day": fridge_day, "photos": photos, "console_best": console_best,
-		"age": age, "grade": grade, "track": track, "graduated": graduated, "marks": marks, "retake": retake,
+		"age": age, "grade": grade, "track": track, "graduated": graduated, "marks": marks, "retake": retake, "homework": homework, "university": university, "konkur_rank": konkur_rank,
 		"absences": absences, "attended": attended, "school_year_start": school_year_start, "books_given": books_given,
 	}
 
@@ -286,6 +292,9 @@ func load_game() -> bool:
 	track = str(d.get("track", ""))
 	graduated = bool(d.get("graduated", false))
 	marks = d.get("marks", {})
+	homework = d.get("homework", {})
+	university = str(d.get("university", ""))
+	konkur_rank = int(d.get("konkur_rank", 0))
 	retake = d.get("retake", [])
 	absences = int(d.get("absences", 0))
 	attended = d.get("attended", {})

@@ -12,6 +12,7 @@ const CAT := {
 	"sangak": "bakery", "barbari": "bakery", "ghannadi": "bakery", "shirini": "bakery",
 	"super": "grocery", "mive": "grocery", "ajil": "grocery", "labaniat": "grocery", "attari": "grocery",
 	"daru": "pharmacy",
+	"bufe": "grocery",      # v0.6 school buffet (city.gd _int_k12)
 	"barber": "barber", "salon": "barber",
 	"bank": "bank",
 	"mobile": "tech", "computer": "tech",
@@ -92,6 +93,9 @@ static func _items(sid: String) -> Array:
 				_b("chips", "چیپس", 7000), _b("puff", "پفک", 6000), _b("doogh", "دوغ", 5000)]
 		"mive":
 			return [_b("apple", "سیب", 3000), _b("juice", "آب‌میوه", 9000)]
+		"bufe":
+			return [_b("puff", "پفک", 6000), _b("kaik", "کیک یزدی", 5000, "در کیف؛ +۱۴ سیری"), _b("milk", "شیر کاکائو", 7000),
+				_b("juice", "آب‌میوه", 9000), _b("sandwich", "ساندویچ الویه", 14000, "در کیف؛ +۴۰ سیری"), _b("water", "آب معدنی", 3000)]
 		"ajil":
 			return [_b("ajil", "آجیل مخلوط", 25000, "در کیف؛ +۲۰ سیری، +۵ انرژی"), _b("chips", "تخمه و چیپس", 7000)]
 		"farsh":

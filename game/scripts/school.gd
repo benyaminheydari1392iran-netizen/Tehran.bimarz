@@ -254,11 +254,18 @@ static func questions(subject: String, grade: int, n: int, rng: RandomNumberGene
 		for i in n:
 			out.append(_math_q(grade, rng))
 		return out
-	var bank: Array = QBANK.get(subject + str(stage(grade)), QBANK.get(subject + "3", QBANK.get(subject + "1", QBANK["farsi" + str(stage(grade))])))
 	var key := subject + str(stage(grade))
-	if ModLoader.extra_questions.has(key):         # v0.6: questions added by mods
-		bank = bank.duplicate()
+	var bank: Array = []
+	bank.append_array(QBANK.get(key, []))
+	bank.append_array(SchoolQ.bank(key))                         # v0.6 extra questions
+	if ModLoader.extra_questions.has(key):                       # v0.6: questions added by mods
 		bank.append_array(ModLoader.extra_questions[key])
+	if bank.size() < n:      # stage without its own bank: borrow the nearest one
+		for alt in [subject + "3", subject + "1", "farsi" + str(stage(grade))]:
+			if bank.size() >= n:
+				break
+			bank.append_array(QBANK.get(alt, []))
+			bank.append_array(SchoolQ.bank(alt))
 	var idx := range(bank.size())
 	for i in idx.size():
 		var j := rng.randi_range(i, idx.size() - 1)

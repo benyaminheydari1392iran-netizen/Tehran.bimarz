@@ -56,6 +56,7 @@ var home_rug: MeshInstance3D
 var school_sign: Label3D
 var school_node: Node3D
 var school_seat: Prop
+var staff: Array = []
 var teacher: Humanoid
 var classmates: Array = []
 var board_label: Label3D
@@ -922,7 +923,7 @@ func _counter(n: Node3D, pos: Vector3, length: float, mat: Material, kind: Strin
 	k.position = pos + Vector3(0, 0, -0.9)
 	n.add_child(k)
 	var roles := {"supermarket": "shopkeeper", "clothes": "shopkeeper", "restaurant": "cook", "phone": "clerk",
-		"school": "instructor", "hospital": "nurse", "hostel": "shopkeeper"}
+		"school": "instructor", "hospital": "nurse", "hostel": "shopkeeper", "k12_bufe": "shopkeeper"}
 	var krng := RandomNumberGenerator.new()
 	krng.seed = hash(kind) + 11
 	var role: String = roles.get(kind, "shopkeeper")
@@ -1525,7 +1526,7 @@ func _int_k12(n: Node3D, W: float, D: float) -> void:
 	for seg in [[-W / 2.0 + 0.3, -0.7], [0.7, W / 2.0 - 0.3]]:
 		var a: float = seg[0]
 		var b: float = seg[1]
-		Mat.add_box_collider(n, Vector3(b - a, 4.4, 0.25), Vector3((a + b) / 2.0, 2.2, -1.5))
+		Mat.add_box_collider(n, Vector3(b - a, 4.4, 0.25), Vector3((a + b) / 2.0, 2.2, -2.6))
 	# desks + benches
 	for gx in K12_COLS:
 		for gz in K12_ROWS:
@@ -1569,15 +1570,26 @@ func _int_k12(n: Node3D, W: float, D: float) -> void:
 	off.collision_mask = 2
 	var cs2 := CollisionShape3D.new()
 	var bs2 := BoxShape3D.new()
-	bs2.size = Vector3(4.0, 2.0, 1.3)
+	bs2.size = Vector3(3.6, 2.0, 2.0)
 	cs2.shape = bs2
 	off.add_child(cs2)
-	off.position = Vector3(0, 1.0, -0.8)
+	off.position = Vector3(3.6, 1.0, -1.2)
 	off.set_meta("shop", "k12_office")
 	off.set_meta("prompt", "دفتر مدرسه")
 	n.add_child(off)
 	interactables.append(off)
-	Mat.label3d(n, "کلاس", Vector3(0, 3.2, -1.36), 40, Color(0.2, 0.2, 0.25), 0, 0)
+	Mat.label3d(n, "کلاس", Vector3(0, 3.2, -2.46), 40, Color(0.2, 0.2, 0.25), 0, 0)
+	# school office desk (معاون) on the right of the hall, buffet counter on the left
+	var desk_m := Mat.col(Color(0.55, 0.38, 0.22), 0.6)
+	Mat.box(n, Vector3(1.6, 0.76, 0.7), Vector3(3.6, 0.38, -2.0), desk_m, true)
+	Mat.label3d(n, "دفتر مدرسه", Vector3(3.6, 2.6, -2.46), 36, Color(0.15, 0.3, 0.55), 0, 0)
+	var dep := Humanoid.new()
+	dep.position = Vector3(3.6, 0, -2.35)
+	n.add_child(dep)
+	dep.set_lod(25.0)
+	staff.append(dep)
+	_counter(n, Vector3(-4.3, 0, -1.25), 2.6, Mat.col(Color(0.85, 0.85, 0.82), 0.5), "k12_bufe", {}, "بوفهٔ مدرسه")
+	Mat.label3d(n, "بوفه", Vector3(-4.3, 2.6, -2.46), 40, Color(0.7, 0.15, 0.15), 0, 0)
 	refresh_school()
 
 ## Sign, teacher and classmates follow the player's gender and grade (schools are single-sex).
@@ -1597,6 +1609,10 @@ func refresh_school() -> void:
 		else:
 			tl.merge({"top": "formal", "shirt": "dfe6ee", "jacket": "", "bottom": "pants", "pants": "2a2e38", "shoes": "formalshoes", "acc": ["glasses"]}, true)
 		teacher.apply_appearance(tl)
+		for st in staff:
+			var dl := tl.duplicate()
+			dl["acc"] = []
+			(st as Humanoid).apply_appearance(dl)
 	for c in classmates:
 		(c as Node).queue_free()
 	classmates.clear()
@@ -2223,6 +2239,20 @@ func _hostel_home(n: Node3D, W: float, D: float) -> void:
 		rug_m.albedo_texture = rug_t
 	rug_m.roughness = 0.95
 	home_rug = Mat.box(n, Vector3(3.2, 0.02, 2.2), Vector3(-3.3, 0.1, zb + 2.0), rug_m)
+	# v0.6: homework at the coffee table (only students see a use for it)
+	var hw := Area3D.new()
+	hw.collision_layer = 0
+	hw.collision_mask = 2
+	var hcs := CollisionShape3D.new()
+	var hbs := BoxShape3D.new()
+	hbs.size = Vector3(2.6, 2.0, 2.6)
+	hcs.shape = hbs
+	hw.add_child(hcs)
+	hw.position = Vector3(-3.3, 1.0, zb + 2.0)
+	hw.set_meta("shop", "homework")
+	hw.set_meta("prompt", "انجام تکلیف")
+	n.add_child(hw)
+	interactables.append(hw)
 	home_rug.name = "HomeRug"
 	refresh_home_rug()
 	# floor lamp + shelf
