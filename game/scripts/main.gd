@@ -125,6 +125,7 @@ func _ready() -> void:
 	hud.set_splash_progress(18, "در حال بارگذاری فونت‌ها و نقشه…")
 	if not auto:
 		await get_tree().create_timer(0.4).timeout
+	ModLoader.scan()          # v0.6: mods (a .pck may replace assets, so before the city is built)
 	city = City.new()
 	city.name = "City"
 	add_child(city)
@@ -159,6 +160,7 @@ func _ready() -> void:
 	for pr in city.props:
 		pr.used.connect(_on_prop_used)
 	player.teleport(city.points["bus"], city.points["bus_yaw"])
+	ModLoader.ready(self)
 	_online_hook()
 	hud.minimap.main = self
 	if auto:
@@ -440,6 +442,7 @@ func _new_game() -> void:
 	hud.open_creation(func(): player.model.apply_appearance(GameState.appearance); player.apply_age(GameState.age), _begin_after_creation)
 
 func _begin_after_creation() -> void:
+	ModLoader.game_started()
 	player.creation_view = false
 	player.model.apply_appearance(GameState.appearance)
 	player.apply_age(GameState.age)
@@ -535,6 +538,7 @@ func _advance_time(delta: float) -> void:
 		GameState.day += 1
 		hud.show_toast("نیمه‌شب شد — روز " + GameState.fa_num(GameState.day))
 		_school_new_day()
+		ModLoader.new_day(GameState.day)
 	_school_tick(prev)
 	GameState.hunger = max(0.0, GameState.hunger - delta * GameState.time_scale * 0.06)
 	GameState.thirst = max(0.0, GameState.thirst - delta * GameState.time_scale * 0.085)
@@ -783,6 +787,8 @@ func _on_enter_building(b: String) -> void:
 		"bus": "",
 		"bazaar": "بازار سرپوشیده: زیر طاق‌های آجری قدم بزن؛ از عطاری و آجیل‌فروشی جلوی حجره‌ها خرید کن.",
 	}
+	if ModLoader.extra_tips.has(b):
+		tips[b] = ModLoader.extra_tips[b]
 	if b.begins_with("s:"):
 		var c := ShopCatalog.cat(b.substr(2))
 		_tip_once("enter_cat_" + c, _small_title(b.substr(2)) + ": " + str(ShopCatalog.HINT.get(c, "")))
@@ -798,6 +804,11 @@ func _tip_once(key: String, text: String) -> void:
 
 # ------------------------------------------------------------ interactions
 func _interact(kind: String) -> void:
+	if kind.begins_with("mod:"):
+		var cb: Callable = mod_actions.get(kind, Callable())
+		if cb.is_valid():
+			cb.call()
+		return
 	if kind.begins_with("s:"):
 		_interact_small(kind.substr(2))
 		return
@@ -1864,6 +1875,8 @@ func _update_online(delta: float) -> void:
 
 # ============================================================ v0.6 school life (School, Textbooks)
 var lesson := {}
+var mod_actions := {}        # "mod:<id>" -> Callable (ModAPI.add_interaction)
+var mod_api: ModAPI
 
 func _begin_student() -> void:
 	GameState.money = 20000
@@ -2145,3 +2158,30 @@ func _after_promotion() -> void:
 			hud.show_toast("رشتهٔ " + str(School.TRACK_FA[GameState.track]) + " — " + School.grade_title())
 			save_now(false))
 	save_now(false)
+
+## v0.6: downloads a mod zip and installs it under user://mods (Mods menu).
+func install_mod_url(url: String) -> void:
+	if not (url.begins_with("http://") or url.begins_with("https://")) or not url.to_lower().contains(".zip"):
+		hud.show_toast("لینک باید به یک فایل zip باشد.")
+		return
+	var req := HTTPRequest.new()
+	add_child(req)
+	var tmp := "user://mods/_download.zip"
+	DirAccess.make_dir_recursive_absolute("user://mods")
+	req.download_file = tmp
+	req.request_completed.connect(func(result: int, code: int, _h, _b):
+		req.queue_free()
+		if result != HTTPRequest.RESULT_SUCCESS or code >= 400:
+			hud.show_toast("دانلود نشد (کد " + str(code) + ")")
+			return
+		var err := ModLoader.install_zip(tmp)
+		DirAccess.remove_absolute(tmp)
+		if err != "":
+			hud.show_toast("نصب نشد: " + err)
+		else:
+			hud.show_toast("ماد نصب شد! بازی را دوباره اجرا کن تا فعال شود."))
+	hud.show_toast("در حال دانلود ماد…")
+	if req.request(url) != OK:
+		req.queue_free()
+		hud.show_toast("دانلود شروع نشد.")
+

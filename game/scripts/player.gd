@@ -150,6 +150,10 @@ func stand_up() -> void:
 	sit_prop = null
 	frozen = false
 	model.sitting = false
+	if p is Node3D and (p as Node3D).has_meta("stand_to"):
+		# e.g. a school bench: step out sideways into the aisle instead of into the desk
+		global_position = (p as Node3D).to_global(p.get_meta("stand_to")) + Vector3(0, 0.05, 0)
+		return
 	global_position += Vector3(sin(model.rotation.y), 0, cos(model.rotation.y)) * 0.5 + Vector3(0, 0.05, 0)
 
 func toggle_camera() -> void:

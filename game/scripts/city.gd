@@ -1513,7 +1513,7 @@ const BAZAAR_TITLES := {"attari": "عطاری", "farsh": "فرش‌فروشی", 
 const K12_COLS := [-4.3, 0.0, 4.3]
 const K12_ROWS := [-4.6, -6.0, -7.4, -8.8]
 ## The player's seat: middle column, second row, right-hand place on the bench.
-const K12_SEAT := Vector3(0.3, 0.43, -6.0 + 0.6)
+const K12_SEAT := Vector3(0.3, 0.0, -6.0 + 0.6)     # floor point under the seat (sit anim puts the hips on the bench)
 
 func _int_k12(n: Node3D, W: float, D: float) -> void:
 	school_node = n
@@ -1552,11 +1552,12 @@ func _int_k12(n: Node3D, W: float, D: float) -> void:
 	bs.size = Vector3(2.2, 2.0, 1.4)
 	cs.shape = bs
 	a.add_child(cs)
-	a.position = Vector3(K12_SEAT.x, 1.0, K12_SEAT.z + 0.4)
+	a.position = Vector3(K12_SEAT.x, 1.0, K12_SEAT.z + 0.5)
 	school_seat = Prop.new()          # invisible sit target for the player's bench seat
 	school_seat.kind = "school_bench"
 	school_seat.radius = 0.0
 	school_seat.position = K12_SEAT
+	school_seat.set_meta("stand_to", Vector3(1.35, 0, 0))     # the aisle between the middle and right columns
 	n.add_child(school_seat)
 	a.set_meta("shop", "k12_desk")
 	a.set_meta("prompt", "نشستن سر کلاس")
@@ -1607,7 +1608,7 @@ func refresh_school() -> void:
 	for gx in K12_COLS:
 		for gz in K12_ROWS:
 			for sx in [-0.3, 0.3]:
-				seats.append(Vector3(gx + sx, 0.43, gz + 0.6))
+				seats.append(Vector3(gx + sx, 0.0, gz + 0.6))
 	var k := 0
 	for p in seats:
 		if (p as Vector3).distance_to(K12_SEAT) < 0.1:
@@ -1616,7 +1617,7 @@ func refresh_school() -> void:
 		if k % 2 == 0:          # about half the class is seated (keeps it light on phones)
 			continue
 		var h := Humanoid.new()
-		h.position = p + Vector3(0, -0.43, 0)
+		h.position = p
 		h.rotation.y = PI
 		h.scale = Vector3.ONE * sc
 		school_node.add_child(h)

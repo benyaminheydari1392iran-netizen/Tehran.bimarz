@@ -69,7 +69,9 @@ const DEFS := {
 }
 
 static func def(id: String) -> Dictionary:
-	return DEFS.get(id, {})
+	if DEFS.has(id):
+		return DEFS[id]
+	return ModLoader.extra_items.get(id, {})      # v0.6: items added by mods
 
 static func name_fa(id: String) -> String:
 	return str(def(id).get("name", id))

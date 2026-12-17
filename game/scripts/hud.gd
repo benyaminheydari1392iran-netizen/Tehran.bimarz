@@ -780,9 +780,52 @@ func _settings_into(box: VBoxContainer) -> void:
 	box.add_child(_menu_row("camera", Color("#5B6EE1"), "دوربین", "اول‌شخص یا سوم‌شخص", func(): main.player.toggle_camera()))
 	box.add_child(_menu_row("gear", Color("#6B7280"), "کیفیت گرافیک", "بالا یا پایین، برای گوشی‌های ضعیف", func(): main.toggle_gfx()))
 	box.add_child(_menu_row("chat", Color("#E9A93A"), "آنلاین (آزمایشی)", "با دوستانت در یک شهر بازی کن", open_online))
+	box.add_child(_menu_row("dice", Color("#8E5BD6"), "مادها", "افزونه‌های ساخت بازیکن‌ها — " + ModLoader.summary(), open_mods))
 	box.add_child(_menu_row("close", Color("#D9483B"), "بازی جدید", "ذخیرهٔ فعلی پاک می‌شود", func(): main.new_game_confirm()))
 
 ## A tappable settings/menu row: coloured icon tile, title + hint, chevron (RTL).
+# ------------------------------------------------------------ v0.6 mods
+const MODDING_DOC := "https://github.com/benyaminheydari1392iran-netizen/Tehran.bimarz/blob/main/docs/MODDING.md"
+var _mod_url: LineEdit
+
+func open_mods() -> void:
+	var body := _open_sheet("مادها", "menu")
+	body.add_child(UiKit.lbl("ماد یعنی افزونه‌ای که بازیکن‌ها می‌سازند: کالا و مغازه، سؤال درسی، ساختمان و مدل، یا اسکریپت کامل. تغییرِ فعال/غیرفعال بعد از اجرای دوبارهٔ بازی اعمال می‌شود.", 19, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+	if ModLoader.mods.is_empty():
+		body.add_child(UiKit.lbl("هنوز ماد نصب نیست.", 22, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+	for m in ModLoader.mods:
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", UiKit.sb(Color(0.2, 0.15, 0.13, 0.92), 18, 14, UiKit.LINE, 1))
+		body.add_child(card)
+		var v := UiKit.vcol(6)
+		card.add_child(v)
+		var title := str(m.name) + ("  v" + str(m.version) if str(m.get("version", "")) != "" else "")
+		v.add_child(UiKit.lbl(title, 23, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true))
+		var meta := ("سازنده: " + str(m.author) + " · " if str(m.get("author", "")) != "" else "") + ("همراه بازی" if m.builtin else "نصب‌شده")
+		v.add_child(UiKit.lbl(meta, 17, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+		if str(m.get("description", "")) != "":
+			v.add_child(UiKit.lbl(str(m.description), 18, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+		for e in m.errors:
+			v.add_child(UiKit.lbl("⚠ " + str(e), 17, UiKit.RED, HORIZONTAL_ALIGNMENT_RIGHT, true))
+		var id := str(m.id)
+		var on: bool = m.enabled
+		var b := UiKit.btn("فعال ✓" if on else "غیرفعال", func():
+			ModLoader.set_enabled(id, not on)
+			show_toast("بعد از اجرای دوبارهٔ بازی اعمال می‌شود.")
+			open_mods(), 20, "chip_on" if on else "chip")
+		b.custom_minimum_size = Vector2(160, 52)
+		v.add_child(b)
+	body.add_child(UiKit.lbl("نصب ماد از لینک (فایل zip):", 21, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+	_mod_url = LineEdit.new()
+	_mod_url.placeholder_text = "https://…/my_mod.zip"
+	_mod_url.text_direction = Control.TEXT_DIRECTION_LTR
+	_mod_url.custom_minimum_size = Vector2(0, 60)
+	body.add_child(_mod_url)
+	body.add_child(UiKit.btn("دانلود و نصب", func(): main.install_mod_url(_mod_url.text.strip_edges()), 22, "red"))
+	body.add_child(UiKit.btn("راهنمای ساخت ماد", func(): OS.shell_open(MODDING_DOC), 20, "outline"))
+	if not OS.has_feature("mobile"):
+		body.add_child(UiKit.btn("باز کردن پوشهٔ مادها", func(): OS.shell_open(ProjectSettings.globalize_path(ModLoader.USER_DIR)), 20, "outline"))
+
 func _menu_row(icon: String, col: Color, title: String, hint: String, cb: Callable) -> Control:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(0, 76)

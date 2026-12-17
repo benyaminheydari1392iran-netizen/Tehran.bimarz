@@ -54,6 +54,13 @@ static func enterable(sid: String) -> bool:
 
 ## Items per shop id (falls back to the category list).
 static func items(sid: String) -> Array:
+	var base := _items(sid)
+	if ModLoader.extra_shop.has(sid):              # v0.6: goods added by mods
+		base = base.duplicate()
+		base.append_array(ModLoader.extra_shop[sid])
+	return base
+
+static func _items(sid: String) -> Array:
 	match sid:
 		"kababi":
 			return [_e("koobideh", "چلوکباب کوبیده", 35000, 75), _e("joojeh", "جوجه‌کباب", 32000, 70), _e("barg", "چلوکباب برگ", 58000, 85),

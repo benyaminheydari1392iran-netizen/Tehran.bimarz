@@ -1512,7 +1512,6 @@ def build_k12():
     for (a, b) in ((xl, -0.7), (0.7, xr)):
         rm.box(((a + b) / 2, yp, H / 2), (b - a, 0.2, H), wall, tile=1.6)
     rm.box((0, yp, 3.45), (1.4, 0.2, H - 2.9 + 0.0), wall, tile=1.6)
-    rm.box((0, yp - 0.11, 1.45), (1.5, 0.04, 2.9), bwood, skip=('front',)) if False else None
     for sx in (-0.74, 0.74):
         rm.box((sx, yp, 1.45), (0.08, 0.26, 2.9), bwood)
     rm.box((0, yp, 2.94), (1.56, 0.26, 0.08), bwood)
@@ -1534,7 +1533,6 @@ def build_k12():
     fr.box((tx - 0.6, ty + 0.72, 0.75), (0.45, 0.05, 0.6), black)
     for (dx, dy) in ((-0.2, -0.2), (0.2, -0.2), (-0.2, 0.2), (0.2, 0.2)):
         fr.box((tx - 0.6 + dx, ty + 0.5 + dy, 0.22), (0.03, 0.03, 0.44), black)
-    fr.lathe([(0.0, 0.0), (0.22, 0.0), (0.22, 0.03), (0.0, 0.03)], clockf, seg=24, c=(0, 0, 0)) if False else None
     cx_, cy_ = 0.0, by - 0.02
     pts = [(cx_ + 0.22 * math.cos(a), cy_ - 0.02, 3.25 + 0.22 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 25)[:-1]]
     fr.face(pts, clockf)
@@ -1574,16 +1572,18 @@ def build_k12():
         fm = frame_g if ci == 1 else frame_b
         for gz in K12_ROWS:
             x, y, _ = G(gx, 0, gz)
+            # Blender +y points at the board (Godot -z): the desk is in front of the pupil, the
+            # bench behind the desk on the door side, so everyone faces the board.
             dk.box((x, y, 0.74), (1.2, 0.45, 0.03), top)
-            dk.box((x, y + 0.02, 0.6), (1.16, 0.38, 0.01), fm)          # book shelf under the top
-            dk.box((x, y - 0.21, 0.44), (1.16, 0.02, 0.6), fm, tile=1.0)  # modesty panel
-            dk.box((x, y + 0.62, 0.43), (1.2, 0.34, 0.03), top)          # bench
-            dk.box((x, y + 0.8, 0.68), (1.2, 0.02, 0.28), top)           # backrest
+            dk.box((x, y - 0.02, 0.6), (1.16, 0.38, 0.01), fm)          # book shelf under the top
+            dk.box((x, y + 0.21, 0.44), (1.16, 0.02, 0.6), fm, tile=1.0)  # modesty panel (board side)
+            dk.box((x, y - 0.62, 0.43), (1.2, 0.34, 0.03), top)          # bench
+            dk.box((x, y - 0.8, 0.68), (1.2, 0.02, 0.28), top)           # backrest
             for sx in (-0.56, 0.56):
                 dk.box((x + sx, y, 0.37), (0.04, 0.04, 0.74), fm)
-                dk.box((x + sx, y + 0.62, 0.21), (0.04, 0.04, 0.42), fm)
-                dk.box((x + sx, y + 0.3, 0.04), (0.04, 0.9, 0.04), fm)    # floor runner joining desk + bench
-                dk.box((x + sx, y + 0.8, 0.55), (0.03, 0.03, 0.3), fm)
+                dk.box((x + sx, y - 0.62, 0.21), (0.04, 0.04, 0.42), fm)
+                dk.box((x + sx, y - 0.3, 0.04), (0.04, 0.9, 0.04), fm)    # floor runner joining desk + bench
+                dk.box((x + sx, y - 0.8, 0.55), (0.03, 0.03, 0.3), fm)
     objs.append(dk.obj())
     export(os.path.join(OUT, "interior_k12.glb"), objs)
 

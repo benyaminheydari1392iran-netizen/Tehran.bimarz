@@ -65,6 +65,7 @@ func smoke_part2() -> void:
 	await smoke_v3()
 	await smoke_v5()
 	await smoke_v6()
+	await smoke_mods()
 	await smoke_online_local()
 	_summary()
 
@@ -1647,4 +1648,43 @@ func smoke_v6() -> void:
 	GameState.minutes = keep.min
 	m.player.apply_age(GameState.age)
 	m.city.refresh_school()
+
+## v0.6 mods: the shipped example mod loads, adds an item, shop goods, questions and a stand.
+func smoke_mods() -> void:
+	var ex: Dictionary = {}
+	for md in ModLoader.mods:
+		if md.id == "example_balal":
+			ex = md
+	ok("example mod found", not ex.is_empty() and ex.builtin)
+	if ex.is_empty():
+		return
+	ok("example mod off by default", not ex.enabled)
+	ModLoader._apply(ex)
+	ok("mod item registered", Items.name_fa("balal") == "بلال کبابی" and Items.is_consumable("balal"))
+	var found := false
+	for it in ShopCatalog.items("mive"):
+		if str(it.id) == "balal":
+			found = true
+	ok("mod shop goods", found)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var qs := School.questions("science", 5, 40, rng)
+	var hit := false
+	for q in qs:
+		if str(q.q).contains("ذرت"):
+			hit = true
+	ok("mod school question", hit)
+	var before: int = m.city.interactables.size()
+	var inst = ModLoader.instances.back()
+	var api := ModAPI.new(m)
+	api.mod_dir = ex.dir
+	inst.call("_mod_ready", api)
+	ok("mod placed an interaction", m.city.interactables.size() == before + 1)
+	var key: String = str(m.city.interactables.back().get_meta("shop"))
+	m._interact(key)
+	await wait(0.2)
+	ok("mod shop opens", m.hud.menu_panel != null)
+	m.hud.close_menu()
+	var zip_err := ModLoader.install_zip("res://does_not_exist.zip")
+	ok("bad zip is rejected", zip_err != "")
 
