@@ -332,6 +332,10 @@ func _shop_view(kind: String, local: Vector3, yaw: float, pitch: float) -> void:
 	var fwd: Vector3 = n.global_transform.basis * Vector3(-sin(yaw), 0, -cos(yaw))
 	await _view(p, atan2(fwd.x, fwd.z), pitch, true)
 
+func _yaw_of(n: Node3D, local_dir: Vector3) -> float:
+	var f: Vector3 = n.global_transform.basis * local_dir
+	return atan2(f.x, f.z)
+
 func _view(pos: Vector3, yaw: float, pitch: float, fp := false) -> void:
 	m.player.teleport(pos, yaw)
 	m.player.yaw = yaw + PI
@@ -1325,6 +1329,15 @@ func shots_v4(g: String) -> void:
 					await _view(p, atan2(f.x, f.z), -0.12, true)
 					await _snap("82_sangak_oven")
 				break
+		var bz: Node3D = m.city.get_node_or_null("Bazaar")
+		ok("bazaar built", bz != null)
+		if bz != null:
+			await _view(bz.to_global(Vector3(0, 0.2, 9.0)), _yaw_of(bz, Vector3(0, 0, -1)), 0.2, true)
+			await _snap("83_bazaar_portal")
+			await _view(bz.to_global(Vector3(0.8, 0.2, -1.5)), _yaw_of(bz, Vector3(0, 0, -1)), 0.12, true)
+			await _snap("84_bazaar_corridor")
+			await _view(bz.to_global(Vector3(-1.0, 0.2, -12.0)), _yaw_of(bz, Vector3(0.8, 0, -0.6)), 0.05, true)
+			await _snap("85_bazaar_shops")
 		return
 	# 1. HUD on the street
 	m.player.teleport(Vector3(-30.0, City.SLAB + 0.1, 9.0), 0)

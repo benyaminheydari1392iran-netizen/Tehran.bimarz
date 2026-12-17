@@ -1197,6 +1197,213 @@ def build_bakery_items():
         bread(rk, sang, x, Dd * math.cos(tilt) / 2, z0 + Dd * math.sin(tilt) / 2 + 0.02, 0.78, 0.4, tilt=tilt, seg=16)
     export(os.path.join(ITEMS, "bread_rack.glb"), [rk.obj()])
 
+# ============================================================ covered bazaar (بازار سرپوشیده)
+# References (2026-12-17; Alamy "porcelain stores in Tehran Grand Bazaar", Tehran Grand Bazaar
+# entrance and corridor photos, Tabriz bazaar corridor photos): a long brick corridor of repeated
+# bays, each bay roofed by a pointed brick vault with a skylight (rowzan) at its crown and a brick
+# rib between bays; shops (hojreh) on both sides behind pointed arches, coloured-glass (orsi)
+# windows in the upper arches, stone floor, brass lanterns hanging down the middle, goods spilling
+# out: spice barrels, hung carpets, copper/porcelain shelves, fabric bolts; tiled pishtaq portal.
+def tex_orsi(n=256, seed=201):
+    img = np.ones((n, n, 3)) * np.array(hexc('#3A2616'))
+    cols = ['#C62828', '#1565C0', '#F9A825', '#2E7D32', '#E8EAF6']
+    k = 6
+    c = n // k
+    rng = np.random.default_rng(seed)
+    for i in range(k):
+        for j in range(k):
+            img[i * c + 3:(i + 1) * c - 3, j * c + 3:(j + 1) * c - 3] = np.array(hexc(cols[int(rng.integers(len(cols)))]))
+    return img
+
+def tex_fabric(n=128, c='#8E244D', seed=211):
+    y, x = np.mgrid[0:n, 0:n] / n
+    base = np.array(hexc(c))
+    img = base * (0.85 + 0.15 * np.sin(x * 40)[..., None])
+    return np.clip(img, 0, 1)
+
+def _pointed(half, rise, seg=10, z0=0.0):
+    """pointed-arch profile from (-half, z0) over the apex to (half, z0); returns [(x, z)]."""
+    # two arcs centred at (+e, z0) / (-e, z0): R = half + e, rise^2 = R^2 - e^2
+    e = (rise * rise - half * half) / (2 * half)
+    R = half + e
+    out = []
+    a_apex = math.atan2(rise, -e)
+    for k in range(seg + 1):
+        a = math.pi + (a_apex - math.pi) * k / seg
+        out.append((e + R * math.cos(a), z0 + R * math.sin(a)))
+    right = [(-x, z) for (x, z) in reversed(out[:-1])]
+    return out + right
+
+def build_bazaar():
+    reset()
+    B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
+    NB, BAY = 8, 4.0
+    L = NB * BAY
+    HW = 3.0               # corridor half width
+    SD = 3.0               # shop depth
+    SPR = 5.2              # vault springing height
+    RISE = 3.2
+    brick = mat("bz_brick", img=image("bz_brick", B.tex_brick(512, '#C79A68', '#E6D5B5', 16, 8, 31)), rough=0.85)
+    rib = mat("bz_rib", img=image("bz_rib", B.tex_brick(256, '#A8764A', '#D8C3A0', 10, 4, 32)), rough=0.85)
+    kahgel = mat("bz_kahgel", img=image("bz_kahgel", B.tex_plaster(256, '#BFA27C', 33)), rough=0.95)
+    floor = mat("bz_floor", img=image("bz_floor", B.tex_stone(512, '#B9AE9A', 34, 6, 4)), rough=0.6)
+    sky = mat("bz_sky", color=hexc('#FFF6DE'), rough=0.2, emit=(hexc('#FFF3D6'), 5.0))
+    orsi = mat("bz_orsi", img=image("bz_orsi", tex_orsi()), rough=0.2, emit=(hexc('#FFFFFF'), 0.0))
+    tile = mat("bz_tile", img=image("bz_tile", B.tex_girih(512)), rough=0.3)
+    wood = mat("bz_wood", img=image("bz_wood", tex_wood(128, '#6B4426', 202)), rough=0.6)
+    brass = mat("bz_brass", color=hexc('#C9A043'), rough=0.3, metal=0.9)
+    lampglow = mat("bz_lamp", color=hexc('#FFD27A'), rough=0.3, emit=(hexc('#FFB84A'), 5.0))
+    carpet = mat("bz_carpet", img=image("bz_carpet", B.tex_carpet(512, 41)), rough=0.9)
+    carpet2 = mat("bz_carpet2", img=image("bz_carpet2", B.tex_carpet(512, 77)), rough=0.9)
+    copper = mat("bz_copper", color=hexc('#B66A3C'), rough=0.3, metal=0.9)
+    china = mat("bz_china", img=image("bz_china", tex_plate(256, 43)), rough=0.2)
+    sackm = mat("bz_sack", img=image("bz_sack", B.tex_plaster(128, '#D9C9A6', 44)), rough=0.95)
+    spices = [mat("bz_sp%d" % i, color=hexc(c), rough=0.95) for i, c in
+              enumerate(['#C0392B', '#E67E22', '#F1C40F', '#7D5A3C', '#556B2F', '#8E44AD'])]
+    fabrics = [mat("bz_fab%d" % i, img=image("bz_fab%d" % i, tex_fabric(128, c, 211 + i)), rough=0.8) for i, c in
+               enumerate(['#8E244D', '#1F4E79', '#C9A227', '#2E6B3A', '#B03A2E', '#EDE3D1'])]
+    dark = mat("bz_dark", color=hexc('#1E1712'), rough=0.9)
+    objs = []
+    rng = np.random.default_rng(9)
+    prof = _pointed(HW, RISE, 10, SPR)
+
+    sh = MB("bazaar_shell")
+    sh.face([(-HW, 0, 0.02), (HW, 0, 0.02), (HW, L, 0.02), (-HW, L, 0.02)], floor, tile=3.0)
+    # vault strips (inside brick, outside kahgel), ribs and skylights per bay
+    for b in range(NB):
+        y0, y1 = b * BAY, (b + 1) * BAY
+        for k in range(len(prof) - 1):
+            (xa, za), (xb, zb) = prof[k], prof[k + 1]
+            sh.face([(xa, y0, za), (xa, y1, za), (xb, y1, zb), (xb, y0, zb)], brick, tile=1.6)
+            o = 0.35
+            sh.face([(xa * (1 + o / HW), y0, za + o), (xb * (1 + o / HW), y0, zb + o), (xb * (1 + o / HW), y1, zb + o), (xa * (1 + o / HW), y1, za + o)], kahgel, tile=2.0)
+        # rib (transverse arch) at the start of each bay
+        for k in range(len(prof) - 1):
+            (xa, za), (xb, zb) = prof[k], prof[k + 1]
+            for yy in (y0 + 0.02, y0 + 0.36):
+                sh.face([(xa, yy, za - 0.25), (xb, yy, zb - 0.25), (xb, yy, zb), (xa, yy, za)][::(1 if yy > y0 + 0.1 else -1)], rib, tile=0.8)
+            sh.face([(xa, y0 + 0.02, za - 0.25), (xa, y0 + 0.36, za - 0.25), (xb, y0 + 0.36, zb - 0.25), (xb, y0 + 0.02, zb - 0.25)][::-1], rib, tile=0.8)
+        # skylight: octagonal glowing disc just under the crown + little drum on the roof
+        cy = (y0 + y1) / 2
+        apex = SPR + RISE
+        pts = [(0.55 * math.cos(a), cy + 0.55 * math.sin(a), apex - 0.08) for a in np.linspace(0, 2 * math.pi, 9)[:-1]]
+        sh.face(pts[::-1], sky)
+        sh.lathe([(0.75, apex + 0.2), (0.75, apex + 0.75), (0.0, apex + 0.95)], kahgel, seg=8, c=(0, cy, 0))
+    # side walls with pointed shop arches; upper arch glazed with orsi
+    for side in (-1, 1):
+        x = side * HW
+        for b in range(NB):
+            y0, y1 = b * BAY, (b + 1) * BAY
+            # piers
+            sh.box((x, y0 + 0.4, SPR / 2), (0.5, 0.8, SPR), brick, tile=1.6)
+            # spandrel over the shop opening with a pointed arch top at 3.6
+            ap = _pointed(1.6, 1.2, 8, 2.4)
+            for k in range(len(ap) - 1):
+                (ya, za), (yb, zb) = ap[k], ap[k + 1]
+                cyy = (y0 + 0.8 + y1) / 2
+                sh.face([(x, cyy + ya, za), (x, cyy + yb, zb), (x, cyy + yb, SPR), (x, cyy + ya, SPR)][::side], brick, tile=1.6)
+            # orsi window in the upper wall
+            cyy = (y0 + 0.8 + y1) / 2
+            sh.face([(x - side * 0.03, cyy - 0.7, 4.05), (x - side * 0.03, cyy + 0.7, 4.05), (x - side * 0.03, cyy + 0.7, 5.0), (x - side * 0.03, cyy - 0.7, 5.0)][::side], orsi,
+                    uvs=[(0, 0), (1, 0), (1, 1), (0, 1)][::side])
+            # shop: floor platform, back + side walls, ceiling, wooden shutter box on top
+            sx0, sx1 = x, x + side * SD
+            sh.box(((sx0 + sx1) / 2, cyy, 0.15), (SD, 3.2, 0.3), mat("bz_stone2", img=image("bz_stone2", B.tex_stone(256, '#A99D88', 35, 4, 2)), rough=0.6), tile=1.5)
+            sh.face([(sx1, cyy - 1.6, 0.3), (sx1, cyy + 1.6, 0.3), (sx1, cyy + 1.6, 3.6), (sx1, cyy - 1.6, 3.6)][::-side], brick, tile=1.6)
+            sh.face([(sx0, cyy - 1.6, 3.6), (sx1, cyy - 1.6, 3.6), (sx1, cyy + 1.6, 3.6), (sx0, cyy + 1.6, 3.6)][::-side], brick, tile=1.6)
+            for sy in (-1.6, 1.6):
+                sh.face([(sx0, cyy + sy, 0.3), (sx1, cyy + sy, 0.3), (sx1, cyy + sy, 3.6), (sx0, cyy + sy, 3.6)][::(side if sy > 0 else -side)], brick, tile=1.6)
+            sh.box((x + side * 0.05, cyy, 2.3), (0.1, 3.2, 0.12), wood)
+        sh.box((x, L - 0.1, SPR / 2), (0.5, 0.2, SPR), brick, tile=1.6)
+        # outer wall + flat roof over the shops
+        ox = side * (HW + SD + 0.15)
+        sh.box((ox, L / 2, 2.85), (0.3, L, 5.7), kahgel, tile=2.0)
+        sh.face([(side * HW, 0, 5.6), (ox, 0, 5.6), (ox, L, 5.6), (side * HW, L, 5.6)][::side], kahgel, tile=2.0)
+    # far end: blind wall with a dark arch (the bazaar goes on)
+    endp = _pointed(HW, RISE, 10, SPR)
+    sh.face([(-HW, L, 0), (HW, L, 0), (HW, L, SPR)] + [(x, L, z) for x, z in reversed(endp)][1:-1] + [(-HW, L, SPR)], brick, tile=1.6)
+    dp = _pointed(1.4, 1.0, 8, 2.6)
+    sh.face([(-1.4, L - 0.05, 0.02), (1.4, L - 0.05, 0.02)] + [(x, L - 0.05, z) for x, z in reversed(dp)], dark)
+    # pishtaq portal at the entrance (y = 0, facing -y): brick block with tiled frame + pointed arch
+    PW, PH = 9.0, 10.5
+    portal = _pointed(HW, RISE, 12, SPR)
+    face = [(-PW, -0.01, 0), (-HW, -0.01, 0), (-HW, -0.01, SPR)] + [(x, -0.01, z) for x, z in portal][1:-1] + [(HW, -0.01, SPR), (HW, -0.01, 0), (PW, -0.01, 0), (PW, -0.01, PH), (-PW, -0.01, PH)]
+    sh.face(face[::-1], brick, tile=1.6)
+    for k in range(len(portal) - 1):
+        (xa, za), (xb, zb) = portal[k], portal[k + 1]
+        sh.face([(xa, -0.02, za), (xb, -0.02, zb), (xb * 1.18, -0.02, zb + 0.55), (xa * 1.18, -0.02, za + 0.55)][::-1], tile, tile=1.2)
+    sh.box((0, -0.05, PH - 0.9), (PW * 1.6, 0.1, 1.1), tile, tile=1.2)
+    for sx in (-1, 1):
+        sh.box((sx * (HW + 0.35), -0.05, SPR / 2), (0.7, 0.1, SPR), tile, tile=1.2)
+        sh.box((sx * PW, 0.3, PH / 2), (0.6, 0.6, PH), brick, tile=1.6)
+    sh.box((0, 0.3, PH + 0.15), (PW * 2 + 0.6, 0.6, 0.3), brick, tile=1.6)
+    objs.append(sh.obj())
+
+    # goods per shop (alternating trades) + lanterns
+    gd = MB("bazaar_goods")
+    trades = ['spice', 'carpet', 'copper', 'fabric', 'china', 'spice', 'carpet', 'fabric']
+    for side in (-1, 1):
+        for b in range(NB):
+            cyy = (b * BAY + 0.8 + (b + 1) * BAY) / 2
+            tr = trades[(b + (0 if side < 0 else 3)) % len(trades)]
+            x0 = side * HW
+            xb = x0 + side * (SD - 0.05)
+            if tr == 'spice':
+                for k in range(6):
+                    px = x0 + side * (0.45 + (k // 3) * 0.55)
+                    py = cyy - 0.9 + (k % 3) * 0.9
+                    gd.lathe([(0.0, 0.3), (0.24, 0.3), (0.26, 0.85), (0.0, 0.85)], sackm, seg=10, c=(px, py, 0.0))
+                    gd.lathe([(0.25, 0.85), (0.0, 1.0)], spices[(k + b) % len(spices)], seg=10, c=(px, py, 0.0))
+                for lv in range(3):
+                    gd.box((xb - side * 0.2, cyy, 1.2 + lv * 0.6), (0.4, 2.8, 0.03), wood)
+                    for k in range(9):
+                        gd.box((xb - side * 0.2, cyy - 1.2 + k * 0.3, 1.33 + lv * 0.6), (0.18, 0.18, 0.24), spices[(k + lv) % len(spices)])
+            elif tr == 'carpet':
+                for k, cm in enumerate((carpet, carpet2)):
+                    yy = cyy - 0.7 + k * 1.4
+                    gd.face([(xb - side * 0.02, yy - 0.6, 0.7), (xb - side * 0.02, yy + 0.6, 0.7), (xb - side * 0.02, yy + 0.6, 3.3), (xb - side * 0.02, yy - 0.6, 3.3)][::-side], cm,
+                            uvs=[(0, 0), (1, 0), (1, 1), (0, 1)][::-side])
+                for k in range(5):
+                    gd.box((x0 + side * 1.2, cyy, 0.34 + k * 0.06), (1.6, 2.2 - k * 0.1, 0.06), carpet if k % 2 else carpet2, tile=2.0)
+                # one carpet draped over the arch front, as in the photos
+                gd.face([(x0 + side * 0.02, cyy - 0.65, 1.4), (x0 + side * 0.02, cyy + 0.65, 1.4), (x0 + side * 0.02, cyy + 0.65, 3.1), (x0 + side * 0.02, cyy - 0.65, 3.1)][::side], carpet2,
+                        uvs=[(0, 0), (1, 0), (1, 1), (0, 1)][::side])
+            elif tr in ('copper', 'china'):
+                for lv in range(4):
+                    z = 0.8 + lv * 0.62
+                    gd.box((xb - side * 0.22, cyy, z), (0.44, 3.0, 0.04), wood)
+                    for k in range(7):
+                        py = cyy - 1.2 + k * 0.4
+                        if tr == 'copper':
+                            gd.lathe([(0.0, 0.0), (0.12, 0.02), (0.15, 0.16), (0.08, 0.3), (0.06, 0.36), (0.0, 0.36)], copper, seg=10, c=(xb - side * 0.22, py, z + 0.02))
+                        else:
+                            pts = [(xb - side * 0.3, py + 0.15 * math.cos(a), z + 0.18 + 0.15 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 13)[:-1]]
+                            gd.face(pts[::-side], china, uvs=[(0.5 + 0.5 * math.cos(a), 0.5 + 0.5 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 13)[:-1]][::-side])
+                for k in range(4):
+                    gd.lathe([(0.0, 0.3), (0.22, 0.3), (0.3, 0.45), (0.0, 0.47)], copper, seg=12, c=(x0 + side * 0.6, cyy - 0.9 + k * 0.6, 0.0))
+            elif tr == 'fabric':
+                for lv in range(4):
+                    z = 0.6 + lv * 0.62
+                    gd.box((xb - side * 0.25, cyy, z), (0.5, 3.0, 0.04), wood)
+                    for k in range(9):
+                        gd.box((xb - side * 0.25, cyy - 1.3 + k * 0.32, z + 0.17), (0.45, 0.28, 0.3), fabrics[(k + lv * 2) % len(fabrics)], tile=0.3)
+                gd.box((x0 + side * 1.0, cyy, 0.75), (0.9, 1.8, 0.9), wood)
+                for k in range(4):
+                    gd.box((x0 + side * 1.0, cyy - 0.6 + k * 0.4, 1.25), (0.7, 0.3, 0.1), fabrics[k % len(fabrics)], tile=0.3)
+    for b in range(NB):
+        cy = b * BAY + BAY / 2
+        top = SPR + RISE - 0.1
+        gd.box((0, cy, (top + 4.2) / 2), (0.02, 0.02, top - 4.2), brass)
+        gd.lathe([(0.0, 3.55), (0.16, 3.62), (0.2, 3.85), (0.16, 4.05), (0.06, 4.15), (0.0, 4.25)], lampglow, seg=8, c=(0, cy, 0.0))
+        gd.lathe([(0.21, 3.6), (0.21, 3.64), (0.0, 3.5)], brass, seg=8, c=(0, cy, 0.0))
+    objs.append(gd.obj())
+    # hand-wound faces on the mirrored (right) side: render both sides so nothing goes black
+    import bpy
+    for m_ in bpy.data.materials:
+        if m_.name.startswith("bz_"):
+            m_.use_backface_culling = False
+    export(os.path.join(OUT, "bazaar.glb"), objs)
+
 def build_chair():
     reset()
     B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
@@ -1215,6 +1422,8 @@ if WHAT in ("all", "phone"):
     build_phone()
 if WHAT in ("all", "bakery"):
     build_bakery_items()
+if WHAT in ("all", "bazaar"):
+    build_bazaar()
 if WHAT in ("all", "chair"):
     build_chair()
 print("DONE interiors")

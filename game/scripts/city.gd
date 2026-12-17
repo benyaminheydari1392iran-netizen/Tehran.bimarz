@@ -91,6 +91,7 @@ func _reserve_specials() -> void:
 	reserved.append(Rect2(-9, -88, 18, 20))   # mosque
 	reserved.append(Rect2(-60, -40, 25, 18))  # dead-end alley (gun seller) + its flanking buildings
 	reserved.append(Rect2(35, 65, 50, 30))    # Laleh park
+	reserved.append(Rect2(62, -57, 20, 35))   # covered bazaar (v0.5)
 
 func _foot(cx: float, w: float, d: float, side: int) -> Rect2:
 	if side < 0:
@@ -715,6 +716,7 @@ func _specials() -> void:
 	_shop("hospital", 60, 1, 26, 16, 13.0)
 	_bus_station()
 	_mosque()
+	_bazaar()
 
 func _shop_root(cx: float, side: int) -> Node3D:
 	var n := Node3D.new()
@@ -1480,6 +1482,64 @@ func _static_bus(pos: Vector3, yaw: float) -> void:
 		for sx in [-1.0, 1.0]:
 			var w := Mat.cyl(b, 0.5, 0.5, 0.35, Vector3(sx * 1.1, 0.5, zz), tire)
 			w.rotation.z = PI / 2
+
+## v0.5: covered bazaar (Blender build_bazaar, from Tehran Grand Bazaar photos). Portal faces the
+## street at z = -60; the 32 m vaulted corridor runs south. Two of the spice shops are real stalls.
+func _bazaar() -> void:
+	var g := AssetHook.instance("building", "bazaar")
+	if g == null:
+		return
+	var n := Node3D.new()
+	n.name = "Bazaar"
+	n.position = Vector3(72.0, SLAB, -55.0)
+	n.rotation.y = PI
+	add_child(n)
+	n.add_child(g)
+	var L := 32.0
+	for sx in [-1.0, 1.0]:
+		Mat.add_box_collider(n, Vector3(5.8, 10.5, 0.6), Vector3(sx * 6.0, 5.25, 0.3))          # portal sides
+		Mat.add_box_collider(n, Vector3(0.6, 6.0, L), Vector3(sx * 6.3, 3.0, -L / 2.0))         # outer walls
+		for b in 8:
+			Mat.add_box_collider(n, Vector3(0.5, 5.2, 0.8), Vector3(sx * 3.0, 2.6, -(b * 4.0 + 0.4)))   # piers
+			Mat.add_box_collider(n, Vector3(3.0, 0.3, 3.2), Vector3(sx * 4.5, 0.15, -(b * 4.0 + 2.4)))  # shop platforms
+	Mat.add_box_collider(n, Vector3(6.0, 6.0, 0.4), Vector3(0, 3.0, -L - 0.2))
+	Mat.add_box_collider(n, Vector3(13.0, 0.4, L), Vector3(0, 8.9, -L / 2.0))                   # roof
+	Mat.label3d(n, "بازار", Vector3(0, 9.6, 0.1), 160, Color(0.98, 0.93, 0.78), PI, 4)
+	Mat.label3d(n, "بازار", Vector3(0, 9.6, -0.1), 160, Color(0.98, 0.93, 0.78), 0, 4)
+	# warm light down the corridor (the skylights and lanterns are emissive in the GLB)
+	for k in 3:
+		var ol := OmniLight3D.new()
+		ol.position = Vector3(0, 4.0, -5.0 - k * 11.0)
+		ol.light_color = Color(1.0, 0.85, 0.62)
+		ol.light_energy = 1.4
+		ol.omni_range = 10.0
+		ol.distance_fade_enabled = true
+		ol.distance_fade_begin = 40.0
+		ol.distance_fade_length = 10.0
+		n.add_child(ol)
+	# two spice sellers at their shop fronts (attari on the left near the door, ajil further in)
+	for st in [["s:attari", -1.0, 0], ["s:ajil", 1.0, 2]]:
+		var c := Node3D.new()
+		var sx: float = st[1]
+		c.position = Vector3(sx * 3.45, 0.3, -(int(st[2]) * 4.0 + 2.4))
+		c.rotation.y = -sx * PI / 2.0
+		n.add_child(c)
+		_counter(c, Vector3.ZERO, 1.8, Mat.tex("wood_floor", Color(0.5, 0.33, 0.2), 1.0, 0.6), str(st[0]), {},
+			str(ShopCatalog.PROMPT.get("grocery", "خرید")))
+	var zone := Area3D.new()
+	zone.collision_layer = 0
+	zone.collision_mask = 2
+	var zcs := CollisionShape3D.new()
+	var zb := BoxShape3D.new()
+	zb.size = Vector3(6.0, 4.0, L)
+	zcs.shape = zb
+	zone.add_child(zcs)
+	zone.position = Vector3(0, 2.0, -L / 2.0)
+	zone.set_meta("building", "bazaar")
+	zone.set_meta("title", "بازار")
+	n.add_child(zone)
+	interactables.append(zone)
+	points["bazaar_in"] = n.to_global(Vector3(0, 0.05, -3.0))
 
 func _mosque() -> void:
 	var n := Node3D.new()
