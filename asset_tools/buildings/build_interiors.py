@@ -368,6 +368,326 @@ def build_kababi():
     objs.append(dr.obj())
     export(os.path.join(OUT, "interior_kababi.glb"), objs)
 
+
+# ============================================================ neighbourhood supermarket (سوپرمارکت)
+# References (2026-12-17; balad.ir / neshan / behtarino photos of Tehran neighbourhood markets,
+# tahaind small-supermarket layout guide): white porcelain floor, white walls, fluorescent strip
+# lights, metal gondolas with GREEN shelf edges + white price strips packed tight with colourful
+# goods, tall detergent bottles (Persil/Fast-style), snack bags, tins and jars, blue chest
+# ice-cream freezers by the door, upright glass-door drink fridges along one wall, an open dairy
+# chiller, cartons of water stacked on a pallet, a cashier counter with a glass display.
+def tex_products(kind, w=2048, h=256, seed=1):
+    """A 4 m x 0.4 m strip of shelf goods seen from the aisle (front faces)."""
+    rng = np.random.default_rng(seed)
+    img = np.ones((h, w, 3)) * np.array(hexc('#2A2A2E'))       # shadowed shelf back
+    pals = {
+        'snack': ['#E53935', '#FDD835', '#1E88E5', '#43A047', '#FB8C00', '#8E24AA', '#F06292', '#00ACC1'],
+        'tins': ['#C62828', '#2E7D32', '#F9A825', '#1565C0', '#6D4C41', '#EF6C00', '#AD1457', '#ECEFF1'],
+        'boxes': ['#D84315', '#1976D2', '#388E3C', '#FBC02D', '#5D4037', '#C2185B', '#0097A7', '#FFFFFF'],
+        'bottles': ['#4A148C', '#0D47A1', '#1B5E20', '#E91E63', '#F5F5F5', '#FFB300', '#00897B', '#B71C1C'],
+    }[kind]
+    x = 0
+    while x < w:
+        if kind == 'snack':
+            iw, ih = rng.integers(70, 120), rng.uniform(0.62, 0.9)
+        elif kind == 'tins':
+            iw, ih = rng.integers(34, 52), rng.uniform(0.38, 0.62)
+        elif kind == 'boxes':
+            iw, ih = rng.integers(60, 110), rng.uniform(0.7, 0.95)
+        else:
+            iw, ih = rng.integers(46, 70), rng.uniform(0.72, 0.96)
+        run = rng.integers(2, 6)           # same product faced several times, like real shelves
+        c = np.array(hexc(pals[rng.integers(len(pals))]))
+        c2 = np.array(hexc(pals[rng.integers(len(pals))]))
+        for _ in range(run):
+            if x >= w:
+                break
+            x1 = min(w, x + iw - 3)
+            top = int(h * (1 - ih))
+            yy, xx = np.mgrid[top:h, x:x1]
+            u = (xx - x) / max(1, (x1 - x))
+            shade = 0.78 + 0.32 * np.sin(u * math.pi)              # rounded/curved packs catch light
+            blk = c[None, None, :] * shade[..., None]
+            ph = h - top
+            if kind == 'bottles':
+                # neck + cap: narrow the top 22 %
+                neck = (yy - top) < ph * 0.22
+                wide = np.abs(u - 0.5) < 0.18
+                blk[neck & ~wide] = np.array(hexc('#2A2A2E'))
+                cap = ((yy - top) < ph * 0.07) & wide
+                blk[cap] = c2
+            # label band + logo blob
+            lb = ((yy - top) > ph * 0.38) & ((yy - top) < ph * 0.66)
+            blk[lb] = blk[lb] * 0.25 + c2 * 0.75
+            cy, cx = top + ph * 0.52, x + (x1 - x) * 0.5
+            logo = ((yy - cy) ** 2 / (ph * 0.1) ** 2 + (xx - cx) ** 2 / ((x1 - x) * 0.28) ** 2) < 1
+            blk[logo] = np.array(hexc('#FFFFFF')) * 0.92
+            if kind == 'tins':
+                rim = ((yy - top) < 4) | ((yy - top) > ph - 5)
+                blk[rim] = np.array(hexc('#C9CDD2'))
+            img[top:h, x:x1] = blk
+            x += iw
+        x += rng.integers(0, 6)
+    img *= (0.92 + 0.1 * fbm(h, w, 16, 2, seed))[..., None]
+    return np.clip(img, 0, 1)
+
+def tex_porcelain(n=512, seed=71):
+    """60 cm cream porcelain tiles with light veining and thin grey grout (4 x 4 per texture)."""
+    img = np.ones((n, n, 3)) * np.array(hexc('#ECE7DE'))
+    img *= (0.94 + 0.08 * fbm(n, n, 10, 4, seed))[..., None]
+    y, x = np.mgrid[0:n, 0:n] / n * 4.0
+    g = ((x % 1.0) < 0.012) | ((y % 1.0) < 0.012)
+    img[g] = np.array(hexc('#A9A39A'))
+    return np.clip(img, 0, 1)
+
+def tex_ceiling_grid(n=256):
+    img = np.ones((n, n, 3)) * np.array(hexc('#F4F4F1'))
+    img *= (0.95 + 0.06 * fbm(n, n, 20, 2, 5))[..., None]
+    y, x = np.mgrid[0:n, 0:n] / n * 4.0
+    g = ((x % 1.0) < 0.025) | ((y % 1.0) < 0.025)
+    img[g] = np.array(hexc('#C9CCCF'))
+    return np.clip(img, 0, 1)
+
+def tex_poster(n=256, seed=81, a='#7B1FA2', b='#FDD835'):
+    y, x = np.mgrid[0:n, 0:n] / n
+    img = np.array(hexc(a))[None, None, :] * (1 - y[..., None]) + np.array(hexc(b))[None, None, :] * y[..., None]
+    blob = (x - 0.62) ** 2 + (y - 0.45) ** 2 < 0.07
+    img[blob] = np.array(hexc('#FFFFFF'))
+    band = (y > 0.78) & (y < 0.9)
+    img[band] = np.array(hexc('#C62828'))
+    return np.clip(img, 0, 1)
+
+# Shared with city.gd (_int_supermarket): Godot coords.
+SM_AISLES = [-5.6, -8.6, -11.6]      # gondola centre z, run x from -5.0 to 4.0
+SM_FRIDGES = [-3.5, -5.7, -7.9, -10.1]  # right wall, x = W/2 - 0.75
+
+def build_supermarket():
+    reset()
+    B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
+    W, D, H = 18.0, 16.0, 4.4
+    t = 0.31
+    xl, xr = -W / 2 + t, W / 2 - t
+    yb = D - t
+    floor = mat("s_floor", img=image("s_floor", tex_porcelain()), rough=0.18)
+    wall = mat("s_wall", img=image("s_wall", B.tex_plaster(256, '#F5F4F0', 3)), rough=0.85)
+    green = mat("s_green", color=hexc('#1E7B3E'), rough=0.45)
+    skirt = mat("s_skirt", color=hexc('#4A4A4E'), rough=0.5)
+    ceil = mat("s_ceil", img=image("s_ceil", tex_ceiling_grid()), rough=0.9)
+    tube = mat("s_tube", color=hexc('#FFFFFF'), rough=0.2, emit=(hexc('#F2F7FF'), 5.0))
+    metal = mat("s_metal", color=hexc('#D9DCDF'), rough=0.35, metal=0.6)
+    darkm = mat("s_dark", color=hexc('#3B3E42'), rough=0.5, metal=0.4)
+    edge = mat("s_edge", color=hexc('#2E9D4F'), rough=0.4)
+    price = mat("s_price", color=hexc('#FAFAFA'), rough=0.6)
+    goods = {k: mat("s_" + k, img=image("s_" + k, tex_products(k, seed=i + 3)), rough=0.45)
+             for i, k in enumerate(['snack', 'tins', 'boxes', 'bottles'])}
+    topm = mat("s_top", color=hexc('#5A5048'), rough=0.7)
+    glass = mat("s_glass", color=hexc('#D8EEF7'), rough=0.04, alpha=0.16)
+    glass.use_backface_culling = False
+    lit = mat("s_lit", color=hexc('#EAF6FF'), rough=0.5, emit=(hexc('#DDEFFF'), 1.2))
+    fridge_m = mat("s_fridge", color=hexc('#EDEFF2'), rough=0.35, metal=0.3)
+    blue = mat("s_blue", color=hexc('#123E8C'), rough=0.4)
+    carton = mat("s_carton", img=image("s_carton", B.tex_plaster(128, '#B98A57', 13)), rough=0.85)
+    water = mat("s_water", color=hexc('#9FD3F0'), rough=0.1, alpha=0.55)
+    water.use_backface_culling = False
+    wood = mat("s_pallet", img=image("s_pallet", tex_wood(256, '#B48A5A', 91)), rough=0.8)
+    posters = [mat("s_post%d" % i, img=image("s_post%d" % i, tex_poster(256, 81 + i, a, b)), rough=0.5)
+               for i, (a, b) in enumerate([('#6A1B9A', '#FDD835'), ('#0D47A1', '#4FC3F7'), ('#B71C1C', '#FFCC80')])]
+    drinks = [mat("s_cola", color=hexc('#3A1A10'), rough=0.15), mat("s_doogh", color=hexc('#EEF1EA'), rough=0.3),
+              mat("s_orange", color=hexc('#F08A24'), rough=0.2), mat("s_lime", color=hexc('#7CB342'), rough=0.2),
+              mat("s_wat", color=hexc('#BFE3F5'), rough=0.05)]
+    milk = [mat("s_milk", color=hexc('#F7F7F4'), rough=0.4), mat("s_yog", color=hexc('#2F6FB7'), rough=0.4),
+            mat("s_cheese", color=hexc('#F4D35E'), rough=0.4)]
+    objs = []
+    rng = np.random.default_rng(5)
+
+    room = MB("super_room")
+    room.face([(xl, 0.05, 0.065), (xr, 0.05, 0.065), (xr, yb, 0.065), (xl, yb, 0.065)], floor, tile=2.4)
+    room.face([(xl, yb, H - 0.06), (xr, yb, H - 0.06), (xr, 0.05, H - 0.06), (xl, 0.05, H - 0.06)], ceil, tile=2.4)
+    def strip(wl, z0, z1, m, tl=1.6, off=0.0):
+        if wl == 'L':
+            q = [(xl + off, yb, z0), (xl + off, 0.05, z0), (xl + off, 0.05, z1), (xl + off, yb, z1)]
+        elif wl == 'R':
+            q = [(xr - off, 0.05, z0), (xr - off, yb, z0), (xr - off, yb, z1), (xr - off, 0.05, z1)]
+        else:
+            q = [(xr, yb - off, z0), (xl, yb - off, z0), (xl, yb - off, z1), (xr, yb - off, z1)]
+        room.face(q, m, tl)
+    for wl in ('L', 'R', 'B'):
+        strip(wl, 0.0, 0.14, skirt, 1.0, 0.01)
+        strip(wl, 0.14, H - 0.75, wall)
+        strip(wl, H - 0.75, H - 0.35, green, 1.0, 0.01)      # green brand band like the photos
+        strip(wl, H - 0.35, H - 0.06, wall)
+    objs.append(room.obj())
+
+    # fluorescent strip lights over the aisles
+    lt = MB("super_lights")
+    for yy in (3.0, 7.1, 10.1, 13.6):
+        for xx in (-6.0, -2.0, 2.0, 6.0):
+            lt.box((xx, yy, H - 0.09), (1.25, 0.2, 0.05), metal)
+            lt.box((xx, yy, H - 0.12), (1.2, 0.12, 0.02), tube)
+    objs.append(lt.obj())
+
+    gd = MB("super_gondolas")
+    kinds = ['snack', 'tins', 'boxes', 'bottles']
+    def goods_front(x0, x1, yf, z0, hgt, depth, kind, face_dir):
+        """Shelf of goods from x0..x1 (or y if face_dir in L/R) with its front at yf."""
+        m = goods[kind]
+        u0 = float(rng.uniform(0, 0.6)); L = abs(x1 - x0)
+        uv = [(u0, 0), (u0 + L / 4.0, 0), (u0 + L / 4.0, min(1.0, hgt / 0.4)), (u0, min(1.0, hgt / 0.4))]
+        vtop = 1.0 - min(1.0, hgt / 0.4)
+        uv = [(a, b if b == 0 else 1.0) for a, b in uv]
+        uv = [(a, 0.0 if b == 0 else 1.0) for a, b in uv]
+        z1 = z0 + hgt
+        if face_dir == -1:   # front faces -Y (toward entrance)
+            q = [(x0, yf, z0), (x1, yf, z0), (x1, yf, z1), (x0, yf, z1)]
+            back = yf + depth
+            gd.face(q, m, uvs=[(u0, 0), (u0 + L / 4, 0), (u0 + L / 4, 1), (u0, 1)])
+            gd.face([(x0, yf, z1 - 0.06), (x1, yf, z1 - 0.06), (x1, back, z1 - 0.06), (x0, back, z1 - 0.06)], topm)
+        elif face_dir == 1:  # faces +Y
+            q = [(x1, yf, z0), (x0, yf, z0), (x0, yf, z1), (x1, yf, z1)]
+            back = yf - depth
+            gd.face(q, m, uvs=[(u0, 0), (u0 + L / 4, 0), (u0 + L / 4, 1), (u0, 1)])
+            gd.face([(x0, back, z1 - 0.06), (x1, back, z1 - 0.06), (x1, yf, z1 - 0.06), (x0, yf, z1 - 0.06)], topm)
+        elif face_dir == 'R':  # along y, faces +X  (x0,x1 are y range, yf is x)
+            q = [(yf, x1, z0), (yf, x0, z0), (yf, x0, z1), (yf, x1, z1)]
+            gd.face(q, m, uvs=[(u0, 0), (u0 + L / 4, 0), (u0 + L / 4, 1), (u0, 1)])
+        else:                  # 'L' faces -X
+            q = [(yf, x0, z0), (yf, x1, z0), (yf, x1, z1), (yf, x0, z1)]
+            gd.face(q, m, uvs=[(u0, 0), (u0 + L / 4, 0), (u0 + L / 4, 1), (u0, 1)])
+
+    def shelf_levels(top):
+        return [0.14, 0.52, 0.9, 1.28, 1.66][: (5 if top >= 1.9 else 4)] if top < 2.1 else [0.14, 0.5, 0.86, 1.22, 1.58, 1.94]
+
+    def gondola_x(xa, xb, yc, double=True, top=1.95, kind_seed=0):
+        """Gondola running along X centred at yc; double sided faces -Y and +Y."""
+        L = xb - xa
+        gd.box(((xa + xb) / 2, yc, top / 2), (L, 0.06, top), metal)             # back panel
+        gd.box(((xa + xb) / 2, yc, top + 0.02), (L, 0.1, 0.04), darkm)
+        for x in np.arange(xa, xb + 0.01, 1.0):
+            gd.box((x, yc, top / 2), (0.05, 0.1, top), darkm)                   # uprights every metre
+        sides = (-1, 1) if double else (-1,)
+        lv = shelf_levels(top)
+        for sd in sides:
+            yf = yc + sd * 0.47
+            gd.box(((xa + xb) / 2, yc + sd * 0.25, 0.07), (L, 0.44, 0.14), darkm)  # kick plinth
+            for i, z in enumerate(lv):
+                gd.box(((xa + xb) / 2, yc + sd * 0.25, z), (L, 0.44, 0.025), metal)
+                gd.box(((xa + xb) / 2, yf, z - 0.005), (L, 0.02, 0.05), edge)        # green edge
+                gd.box(((xa + xb) / 2, yf - sd * 0.012 * -1, z - 0.005), (L, 0.004, 0.026), price)
+                gap = (lv[i + 1] - z) if i + 1 < len(lv) else 0.34
+                hgt = min(0.4, gap - 0.05)
+                k = kinds[(i + kind_seed + (0 if sd < 0 else 2)) % 4]
+                # break the run into 1 m bays so faces differ bay to bay
+                for bx in np.arange(xa, xb - 0.01, 1.0):
+                    k2 = kinds[(kinds.index(k) + int(bx * 7) % 3) % 4] if rng.random() < 0.35 else k
+                    goods_front(bx + 0.02, min(xb, bx + 1.0) - 0.02, yf - sd * 0.03, z + 0.015, hgt, 0.38, k2,
+                                -1 if sd < 0 else 1)
+        # end caps with a hanging chips strip
+        for ex, s in ((xa - 0.25, -1), (xb + 0.25, 1)):
+            gd.box((ex, yc, 0.8), (0.5, 0.9, 1.6), metal)
+            gd.box((ex + s * 0.255, yc, 0.8), (0.01, 0.92, 1.62), edge)
+            for j in range(5):
+                gd.box((ex + s * 0.262, yc - 0.3 + j * 0.15, 1.65 - 0.18 * (j % 2)), (0.01, 0.12, 0.17),
+                       mat("s_bag%d" % j, color=hexc(['#E53935', '#FDD835', '#1E88E5', '#FB8C00', '#43A047'][j]), rough=0.3))
+
+    for gz in SM_AISLES:
+        gondola_x(-5.0, 4.0, -gz, True, 1.95, int(-gz))
+    # back wall: tall single-sided gondola (detergents + boxes like the photos)
+    bw = MB("unused")
+    yc = yb - 0.3
+    L0, L1 = xl + 0.4, xr - 2.6
+    gd.box(((L0 + L1) / 2, yb - 0.03, 1.1), (L1 - L0, 0.04, 2.2), metal)
+    lv = [0.14, 0.5, 0.86, 1.22, 1.58, 1.94]
+    for i, z in enumerate(lv):
+        gd.box(((L0 + L1) / 2, yc + 0.03, z), (L1 - L0, 0.5, 0.025), metal)
+        gd.box(((L0 + L1) / 2, yc - 0.22, z - 0.005), (L1 - L0, 0.02, 0.05), edge)
+        gd.box(((L0 + L1) / 2, yc - 0.232, z - 0.005), (L1 - L0, 0.004, 0.026), price)
+        hgt = min(0.4, (lv[i + 1] - z - 0.05) if i + 1 < len(lv) else 0.34)
+        for bx in np.arange(L0, L1 - 0.01, 1.0):
+            k = 'bottles' if (i < 3 and bx < 0) else kinds[(i + int(bx)) % 4]
+            goods_front(bx + 0.02, min(L1, bx + 1.0) - 0.02, yc - 0.2, z + 0.015, hgt, 0.4, k, -1)
+    # left wall gondola (behind the till area it stops at y = 4.4)
+    xc = xl + 0.3
+    gd.box((xl + 0.03, (4.4 + yb - 0.6) / 2, 1.1), (0.04, yb - 0.6 - 4.4, 2.2), metal)
+    for i, z in enumerate(lv):
+        gd.box((xc, (4.4 + yb - 0.6) / 2, z), (0.5, yb - 0.6 - 4.4, 0.025), metal)
+        gd.box((xc + 0.25, (4.4 + yb - 0.6) / 2, z - 0.005), (0.02, yb - 0.6 - 4.4, 0.05), edge)
+        hgt = min(0.4, (lv[i + 1] - z - 0.05) if i + 1 < len(lv) else 0.34)
+        for by in np.arange(4.4, yb - 0.6 - 0.01, 1.0):
+            goods_front(by + 0.02, min(yb - 0.6, by + 1.0) - 0.02, xc + 0.22, z + 0.015, hgt, 0.4,
+                        kinds[(i + int(by)) % 4], 'R')
+    objs.append(gd.obj())
+
+    # upright glass-door drink fridges on the right wall
+    fr = MB("super_fridges")
+    for gz in SM_FRIDGES:
+        fx, fy = xr - 0.45 - 0.0, -gz
+        fx = W / 2 - 0.75
+        fr.box((fx + 0.43, fy, 1.1), (0.04, 2.0, 2.2), fridge_m)
+        for sz in (-1, 1):
+            fr.box((fx, fy + sz * 0.975, 1.1), (0.9, 0.05, 2.2), fridge_m)
+        fr.box((fx, fy, 0.15), (0.9, 2.0, 0.3), darkm)
+        fr.box((fx, fy, 2.075), (0.9, 2.0, 0.25), fridge_m)
+        fr.box((fx - 0.452, fy, 2.075), (0.01, 1.9, 0.2), mat("s_fridge_sign", color=hexc('#C62828'), rough=0.3, emit=(hexc('#FF3B30'), 0.8)))
+        fr.box((fx + 0.4, fy, 1.12), (0.02, 1.9, 1.65), lit)
+        for lv_ in range(4):
+            sy = 0.3 + lv_ * 0.42
+            fr.box((fx + 0.02, fy, sy), (0.8, 1.9, 0.02), glass)
+            for row in range(2):
+                for k in range(7):
+                    dm = drinks[(lv_ + k + row) % len(drinks)]
+                    tall = 0.3 if dm in (drinks[1], drinks[4]) else 0.26
+                    fr.lathe([(0.0, 0.0), (0.045, 0.0), (0.045, tall * 0.68), (0.016, tall * 0.9), (0.016, tall), (0.0, tall)],
+                             dm, seg=8, c=(fx - 0.18 + row * 0.26, fy - 0.75 + k * 0.25, sy + 0.012))
+        fr.box((fx - 0.455, fy, 1.17), (0.02, 1.9, 1.75), glass)
+        fr.box((fx - 0.475, fy - 0.02, 1.17), (0.012, 0.04, 1.75), metal)          # door split
+        for hs in (-0.08, 0.04):
+            fr.box((fx - 0.49, fy + hs, 1.2), (0.03, 0.03, 0.45), metal)            # handles
+    # open dairy chiller (back of the right wall)
+    cy0, cy1 = 11.3, yb - 0.4
+    cx = W / 2 - 0.75
+    fr.box((cx + 0.3, (cy0 + cy1) / 2, 1.0), (0.3, cy1 - cy0, 2.0), fridge_m)
+    fr.box((cx - 0.05, (cy0 + cy1) / 2, 0.35), (0.9, cy1 - cy0, 0.7), fridge_m)
+    fr.box((cx + 0.14, (cy0 + cy1) / 2, 1.1), (0.02, cy1 - cy0, 1.4), lit)
+    fr.box((cx - 0.05, (cy0 + cy1) / 2, 2.05), (0.9, cy1 - cy0, 0.15), fridge_m)
+    fr.box((cx - 0.5, (cy0 + cy1) / 2, 2.05), (0.01, cy1 - cy0, 0.12), mat("s_dairy_sign", color=hexc('#1565C0'), rough=0.3, emit=(hexc('#42A5F5'), 0.7)))
+    for i, z in enumerate((0.72, 1.08, 1.44, 1.8)):
+        fr.box((cx, (cy0 + cy1) / 2, z), (0.6 - i * 0.06, cy1 - cy0, 0.02), metal)
+        for yy in np.arange(cy0 + 0.1, cy1 - 0.1, 0.16):
+            m = milk[int(yy * 6 + i) % 3]
+            hh = 0.2 if m is milk[0] else 0.1
+            fr.box((cx - 0.12 + i * 0.03, yy, z + hh / 2 + 0.01), (0.12, 0.12, hh), m)
+    objs.append(fr.obj())
+
+    # blue chest ice-cream freezers near the door + cartons + pallet of water + posters
+    ex = MB("super_extras")
+    for (gx, gz) in ((2.4, -3.0), (4.6, -3.0)):
+        bx, by, _ = G(gx, 0, gz)
+        ex.box((bx, by, 0.42), (1.9, 0.8, 0.84), blue)
+        ex.box((bx, by - 0.401, 0.42), (1.6, 0.01, 0.3), mat("s_ice_logo", color=hexc('#FFFFFF'), rough=0.4))
+        ex.box((bx, by, 0.85), (1.86, 0.76, 0.02), glass)
+        ex.box((bx, by, 0.86), (1.9, 0.04, 0.03), metal)
+        for i in range(12):
+            ex.box((bx - 0.75 + (i % 6) * 0.3, by - 0.18 + (i // 6) * 0.36, 0.72), (0.24, 0.3, 0.14),
+                   mat("s_ice%d" % (i % 4), color=hexc(['#FFFFFF', '#F8BBD0', '#8D6E63', '#FFE082'][i % 4]), rough=0.5))
+    # pallet of bottled water (back-left corner of the shop floor)
+    px, py, _ = G(-7.4, 0, -14.4)
+    ex.box((px, py, 0.07), (1.2, 1.0, 0.14), wood)
+    for i in range(4):
+        for j in range(3):
+            for k in range(3):
+                ex.box((px - 0.45 + i * 0.3, py - 0.33 + j * 0.33, 0.27 + k * 0.32), (0.28, 0.31, 0.3), water)
+    # cardboard cartons by the till
+    for i, (cx_, cz_, s) in enumerate(((-7.6, -4.6, 0.5), (-7.6, -4.6 + 0.55, 0.45), (-7.15, -4.3, 0.4))):
+        x_, y_, _ = G(cx_, 0, cz_)
+        ex.box((x_, y_, s / 2), (s, s * 0.9, s), carton)
+    ex.box(G(-7.4, 0.5 + 0.22, -4.45), (0.42, 0.4, 0.3), carton)
+    # posters above the left gondola and on the back wall
+    for i, (yy, w2) in enumerate(((6.5, 1.1), (10.0, 1.1), (13.0, 1.1))):
+        ex.face([(xl + 0.02, yy + w2 / 2, 2.5), (xl + 0.02, yy - w2 / 2, 2.5), (xl + 0.02, yy - w2 / 2, 3.45), (xl + 0.02, yy + w2 / 2, 3.45)],
+                posters[i], uvs=[(1, 0), (0, 0), (0, 1), (1, 1)])
+    objs.append(ex.obj())
+    export(os.path.join(OUT, "interior_supermarket.glb"), objs)
+
 def build_chair():
     reset()
     B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
@@ -378,6 +698,8 @@ def build_chair():
 
 if WHAT in ("all", "kababi"):
     build_kababi()
+if WHAT in ("all", "supermarket"):
+    build_supermarket()
 if WHAT in ("all", "chair"):
     build_chair()
 print("DONE interiors")

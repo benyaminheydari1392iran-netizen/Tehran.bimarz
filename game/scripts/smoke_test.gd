@@ -325,6 +325,13 @@ func _snap(name: String) -> void:
 		" objects=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
 		" prims=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 
+## View from a point given in a shop's local frame (local -Z goes into the shop, yaw 0 looks in).
+func _shop_view(kind: String, local: Vector3, yaw: float, pitch: float) -> void:
+	var n: Node3D = m.city.find_child("Shop_" + kind, true, false)
+	var p: Vector3 = n.global_transform * local
+	var fwd: Vector3 = n.global_transform.basis * Vector3(-sin(yaw), 0, -cos(yaw))
+	await _view(p, atan2(fwd.x, fwd.z), pitch, true)
+
 func _view(pos: Vector3, yaw: float, pitch: float, fp := false) -> void:
 	m.player.teleport(pos, yaw)
 	m.player.yaw = yaw + PI
@@ -1289,6 +1296,12 @@ func shots_v4(g: String) -> void:
 		await _snap("71_kababi_tables")
 		await _view(Vector3(-70, 0.2, -13.0), PI, -0.25)
 		await _snap("72_kababi_tp_hud")
+		await _shop_view("supermarket", Vector3(0, 0.2, -1.2), 0.0, -0.12)
+		await _snap("73_super_fp")
+		await _shop_view("supermarket", Vector3(-3.5, 0.2, -7.1), -PI / 2 + 0.25, -0.1)
+		await _snap("74_super_aisle")
+		await _shop_view("supermarket", Vector3(4.0, 0.2, -2.0), -0.55, -0.1)
+		await _snap("75_super_fridges")
 		return
 	# 1. HUD on the street
 	m.player.teleport(Vector3(-30.0, City.SLAB + 0.1, 9.0), 0)

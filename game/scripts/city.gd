@@ -953,6 +953,38 @@ func _goods_batch(n: Node3D, boxes: Array, box_c: Array, bottles: Array, bot_c: 
 		Mat.multimesh(self, cm, bottles, bot_c, gm)
 
 func _int_supermarket(n: Node3D, W: float, D: float) -> void:
+	if n.get_node_or_null("Interior") == null:
+		_int_supermarket_old(n, W, D)
+		return
+	# v0.5: neighbourhood supermarket modelled in Blender from reference photos (green-edged
+	# gondolas packed with goods, glass-door drink fridges, open dairy chiller, blue ice-cream
+	# chest freezers, water pallet). Here: colliders, the till, signs, lights.
+	for z in [-5.6, -8.6, -11.6]:
+		Mat.add_box_collider(n, Vector3(9.6, 2.0, 1.0), Vector3(-0.5, 1.0, z))
+	Mat.add_box_collider(n, Vector3(W - 3.6, 2.2, 0.6), Vector3(-1.15, 1.1, -D + 0.6))   # back gondola
+	Mat.add_box_collider(n, Vector3(0.6, 2.2, D - 5.3), Vector3(-W / 2.0 + 0.6, 1.1, -(4.4 + D - 0.9) / 2.0))
+	for fz in [-3.5, -5.7, -7.9, -10.1]:
+		Mat.add_box_collider(n, Vector3(0.9, 2.2, 2.0), Vector3(W / 2.0 - 0.75, 1.1, fz))
+	Mat.add_box_collider(n, Vector3(0.9, 2.1, D - 11.7), Vector3(W / 2.0 - 0.8, 1.05, -(11.3 + D - 0.7) / 2.0))
+	for fx in [2.4, 4.6]:
+		Mat.add_box_collider(n, Vector3(1.9, 0.9, 0.8), Vector3(fx, 0.45, -3.0))
+	Mat.add_box_collider(n, Vector3(1.2, 1.2, 1.0), Vector3(-7.4, 0.6, -14.4))
+	_counter(n, Vector3(-W / 2.0 + 2.2, 0, -2.6), 2.6, Mat.col(Color(0.1, 0.45, 0.25), 0.5), "supermarket",
+		_look(1, 0, Color(0.1, 0.5, 0.25), Color(0.1, 0.1, 0.12)), "خرید از سوپرمارکت")
+	Mat.label3d(n, "صندوق", Vector3(-W / 2.0 + 2.2, 3.2, -2.6), 56, Color(0.1, 0.4, 0.2), 0, 2)
+	Mat.label3d(n, "نوشیدنی", Vector3(W / 2.0 - 0.33, 3.85, -6.8), 48, Color.WHITE, -PI / 2, 2)
+	Mat.label3d(n, "لبنیات", Vector3(W / 2.0 - 0.33, 3.85, -13.3), 48, Color.WHITE, -PI / 2, 2)
+	Mat.label3d(n, "شوینده و بهداشتی", Vector3(-2.0, 3.85, -D + 0.34), 48, Color.WHITE, 0, 2)
+	Mat.label3d(n, "خوراکی و کنسرو", Vector3(-W / 2.0 + 0.33, 3.85, -9.5), 48, Color.WHITE, PI / 2, 2)
+	for lp in [Vector3(-4, 3.6, -4), Vector3(3, 3.6, -4), Vector3(-4, 3.6, -11), Vector3(3, 3.6, -11)]:
+		var ol := OmniLight3D.new()
+		ol.position = lp
+		ol.light_color = Color(0.95, 0.97, 1.0)
+		ol.light_energy = 0.9
+		ol.omni_range = 8.0
+		n.add_child(ol)
+
+func _int_supermarket_old(n: Node3D, W: float, D: float) -> void:
 	var boxes := []
 	var bc := []
 	var bots := []
