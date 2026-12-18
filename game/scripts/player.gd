@@ -208,7 +208,7 @@ func _physics_process(delta: float) -> void:
 		sprint = false
 	var running := (sprint or run_held or Input.is_action_pressed("run")) and mag > 0.1 and GameState.energy >= 3.0
 	running_now = running
-	var spd := (RUN if running else WALK) * mag
+	var spd := (RUN * (1.12 if GameState.count("katani") > 0 else 1.0) if running else WALK) * mag
 	var target := dir * spd
 	var accel := 14.0 if is_on_floor() else 3.0
 	velocity.x = move_toward(velocity.x, target.x, accel * delta * 6.0)

@@ -29,6 +29,8 @@ var is_v3 := false
 var paint_color := Color(0, 0, 0, 0)
 var lightbar: Node3D
 var _steer_base := Basis()
+var fuel := 100.0           # v0.7: percent; refuel at the gas station (main._fuel_tick)
+var _empty_warned := false
 signal crashed(impact)
 
 func setup(mname: String, dname := "ماشین", p_v3 := "", p_role := "", p_paint := Color(0, 0, 0, 0)) -> void:
@@ -300,7 +302,13 @@ func speed_kmh() -> float:
 func _physics_process(delta: float) -> void:
 	var fwd_speed := linear_velocity.dot(global_transform.basis.z)
 	if driver != null:
-		var t := throttle
+		fuel = maxf(0.0, fuel - absf(fwd_speed) * delta * (0.004 if is_bike else 0.007))
+		var t := throttle if fuel > 0.0 else minf(throttle, 0.0)
+		if fuel <= 0.0 and not _empty_warned:
+			_empty_warned = true
+			GameState.toast.emit("بنزین تمام شد! ماشین را تا پمپ بنزین (انتهای شرقی خیابان) هل بده یا پیاده برو.")
+		elif fuel > 0.0:
+			_empty_warned = false
 		# reverse when braking at (almost) standstill
 		if t < 0.0 and fwd_speed > 1.0:
 			engine_force = 0.0

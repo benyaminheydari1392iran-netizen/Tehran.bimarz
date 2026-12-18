@@ -509,6 +509,7 @@ func _process(delta: float) -> void:
 	_update_menu_camera(delta)
 	_update_online(delta)
 	_update_env(delta)
+	_fuel_tick(delta)
 	hud.refresh_status()
 	_face_shopkeepers()
 	if not playing:
@@ -832,6 +833,8 @@ func _interact(kind: String) -> void:
 			_interact_small("bufe")
 		"homework":
 			_do_homework()
+		"fuel":
+			_refuel()
 		"hostel_bed":
 			if GameState.has_room(_night_id()):
 				_ask_sleep("hostel")
@@ -915,6 +918,8 @@ func _small_title(sid: String) -> String:
 		return "بازار: " + str(City.BAZAAR_TITLES[sid])
 	if sid == "bufe":
 		return "بوفهٔ مدرسه"
+	if sid == "jaygah":
+		return "فروشگاه جایگاه سوخت"
 	return "کبابی حاج‌علی" if sid == "kababi_main" else ""
 
 func _interact_small(sid: String) -> void:
@@ -930,11 +935,29 @@ func _interact_small(sid: String) -> void:
 		_:
 			hud.open_menu(title, "فروشنده: " + str(ShopCatalog.GREET.get(c if c != "" else "grocery", "")), _small_items(sid), _buy_small.bind(sid))
 
+const NEWS := ["ترافیک امروز در بزرگراه همت سنگین است.", "بارش برف در ارتفاعات توچال؛ پیست دیزین باز شد.",
+	"نرخ سکه در بازار امروز نوسان داشت.", "مترو تهران از امروز تا ساعت ۲۳ کار می‌کند.", "کنکور سراسری امسال در دو نوبت برگزار می‌شود.",
+	"استقلال و پرسپولیس هفتهٔ بعد در آزادی بازی دارند.", "طرح ترافیک جدید از اول ماه اجرا می‌شود.", "نمایشگاه کتاب تهران در مصلی برپا شد."]
+
 ## v0.5 bazaar haggling: once per stall per game day; success knocks 10-25% off that stall's prices.
 var haggle := {}      # sid -> {"day": int, "pct": int}
 
 func _small_items(sid: String) -> Array:
 	var its := ShopCatalog.items(sid)
+	if sid == "tala":
+		var rate := ShopCatalog.seke_price(GameState.day)
+		var out_t := []
+		for it in its:
+			var d: Dictionary = it.duplicate()
+			if str(d.id) == "seke":
+				d.price = rate
+				d.desc = "نرخ امروز — " + _seke_trend()
+			out_t.append(d)
+		var have := GameState.count("seke")
+		if have > 0:
+			out_t.append({"id": "_sell_seke", "name": "فروش ربع سکه (" + GameState.fa_num(have) + " عدد داری)", "price": 0,
+				"desc": "طلافروش می‌خرد: " + GameState.fa_money(int(rate * 0.97)), "button": "بفروش", "color": "#B7791F"})
+		return out_t
 	if not sid in ShopCatalog.BAZAAR:
 		return its
 	var h: Dictionary = haggle.get(sid, {})
@@ -950,6 +973,14 @@ func _small_items(sid: String) -> Array:
 			d.desc = "%d٪ تخفیف چانه — " % pct + str(d.get("desc", ""))
 		out.append(d)
 	return out
+
+func _seke_trend() -> String:
+	var d := ShopCatalog.seke_price(GameState.day) - ShopCatalog.seke_price(GameState.day - 1)
+	if d > 0:
+		return "گران‌تر از دیروز ▲"
+	if d < 0:
+		return "ارزان‌تر از دیروز ▼"
+	return "مثل دیروز"
 
 func _haggle(sid: String) -> void:
 	var r := randf()
@@ -969,8 +1000,16 @@ func _buy_small(it: Dictionary, sid: String) -> void:
 	if str(it.id) == "_haggle":
 		_haggle(sid)
 		return
+	if str(it.id) == "_sell_seke":
+		if GameState.take("seke"):
+			var got := int(ShopCatalog.seke_price(GameState.day) * 0.97)
+			GameState.add_money(got, "فروش ربع سکه")
+			log_tx("فروش ربع سکه  +" + GameState.fa_money(got))
+			save_now(false)
+		hud.open_menu(_small_title(sid), "", _small_items(sid), _buy_small.bind(sid))
+		return
 	var c := ShopCatalog.cat(sid)
-	if c == "tech":
+	if c == "tech" or str(it.id) == "sim":
 		_buy(it, "phone")
 		return
 	if not GameState.pay(int(it.price), it.name):
@@ -987,6 +1026,14 @@ func _buy_small(it: Dictionary, sid: String) -> void:
 		if id == "carpet":
 			city.refresh_home_rug()
 			hud.show_toast("فرش دستباف خریدی؛ در هال خانه‌ات پهنش کردند.")
+		elif id == "gol":
+			city.refresh_home_rug()
+			hud.show_toast("گل‌ها را در گلدان روی میز هال خانه‌ات گذاشتند.")
+		elif id == "news":
+			GameState.take("news")
+			hud.show_toast("📰 " + NEWS[(GameState.day + randi()) % NEWS.size()])
+		elif id == "katani":
+			hud.show_toast("کفش کتانی پوشیدی؛ حالا سریع‌تر می‌دوی.")
 		else:
 			hud.show_toast(it.name + " در کیفت گذاشته شد.")
 		hud.open_menu(_small_title(sid), "", _small_items(sid), _buy_small.bind(sid))
@@ -2014,6 +2061,11 @@ func _on_school_answer(i: int) -> void:
 func _finish_school_quiz() -> void:
 	var n: int = lesson.qs.size()
 	var mark: float = 20.0 * float(lesson.score) / float(n)
+	# v0.7: study aids from the bookshop / stationery shop
+	if str(lesson.kind) == "hw" and GameState.count("daftar") > 0:
+		mark = minf(20.0, mark + 2.0)
+	elif str(lesson.kind) != "hw" and GameState.count("kotob") > 0:
+		mark = minf(20.0, mark + 1.5)
 	if lesson.get("late", false):
 		mark = maxf(0.0, mark - 2.0)
 	var sub := str(lesson.s)
@@ -2213,6 +2265,39 @@ func install_mod_url(url: String) -> void:
 		hud.show_toast("دانلود شروع نشد.")
 
 # ------------------------------------------------------------ v0.6 homework + konkur
+## v0.7 gas station: 900 toman per percent of the tank.
+const FUEL_PRICE := 900
+var _fuel_asked := 0.0
+
+func _refuel() -> void:
+	var car = GameState.in_vehicle
+	if car == null:
+		hud.show_toast("با ماشین یا موتور زیر سایبان کنار پمپ بایست تا بنزین بزنی.")
+		return
+	var need: int = int(ceil(100.0 - float(car.fuel)))
+	if need <= 2:
+		hud.show_toast("باک پر است.")
+		return
+	var cost := need * FUEL_PRICE
+	hud.confirm("سوخت‌گیری " + str(car.display_name) + "\n" + GameState.fa_num(need) + "٪ بنزین — " + GameState.fa_money(cost), "بزن، پر کن",
+		_do_refuel.bind(car, cost), "نه", func(): pass)
+
+func _do_refuel(car, cost: int) -> void:
+	if GameState.pay(cost, "بنزین"):
+		car.fuel = 100.0
+		log_tx("بنزین  -" + GameState.fa_money(cost))
+		hud.show_toast("باک پر شد. ⛽")
+
+## Stopping a car under the canopy offers a refuel (once per stop).
+func _fuel_tick(delta: float) -> void:
+	_fuel_asked = maxf(0.0, _fuel_asked - delta)
+	var car = GameState.in_vehicle
+	if car == null or city == null or city.gas_zone.size == Vector3.ZERO:
+		return
+	if city.gas_zone.has_point(car.global_position) and car.speed_kmh() < 2.0 and float(car.fuel) < 97.0 and _fuel_asked <= 0.0 and not GameState.ui_blocking:
+		_fuel_asked = 30.0
+		_refuel()
+
 func _do_homework() -> void:
 	if not School.is_student():
 		hud.show_toast("کنار میز هال: جای درس خواندن بچه‌های مدرسه‌ای.")

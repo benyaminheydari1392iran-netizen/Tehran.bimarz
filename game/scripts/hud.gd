@@ -584,7 +584,8 @@ func refresh_status() -> void:
 	var unread := GameState.unread_count()
 	(phone_btn.get_meta("icon") as UiIcon).set_badge(unread)
 	if GameState.in_vehicle != null:
-		speed_lbl.text = GameState.fa_num(int(GameState.in_vehicle.speed_kmh())) + " کیلومتر"
+		var fu := int(GameState.in_vehicle.get("fuel")) if GameState.in_vehicle.get("fuel") != null else 100
+		speed_lbl.text = GameState.fa_num(int(GameState.in_vehicle.speed_kmh())) + " کیلومتر   ⛽ " + GameState.fa_num(fu) + "٪"
 	else:
 		speed_lbl.text = ""
 	if minimap:

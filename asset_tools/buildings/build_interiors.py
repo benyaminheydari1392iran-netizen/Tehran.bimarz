@@ -1697,6 +1697,229 @@ def build_chair():
     chair_geo(ch, wood, face=1)
     export(os.path.join(ITEMS, "chair.glb"), [ch.obj()])
 
+
+# ============================================================ v0.7 shop fittings (books, flowers, gold)
+# References (2026-12-18, /workspace/work/ref/bookshop, flowershop, goldshop):
+#  bookshop  — Tehran bookshops (Bagh-e Ketab, Shahr-e Ketab, Nashr-e Cheshmeh, Sales, Ordibehesht):
+#              floor-to-ceiling wooden bookcases, 6-7 shelves, warm LED strip under each shelf,
+#              tightly packed coloured spines, a round/rectangular table of face-up stacked books.
+#  flowershop — woven gold honeycomb-mesh buckets packed with bouquets (pink, white, yellow
+#              narcissus), white buckets on a stepped steel stand, wooden floor.
+#  goldshop  — glass vitrine on a teal/white plinth, stepped white display tiers, velvet neck
+#              busts wearing gold chains, small ring boxes, gold trim on the case frame.
+def tex_spines(w=1024, h=128, seed=301):
+    rng = np.random.default_rng(seed)
+    img = np.zeros((h, w, 3), np.float32)
+    img[:] = hexc('#2A2018')
+    pal = ['#8E2430', '#1F4E79', '#2E6B3A', '#C9A227', '#E8E2D0', '#5B2C6F', '#C0392B', '#16A085',
+           '#F39C12', '#34495E', '#D7CCC8', '#7B241C', '#1ABC9C', '#283747', '#F5B7B1']
+    x = 0
+    while x < w:
+        bw = int(rng.integers(10, 26))
+        top = int(rng.integers(0, h // 5))
+        c = np.array(hexc(pal[int(rng.integers(len(pal)))])) * rng.uniform(0.8, 1.1)
+        img[top:, x:x + bw - 1] = np.clip(c, 0, 1)
+        for yb in (int(h * 0.3), int(h * 0.75)):       # title bands
+            if rng.random() < 0.7:
+                img[yb:yb + 3, x + 2:x + bw - 3] = hexc('#E9D28A')
+        img[top:, x + bw - 1:x + bw] = 0.08
+        x += bw
+    return img
+
+def tex_bouquet(base='#E85A8A', leaf='#3E7B3A', n=256, seed=311):
+    rng = np.random.default_rng(seed)
+    img = np.zeros((n, n, 3), np.float32)
+    img[:] = hexc(leaf)
+    img *= (0.7 + 0.3 * fbm(n, n, 4, 3, seed))[..., None]
+    yy, xx = np.mgrid[0:n, 0:n]
+    for _ in range(90):
+        cx, cy, r = rng.integers(0, n), rng.integers(0, n), rng.integers(6, 13)
+        d = np.hypot(xx - cx, yy - cy)
+        c = np.array(hexc(base)) * rng.uniform(0.85, 1.15)
+        img[d < r] = np.clip(c, 0, 1)
+        img[d < r * 0.3] = hexc('#F4D03F')
+    return img
+
+def tex_weave(n=128):
+    img = np.zeros((n, n, 3), np.float32)
+    img[:] = hexc('#B8893A')
+    yy, xx = np.mgrid[0:n, 0:n]
+    holes = ((xx + (yy // 8 % 2) * 4) % 8 < 4) & (yy % 8 < 5)
+    img[holes] = hexc('#4A3418')
+    return img
+
+def build_shop_items():
+    # ---- bookcase: 2.4 w x 0.42 d x 2.7 h, 6 shelves, LED strips
+    reset(); B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
+    wood = mat("bk_wood", img=image("bk_wood", tex_wood(256, '#9C6B3C', 302)), rough=0.55)
+    spines = mat("bk_spines", img=image("bk_spines", tex_spines()), rough=0.7)
+    led = mat("bk_led", color=hexc('#FFE7B0'), rough=0.3, emit=(hexc('#FFD98A'), 3.0))
+    page = mat("bk_page", color=hexc('#EFE8D6'), rough=0.9)
+    bc = MB("bookcase")
+    W, D, H, n = 2.4, 0.42, 2.7, 6
+    bc.box((0, D / 2, H / 2), (W, 0.03, H), wood)                         # back
+    for sx in (-1, 1):
+        bc.box((sx * (W / 2 - 0.02), D / 2, H / 2), (0.04, D, H), wood)
+    bc.box((0, D / 2, 0.06), (W, D, 0.12), wood)                           # plinth
+    bc.box((0, D / 2, H - 0.03), (W + 0.06, D + 0.04, 0.06), wood)
+    pitch = (H - 0.2) / n
+    for k in range(n):
+        z = 0.12 + k * pitch
+        bc.box((0, D / 2, z), (W - 0.08, D, 0.03), wood)
+        bc.box((0, 0.03, z + pitch - 0.035), (W - 0.12, 0.015, 0.012), led)   # strip under next shelf
+        bh = pitch * 0.78
+        x0, x1 = -W / 2 + 0.06, W / 2 - 0.06
+        y0, y1 = 0.06, D - 0.04
+        u0 = (k * 0.37) % 1.0
+        L = (x1 - x0) / 1.2
+        bc.face([(x0, y0, z + 0.015), (x1, y0, z + 0.015), (x1, y0, z + 0.015 + bh), (x0, y0, z + 0.015 + bh)], spines,
+                uvs=[(u0, 0), (u0 + L, 0), (u0 + L, 1), (u0, 1)])
+        bc.box(((x0 + x1) / 2, (y0 + y1) / 2, z + 0.015 + bh), (x1 - x0, y1 - y0, 0.004), page, skip=('bottom', 'front'))
+        if k % 2 == 1:      # a face-out book on every other shelf (as in the refs)
+            bc.box((x1 - 0.35, y0 - 0.02, z + 0.015 + bh * 0.5), (0.2, 0.02, bh * 0.95), spines, tile=0.3)
+    export(os.path.join(ITEMS, "bookcase.glb"), [bc.obj()])
+
+    # ---- book table: 1.6 x 0.9, stacks of face-up books
+    reset(); B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
+    wood = mat("bt_wood", img=image("bt_wood", tex_wood(256, '#7A4A26', 303)), rough=0.5)
+    spines = mat("bt_spines", img=image("bt_spines", tex_spines(seed=304)), rough=0.7)
+    cov = [mat("bt_c%d" % i, color=hexc(c), rough=0.6) for i, c in enumerate(['#C0392B', '#1F4E79', '#F1C40F', '#2E6B3A', '#ECF0F1', '#8E44AD'])]
+    bt = MB("book_table")
+    bt.box((0, 0, 0.74), (1.6, 0.9, 0.06), wood)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            bt.box((sx * 0.7, sy * 0.36, 0.36), (0.06, 0.06, 0.72), wood)
+    rng = np.random.default_rng(5)
+    for i in range(4):
+        for j in range(2):
+            cx, cy = -0.56 + i * 0.37, -0.2 + j * 0.4
+            hgt = 0.06 + 0.04 * int(rng.integers(1, 5))
+            bt.box((cx, cy, 0.77 + hgt / 2), (0.24, 0.32, hgt), spines, tile=0.25, skip=('top', 'bottom'))
+            bt.box((cx, cy, 0.77 + hgt + 0.002), (0.24, 0.32, 0.004), cov[(i * 2 + j) % len(cov)])
+    export(os.path.join(ITEMS, "book_table.glb"), [bt.obj()])
+
+    # ---- flower stand: 3 stepped tiers of woven-gold buckets with bouquets
+    reset(); B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
+    steel = mat("fl_steel", color=hexc('#BFC4C8'), rough=0.3, metal=0.9)
+    weave = mat("fl_weave", img=image("fl_weave", tex_weave()), rough=0.5, metal=0.6)
+    bq = [mat("fl_b%d" % i, img=image("fl_b%d" % i, tex_bouquet(c, l, seed=320 + i)), rough=0.8)
+          for i, (c, l) in enumerate([('#E85A8A', '#3E7B3A'), ('#F7F3E8', '#4F8A3C'), ('#F4D03F', '#5A8F3E'),
+                                       ('#C0392B', '#2F6B2A'), ('#F5B7B1', '#6E9C55')])]
+    fs = MB("flower_stand")
+    for t in range(3):
+        y, z = 0.15 + t * 0.38, 0.25 + t * 0.32
+        fs.box((0, y, z), (1.8, 0.36, 0.03), steel)
+        for sx in (-1, 1):
+            fs.box((sx * 0.88, y, z / 2), (0.03, 0.03, z), steel)
+        for k in range(4):
+            x = -0.66 + k * 0.44
+            c = (x, y, z + 0.015)
+            fs.lathe([(0.0, 0.0), (0.12, 0.0), (0.15, 0.34), (0.0, 0.34)], weave, seg=14, c=c, urep=3, vscale=3)
+            m = bq[(t * 4 + k) % len(bq)]
+            fs.lathe([(0.15, 0.32), (0.21, 0.42), (0.2, 0.52), (0.13, 0.6), (0.0, 0.63)], m, seg=12, c=c, urep=2, vscale=2)
+    export(os.path.join(ITEMS, "flower_stand.glb"), [fs.obj()])
+
+    # ---- jewel case: glass vitrine on a teal plinth, white tiers, velvet busts with gold chains
+    reset(); B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
+    teal = mat("jw_teal", color=hexc('#2F6F73'), rough=0.85)
+    white = mat("jw_white", color=hexc('#F2EFE8'), rough=0.6)
+    gold = mat("jw_gold", color=hexc('#E6B84A'), rough=0.2, metal=1.0, emit=(hexc('#C99A2E'), 0.25))
+    glass = mat("jw_glass", color=hexc('#DCEFF2'), rough=0.05, alpha=0.18)
+    lamp = mat("jw_lamp", color=hexc('#FFFFFF'), rough=0.2, emit=(hexc('#FFF4DC'), 4.0))
+    jc = MB("jewel_case")
+    W, D = 1.6, 0.6
+    jc.box((0, 0, 0.45), (W, D, 0.9), teal)
+    jc.box((0, 0, 0.92), (W + 0.02, D + 0.02, 0.04), gold)
+    for t in range(3):                                         # stepped white tiers
+        jc.box((0, 0.12 - t * 0.1 + 0.1, 0.96 + t * 0.06), (W - 0.1, 0.36 - t * 0.1, 0.06), white)
+    for k in range(5):                                         # busts on the top tier
+        x = -0.6 + k * 0.3
+        c = (x, 0.2, 1.11)
+        jc.lathe([(0.0, 0.0), (0.06, 0.0), (0.035, 0.08), (0.03, 0.18), (0.05, 0.2), (0.0, 0.22)], teal, seg=12, c=c)
+        jc.lathe([(0.045, 0.085), (0.05, 0.095), (0.04, 0.12), (0.035, 0.13)], gold, seg=12, c=c)
+    for k in range(8):                                          # ring boxes on the front tier
+        x = -0.65 + k * 0.185
+        jc.box((x, -0.12, 0.99), (0.08, 0.08, 0.05), teal)
+        jc.lathe([(0.018, 0.0), (0.022, 0.006), (0.018, 0.012)], gold, seg=10, c=(x, -0.12, 1.015))
+    jc.box((0, 0, 1.38), (W, D, 0.9 - 0.42), glass, skip=('bottom',))   # glass box 0.94..1.82
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            jc.box((sx * W / 2, sy * D / 2, 1.38), (0.02, 0.02, 0.9 - 0.42), gold)
+    jc.box((0, 0, 1.63), (W - 0.1, 0.05, 0.01), lamp)
+    export(os.path.join(ITEMS, "jewel_case.glb"), [jc.obj()])
+
+# ============================================================ gas station (جایگاه سوخت)
+# References (2026-12-18, /workspace/work/ref/gasstation: INAB composite NIOPDC station facades,
+# Badin-built stations): white composite canopy fascia with red bands and red angled end caps,
+# columns clad red/white in bands, red dispensers on raised concrete islands with yellow crash
+# bollards and red fire extinguishers, a low shop/office block behind with a white facade and a red
+# stripe, concrete forecourt. Persian text is added in Godot (Label3D).
+# Output: $TB_OUT/gas_station.glb. Street edge at Blender y = 0 (Godot z = 0), lot toward +Y.
+def build_gas_station():
+    reset(); B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
+    conc = mat("gs_conc", img=image("gs_conc", B.tex_plaster(256, '#A9A79F', 41)), rough=0.9)
+    white = mat("gs_white", color=hexc('#F1F1EE'), rough=0.4, metal=0.1)
+    red = mat("gs_red", color=hexc('#C8161D'), rough=0.35, metal=0.1)
+    under = mat("gs_under", color=hexc('#E9E9E6'), rough=0.6)
+    lamp = mat("gs_lamp", color=hexc('#FFFFFF'), rough=0.2, emit=(hexc('#F4FAFF'), 3.0))
+    island = mat("gs_island", color=hexc('#D9D6CC'), rough=0.8)
+    yellow = mat("gs_yellow", color=hexc('#F2B705'), rough=0.5)
+    dark = mat("gs_dark", color=hexc('#202226'), rough=0.4)
+    screen = mat("gs_screen", color=hexc('#0B1A10'), rough=0.2, emit=(hexc('#3CFF6A'), 1.2))
+    glass = mat("gs_glass", color=hexc('#6E8C9C'), rough=0.05, metal=0.3)
+    hose = mat("gs_hose", color=hexc('#111111'), rough=0.6)
+    gs = MB("gas_station")
+    # forecourt slab
+    gs.box((0, 10, 0.05), (26, 20, 0.1), conc, tile=3.0)
+    # canopy: 20 x 9, underside at 5.0, fascia 1.1 tall; angled red end caps
+    cy, H, F = 7.0, 5.0, 1.1
+    gs.box((0, cy, H + F / 2), (20, 9, F), white, skip=('bottom',))
+    gs.face([(-10, cy - 4.5, H), (10, cy - 4.5, H), (10, cy + 4.5, H), (-10, cy + 4.5, H)][::-1], under)
+    for yy in (cy - 4.5 - 0.01, cy + 4.5 + 0.01):          # red bands on both long fascias
+        sgn = -1 if yy < cy else 1
+        for z0, z1 in ((H + 0.12, H + 0.3), (H + F - 0.18, H + F - 0.06)):
+            pts = [(-10, yy, z0), (10, yy, z0), (10, yy, z1), (-10, yy, z1)]
+            gs.face(pts if sgn < 0 else pts[::-1], red)
+    for sx in (-1, 1):                                     # angled end caps
+        x0 = sx * 10
+        gs.face([(x0, cy - 4.6, H - 0.1), (x0 + sx * 1.2, cy - 4.6, H + F + 0.25), (x0 + sx * 1.2, cy + 4.6, H + F + 0.25), (x0, cy + 4.6, H - 0.1)][::sx], red)
+        gs.face([(x0, cy - 4.6, H - 0.1), (x0, cy - 4.6, H + F + 0.25), (x0 + sx * 1.2, cy - 4.6, H + F + 0.25)][::-sx], red)
+        gs.face([(x0, cy + 4.6, H - 0.1), (x0, cy + 4.6, H + F + 0.25), (x0 + sx * 1.2, cy + 4.6, H + F + 0.25)][::sx], red)
+        gs.box((x0 + sx * 0.6, cy, H + F + 0.25), (1.2, 9.2, 0.04), red)
+    for k in range(4):                                     # downlights
+        for j in range(2):
+            gs.box((-7.5 + k * 5, cy - 2 + j * 4, H - 0.02), (1.2, 0.5, 0.04), lamp)
+    # two pump islands with banded columns, dispensers, bollards, extinguishers
+    for ix in (-5.0, 5.0):
+        gs.box((ix, cy, 0.2), (1.4, 5.0, 0.2), island)
+        gs.box((ix, cy, 0.1), (1.5, 5.1, 0.02), yellow)
+        # column (rises through the island to the canopy), red/white bands
+        for b in range(6):
+            z0 = 0.3 + b * (H - 0.3) / 6
+            gs.box((ix, cy, z0 + (H - 0.3) / 12), (0.6, 0.6, (H - 0.3) / 6), red if b % 2 == 0 else white)
+        for dy in (-1.5, 1.5):                             # dispensers
+            y = cy + dy
+            gs.box((ix, y, 1.2), (0.9, 0.55, 1.8), red)
+            gs.box((ix, y, 2.2), (0.95, 0.6, 0.2), white)
+            for sx in (-1, 1):
+                gs.box((ix + sx * 0.46, y, 1.55), (0.02, 0.36, 0.3), screen)
+                gs.box((ix + sx * 0.46, y + 0.18, 0.95), (0.06, 0.08, 0.35), dark)   # nozzle holster
+                gs.box((ix + sx * 0.5, y - 0.05, 0.8), (0.03, 0.03, 0.9), hose)
+        for dy in (-2.4, 2.4):                             # crash bollards
+            gs.lathe([(0.0, 0.0), (0.11, 0.0), (0.11, 0.9), (0.0, 0.95)], yellow, seg=10, c=(ix, cy + dy, 0.3))
+        gs.lathe([(0.0, 0.0), (0.09, 0.0), (0.09, 0.45), (0.05, 0.55), (0.0, 0.55)], red, seg=10, c=(ix + 0.55, cy + 2.1, 0.3))
+    # shop / office block behind: white composite, red stripe, glass front
+    by0, by1, bh = 14.0, 19.5, 3.6
+    gs.box((0, (by0 + by1) / 2, bh / 2), (14, by1 - by0, bh), white, skip=('front',))
+    gs.face([(-7, by0, 0), (-1.6, by0, 0), (-1.6, by0, bh), (-7, by0, bh)], white)
+    gs.face([(1.6, by0, 2.6), (7, by0, 2.6), (7, by0, bh), (1.6, by0, bh)], white)
+    gs.face([(-1.6, by0, 2.6), (1.6, by0, 2.6), (1.6, by0, bh), (-1.6, by0, bh)], white)
+    gs.face([(1.6, by0 + 0.02, 0.1), (7, by0 + 0.02, 0.1), (7, by0 + 0.02, 2.6), (1.6, by0 + 0.02, 2.6)], glass)
+    gs.face([(-1.6, by0 + 0.05, 0.1), (1.6, by0 + 0.05, 0.1), (1.6, by0 + 0.05, 2.5), (-1.6, by0 + 0.05, 2.5)], glass)
+    gs.box((0, by0 - 0.03, 3.0), (14.02, 0.06, 0.35), red)
+    gs.box((0, by0 - 0.6, 2.75), (14.4, 1.2, 0.08), white)   # entrance canopy
+    export(os.path.join(OUT, "gas_station.glb"), [gs.obj()])
+
 if WHAT in ("all", "kababi"):
     build_kababi()
 if WHAT in ("all", "supermarket"):
@@ -1712,6 +1935,10 @@ if WHAT in ("all", "bazaar"):
 if WHAT in ("all", "k12"):
     build_k12()
     build_school_front()
+if WHAT in ("all", "shopitems"):
+    build_shop_items()
+if WHAT in ("all", "gas"):
+    build_gas_station()
 if WHAT in ("all", "chair"):
     build_chair()
 print("DONE interiors")

@@ -66,6 +66,7 @@ func smoke_part2() -> void:
 	await smoke_v5()
 	await smoke_v6()
 	await smoke_mods()
+	await smoke_v7()
 	await smoke_online_local()
 	_summary()
 
@@ -348,6 +349,28 @@ func _view(pos: Vector3, yaw: float, pitch: float, fp := false) -> void:
 
 func shots(g: String) -> void:
 	DirAccess.make_dir_recursive_absolute(shot_dir)
+	if g == "v7":
+		var done := {}
+		for e in m.city.small_shops:
+			var sid: String = e["id"]
+			if not sid in ["ketab", "gol", "tala", "varzeshi", "kiosk"] or done.has(sid):
+				continue
+			done[sid] = true
+			var sn: Node3D = e["node"]
+			var f: Vector3 = sn.global_transform.basis * Vector3(-0.45, 0, -1)
+			await _view(sn.to_global(Vector3(1.6, 0.2, -0.9)), atan2(f.x, f.z), -0.1, true)
+			await _snap("95_" + sid + "_in")
+			var f2: Vector3 = sn.global_transform.basis * Vector3(0, 0, -1)
+			await _view(sn.to_global(Vector3(0, 0.2, 7.0)), atan2(f2.x, f2.z), 0.05, true)
+			await _snap("96_" + sid + "_front")
+		var gs: Node3D = m.city.get_node_or_null("GasStation")
+		if gs != null:
+			var f3: Vector3 = gs.global_transform.basis * Vector3(0.5, 0, -1)
+			await _view(gs.to_global(Vector3(-9.0, 1.4, 9.0)), atan2(f3.x, f3.z), -0.05, false)
+			await _snap("97_gas_station")
+			await _view(gs.to_global(Vector3(-2.0, 0.2, -3.0)), atan2(f3.x, f3.z), 0.1, true)
+			await _snap("98_gas_pumps")
+		return
 	var all := g == "all"
 	if all or g == "g0":
 		m.hud.open_main_menu(true, func(): pass, func(): pass)
@@ -1699,6 +1722,44 @@ func smoke_v6() -> void:
 	m.city.refresh_school()
 
 ## v0.6 mods: the shipped example mod loads, adds an item, shop goods, questions and a stand.
+func smoke_v7() -> void:
+	var cats := {}
+	var fits := 0
+	for sh in m.city.small_shops:
+		cats[sh.cat] = true
+		for ch in (sh.node as Node3D).get_children():
+			if str(ch.name).begins_with("bookcase") or str(ch.name).begins_with("flower_stand") or str(ch.name).begins_with("jewel_case"):
+				fits += 1
+	ok("v7 new shop kinds in the city (books/flowers/jewel/goods)", cats.has("books") and cats.has("flowers") and cats.has("jewel") and cats.has("goods"), str(cats.keys()))
+	ok("v7 Blender fittings placed (bookcase/flower stand/jewel case)", fits >= 3, str(fits))
+	var p1 := ShopCatalog.seke_price(5)
+	ok("v7 gold coin rate moves day to day", p1 > 300000 and p1 < 560000 and p1 != ShopCatalog.seke_price(6), str(p1))
+	GameState.money = 3000000
+	m._buy_small({"id": "gol", "name": "دسته‌گل رز", "price": 40000, "bag": true}, "gol")
+	ok("v7 flowers stand in the vase at home", m.city.home_vase != null and m.city.home_vase.visible)
+	m._buy_small({"id": "seke", "name": "ربع سکه", "price": p1, "bag": true}, "tala")
+	var before: int = GameState.money
+	m._buy_small({"id": "_sell_seke", "name": "", "price": 0}, "tala")
+	ok("v7 sell the gold coin back", GameState.count("seke") == 0 and GameState.money > before, str(GameState.money - before))
+	m.hud.close_menu()
+	ok("v7 study aids exist", Items.name_fa("kotob") != "" and Items.name_fa("katani") != "")
+	var gs: Node3D = m.city.get_node_or_null("GasStation")
+	ok("v7 gas station built (Blender, NIOPDC refs)", gs != null and m.city.gas_zone.size.x > 10.0)
+	var car = null
+	for c in m.get_tree().get_nodes_in_group("cars"):
+		car = c
+		break
+	if car == null:
+		for c in m.find_children("*", "VehicleBody3D", true, false):
+			car = c
+			break
+	ok("v7 cars have a fuel tank", car != null and car.get("fuel") != null)
+	if car != null:
+		car.fuel = 40.0
+		var mb: int = GameState.money
+		m._do_refuel(car, 60 * m.FUEL_PRICE)
+		ok("v7 refuel fills the tank and charges", car.fuel == 100.0 and GameState.money == mb - 60 * m.FUEL_PRICE)
+
 func smoke_mods() -> void:
 	var ex: Dictionary = {}
 	for md in ModLoader.mods:

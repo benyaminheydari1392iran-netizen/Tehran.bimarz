@@ -53,6 +53,8 @@ var light_lamps := {}        # "x_r" ... "z_g" -> Array of transforms
 var light_mats := {}         # same keys -> StandardMaterial3D (shared, so all signals switch at once)
 var xings: Array = []        # intersection centres (Vector3)
 var home_rug: MeshInstance3D
+var home_vase: Node3D
+var gas_zone := AABB()     # v0.7 forecourt under the canopy (world space): stop a car here to refuel
 var school_sign: Label3D
 var school_node: Node3D
 var school_seat: Prop
@@ -100,6 +102,7 @@ func _reserve_specials() -> void:
 	reserved.append(Rect2(-60, -40, 25, 18))  # dead-end alley (gun seller) + its flanking buildings
 	reserved.append(Rect2(35, 65, 50, 30))    # Laleh park
 	reserved.append(Rect2(62, -57, 20, 35))   # covered bazaar (v0.5)
+	reserved.append(Rect2(98, 7, 27, 21))     # gas station (v0.7)
 	reserved.append(_foot(110, 14, 12, -1))   # v0.6 school (دبستان / دبیرستان)
 
 func _foot(cx: float, w: float, d: float, side: int) -> Rect2:
@@ -646,11 +649,63 @@ func _small_interior(n: Node3D, sid: String, cat: String, shop: Array, w: float,
 			var fb := Vector3(-w / 2.0 + 1.0, 0, -depth + 1.0)
 			Mat.box(n, Vector3(1.2, 2.2, 0.05), fb + Vector3(0.6, 1.1, 0.6), Mat.col(Color(0.5, 0.1, 0.15), 0.95))
 			Mat.label3d(n, "اتاق پرو", fb + Vector3(0.6, 2.35, 0.64), 22, Color(1, 0.9, 0.7), 0, 2)
+		"books":
+			# floor-to-ceiling bookcases down the left wall and behind, a table of new books in the middle
+			var z := -2.6
+			while z - 1.2 > -depth + 1.0:
+				_fit(n, "bookcase", Vector3(-w / 2.0 + 0.25 + 0.44, 0, z), PI / 2, Vector3(2.4, 2.7, 0.44), Vector3(0, 1.35, -0.22))
+				z -= 2.45
+			if cpos.x - clen / 2.0 - 0.3 - (-w / 2.0 + 0.8) >= 2.4:
+				_fit(n, "bookcase", Vector3(-w / 2.0 + 0.8 + 1.2 + 0.05, 0, -depth + 0.25 + 0.44), 0.0, Vector3(2.4, 2.7, 0.44), Vector3(0, 1.35, -0.22))
+			_fit(n, "book_table", Vector3(-w / 2.0 + 2.1, 0, -depth / 2.0 + 0.3), PI / 2, Vector3(1.6, 0.85, 0.9), Vector3(0, 0.4, 0))
+			if sid == "kiosk":
+				# newspapers fanned on the counter
+				for k in 4:
+					Mat.box(n, Vector3(0.32, 0.01, 0.45), cpos + Vector3(-clen / 2.0 + 0.3 + k * 0.36, 1.06, 0.05), Mat.col([Color(0.95, 0.95, 0.92), Color(0.9, 0.88, 0.8)][k % 2], 0.9))
+		"flowers":
+			var z2 := -2.2
+			while z2 - 0.9 > -depth + 1.0:
+				_fit(n, "flower_stand", Vector3(-w / 2.0 + 0.3 + 1.15, 0, z2), PI / 2, Vector3(1.8, 1.6, 1.15), Vector3(0, 0.8, -0.55))
+				z2 -= 2.0
+			# bouquets in the window
+			_fit(n, "flower_stand", Vector3(w / 2.0 - 1.3, 0, -0.35), PI, Vector3(1.8, 1.0, 1.15), Vector3(0, 0.5, -0.55))
+		"jewel":
+			var z3 := -2.0
+			while z3 - 0.8 > -depth + 1.2:
+				_fit(n, "jewel_case", Vector3(-w / 2.0 + 0.3 + 0.35, 0, z3), PI / 2, Vector3(1.6, 1.85, 0.62), Vector3(0, 0.92, 0))
+				z3 -= 2.0
+			_fit(n, "jewel_case", cpos + Vector3(0, 0, 0.75), 0.0, Vector3(1.6, 1.85, 0.62), Vector3(0, 0.92, 0))
+			# a small chandelier (the refs' classical gold shops)
+			for k in 6:
+				var a := TAU * k / 6.0
+				Mat.sphere(n, 0.07, Vector3(-w / 4.0 + cos(a) * 0.35, 3.0, -depth / 2.0 + sin(a) * 0.35), Mat.col(Color(1, 0.95, 0.8), 0.1, 0, Color(1, 0.9, 0.6), 2.5), Vector3.ONE, 6)
+		"goods":
+			# a low display table of the trade's goods in the middle of the floor
+			var dp := Vector3(-w / 2.0 + 2.0, 0, -depth / 2.0 + 0.2)
+			Mat.box(n, Vector3(1.0, 0.7, 1.6), dp + Vector3(0, 0.35, 0), wood, true)
+			var gpal := [accent, accent.lightened(0.4), Color(0.95, 0.95, 0.92), Color(0.9, 0.45, 0.1), Color(0.2, 0.55, 0.85)]
+			for k in 6:
+				var gp2 := dp + Vector3(-0.25 + (k % 2) * 0.5, 0.0, -0.55 + int(k / 2) * 0.55)
+				if sid in ["varzeshi", "toy"] and k % 2 == 0:
+					Mat.sphere(n, 0.11, gp2 + Vector3(0, 0.81, 0), Mat.col([Color.WHITE, Color(0.9, 0.2, 0.15), Color(0.95, 0.8, 0.1)][k % 3], 0.6), Vector3.ONE, 10)
+				else:
+					Mat.box(n, Vector3(0.32, 0.16, 0.22), gp2 + Vector3(0, 0.78, 0), Mat.col(gpal[k % gpal.size()], 0.6))
+
+## v0.7: a Blender fitting (items/<id>.glb) with a box collider; front of the model faces +Z before rot.
+func _fit(n: Node3D, id: String, pos: Vector3, rot: float, col: Vector3, col_off := Vector3.ZERO) -> Node3D:
+	var g: Node3D = AssetHook.instance("item", id)
+	if g == null:
+		return null
+	g.position = pos
+	g.rotation.y = rot
+	n.add_child(g)
+	Mat.add_box_collider(n, col, pos + col_off.rotated(Vector3.UP, rot), rot)   # col/col_off in the model's frame
+	return g
 
 ## Two lit wall shelves on the back wall, stocked for the shop's trade (fills the view from the door).
 func _back_wall_display(n: Node3D, cat: String, accent: Color, w: float, depth: float) -> void:
-	if cat in ["grocery", "pharmacy"]:
-		return      # these already have a floor-standing shelf on the back wall
+	if cat in ["grocery", "pharmacy", "books", "flowers", "jewel"]:
+		return      # these already have floor-standing fittings against the back wall
 	if cat in ["food", "cafe", "bank", "tech"]:
 		# posters / price boards instead of shelves
 		for k in 2:
@@ -727,6 +782,7 @@ func _specials() -> void:
 	_bus_station()
 	_mosque()
 	_bazaar()
+	_gas_station()
 
 func _shop_root(cx: float, side: int) -> Node3D:
 	var n := Node3D.new()
@@ -1662,6 +1718,70 @@ func set_board(text: String) -> void:
 func refresh_home_rug() -> void:
 	if home_rug != null:
 		home_rug.visible = int(GameState.inventory.get("carpet", 0)) > 0
+	# v0.7: flowers from the flower shop stand in a vase on the coffee table
+	if home_vase != null:
+		home_vase.visible = int(GameState.inventory.get("gol", 0)) > 0
+
+## v0.7 gas station (Blender, from NIOPDC station photos): forecourt on the main street, canopy over
+## two pump islands, a shop behind. Stop a car under the canopy to refuel (main._fuel_tick).
+func _gas_station() -> void:
+	var g := AssetHook.instance("building", "gas_station")
+	if g == null:
+		return
+	var n := Node3D.new()
+	n.name = "GasStation"
+	n.position = Vector3(112.0, SLAB, 7.2)
+	n.rotation.y = PI
+	add_child(n)
+	n.add_child(g)
+	for ix in [-5.0, 5.0]:
+		Mat.add_box_collider(n, Vector3(1.5, 2.4, 5.0), Vector3(ix, 1.2, -7.0))
+	Mat.add_box_collider(n, Vector3(14.0, 3.6, 5.5), Vector3(0, 1.8, -16.75))
+	Mat.add_box_collider(n, Vector3(1.2, 0.1, 9.2), Vector3(-10.6, 5.7, -7.0))
+	var txt := "شرکت ملی پخش فرآورده‌های نفتی ایران"
+	Mat.label3d(n, txt, Vector3(0, 5.55, -2.48), 64, Color(0.1, 0.2, 0.55), PI, 4)
+	Mat.label3d(n, "جایگاه سوخت ۲۱۴  •  بنزین", Vector3(0, 5.55, -11.53), 64, Color(0.1, 0.2, 0.55), 0, 4)
+	Mat.label3d(n, "فروشگاه جایگاه", Vector3(0, 3.0, -14.0), 48, Color.WHITE, PI, 2)
+	for ix in [-5.0, 5.0]:
+		for dz in [-1.5, 1.5]:
+			Mat.label3d(n, "بنزین", Vector3(ix, 2.45, -7.0 + dz), 28, Color(1, 0.95, 0.9), PI / 2 if ix > 0 else -PI / 2, 2)
+	var ol := OmniLight3D.new()
+	ol.position = Vector3(0, 4.6, -7.0)
+	ol.omni_range = 14.0
+	ol.light_energy = 1.2
+	ol.light_color = Color(0.95, 0.98, 1.0)
+	ol.distance_fade_enabled = true
+	ol.distance_fade_begin = 50.0
+	ol.distance_fade_length = 10.0
+	n.add_child(ol)
+	gas_zone = AABB(n.global_position + Vector3(-10.0, -1.0, 2.5), Vector3(20.0, 4.0, 9.0))
+	# station shop: snacks and drinks for the road
+	var zone := Area3D.new()
+	zone.collision_layer = 0
+	zone.collision_mask = 2
+	var zcs := CollisionShape3D.new()
+	var zb := BoxShape3D.new()
+	zb.size = Vector3(4.0, 2.4, 2.5)
+	zcs.shape = zb
+	zone.add_child(zcs)
+	zone.position = Vector3(0, 1.2, -12.8)
+	zone.set_meta("shop", "s:jaygah")
+	zone.set_meta("prompt", "فروشگاه جایگاه")
+	n.add_child(zone)
+	interactables.append(zone)
+	var pz := Area3D.new()
+	pz.collision_layer = 0
+	pz.collision_mask = 2
+	var pcs := CollisionShape3D.new()
+	var pbs := BoxShape3D.new()
+	pbs.size = Vector3(16.0, 2.4, 7.0)
+	pcs.shape = pbs
+	pz.add_child(pcs)
+	pz.position = Vector3(0, 1.2, -7.0)
+	pz.set_meta("shop", "fuel")
+	pz.set_meta("prompt", "سوخت‌گیری")
+	n.add_child(pz)
+	interactables.append(pz)
 
 func _bazaar() -> void:
 	var g := AssetHook.instance("building", "bazaar")
@@ -2254,6 +2374,15 @@ func _hostel_home(n: Node3D, W: float, D: float) -> void:
 	n.add_child(hw)
 	interactables.append(hw)
 	home_rug.name = "HomeRug"
+	home_vase = Node3D.new()
+	home_vase.name = "HomeVase"
+	home_vase.position = Vector3(-3.3, 0.4, zb + 2.0)
+	n.add_child(home_vase)
+	Mat.cyl(home_vase, 0.07, 0.09, 0.22, Vector3(0, 0.11, 0), Mat.col(Color(0.15, 0.35, 0.55), 0.2, 0.3))
+	Mat.sphere(home_vase, 0.17, Vector3(0, 0.33, 0), Mat.col(Color(0.9, 0.3, 0.45), 0.8), Vector3(1, 0.8, 1), 8)
+	for k in 5:
+		var a := TAU * k / 5.0
+		Mat.sphere(home_vase, 0.06, Vector3(cos(a) * 0.12, 0.42, sin(a) * 0.12), Mat.col(Color(0.98, 0.85, 0.3), 0.7), Vector3.ONE, 6)
 	refresh_home_rug()
 	# floor lamp + shelf
 	Mat.cyl(n, 0.02, 0.02, 1.6, Vector3(xl + 0.4, 0.8, zb + 0.4), Mat.col(Color(0.2, 0.2, 0.2), 0.4, 0.7))
