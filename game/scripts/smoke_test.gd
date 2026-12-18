@@ -27,7 +27,7 @@ func run(main_node, args: Array) -> void:
 			v3g = str(a)
 	var v4g := ""
 	for a in args:
-		if str(a).begins_with("v4") or str(a).begins_with("v5"):
+		if str(a).begins_with("v4") or str(a).begins_with("v5") or str(a).begins_with("v6") or str(a).begins_with("v7"):
 			v4g = str(a)
 	if "netclient" in args:
 		await net_client(args)
@@ -349,28 +349,6 @@ func _view(pos: Vector3, yaw: float, pitch: float, fp := false) -> void:
 
 func shots(g: String) -> void:
 	DirAccess.make_dir_recursive_absolute(shot_dir)
-	if g == "v7":
-		var done := {}
-		for e in m.city.small_shops:
-			var sid: String = e["id"]
-			if not sid in ["ketab", "gol", "tala", "varzeshi", "kiosk"] or done.has(sid):
-				continue
-			done[sid] = true
-			var sn: Node3D = e["node"]
-			var f: Vector3 = sn.global_transform.basis * Vector3(-0.45, 0, -1)
-			await _view(sn.to_global(Vector3(1.6, 0.2, -0.9)), atan2(f.x, f.z), -0.1, true)
-			await _snap("95_" + sid + "_in")
-			var f2: Vector3 = sn.global_transform.basis * Vector3(0, 0, -1)
-			await _view(sn.to_global(Vector3(0, 0.2, 7.0)), atan2(f2.x, f2.z), 0.05, true)
-			await _snap("96_" + sid + "_front")
-		var gs: Node3D = m.city.get_node_or_null("GasStation")
-		if gs != null:
-			var f3: Vector3 = gs.global_transform.basis * Vector3(0.5, 0, -1)
-			await _view(gs.to_global(Vector3(-9.0, 1.4, 9.0)), atan2(f3.x, f3.z), -0.05, false)
-			await _snap("97_gas_station")
-			await _view(gs.to_global(Vector3(-2.0, 0.2, -3.0)), atan2(f3.x, f3.z), 0.1, true)
-			await _snap("98_gas_pumps")
-		return
 	var all := g == "all"
 	if all or g == "g0":
 		m.hud.open_main_menu(true, func(): pass, func(): pass)
@@ -1333,6 +1311,28 @@ func shots_v4(g: String) -> void:
 	GameState.tips_seen = {"all": true}
 	m.hud._tip_queue.clear()
 	m.hud.tip_panel.visible = false
+	if g.begins_with("v7"):
+		var done := {}
+		for e in (m.city.small_shops if g == "v7" else []):
+			var sid: String = e["id"]
+			if not sid in ["ketab", "gol", "tala", "varzeshi", "kiosk"] or done.has(sid):
+				continue
+			done[sid] = true
+			var sn: Node3D = e["node"]
+			var f: Vector3 = sn.global_transform.basis * Vector3(-0.45, 0, -1)
+			await _view(sn.to_global(Vector3(1.6, 0.2, -0.9)), atan2(f.x, f.z), -0.1, true)
+			await _snap("95_" + sid + "_in")
+			var f2: Vector3 = sn.global_transform.basis * Vector3(0, 0, -1)
+			await _view(sn.to_global(Vector3(0, 0.2, 7.0)), atan2(f2.x, f2.z), 0.05, true)
+			await _snap("96_" + sid + "_front")
+		var gs: Node3D = m.city.get_node_or_null("GasStation")
+		if gs != null:
+			var f3: Vector3 = gs.global_transform.basis * Vector3(0.5, 0, -1)
+			await _view(gs.to_global(Vector3(-9.0, 1.4, 9.0)), atan2(f3.x, f3.z), -0.05, false)
+			await _snap("97_gas_station")
+			await _view(gs.to_global(Vector3(-2.0, 0.2, -3.0)), atan2(f3.x, f3.z), 0.1, true)
+			await _snap("98_gas_pumps")
+		return
 	if g == "v4ui":
 		await _v4_ui()
 		return

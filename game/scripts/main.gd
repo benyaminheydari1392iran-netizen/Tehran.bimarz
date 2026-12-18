@@ -343,8 +343,10 @@ func _setup_environment() -> void:
 	add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 50.0
+	# v0.7: two cascades -> crisp shadows near the player and shadows out to 90 m
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_split_1 = 0.18
+	sun.directional_shadow_max_distance = 90.0
 	sun.shadow_blur = 1.5
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.5
@@ -486,6 +488,8 @@ func toggle_gfx() -> void:
 	low_gfx = not low_gfx
 	player.camera.far = 220.0 if low_gfx else 900.0
 	env.glow_enabled = not low_gfx
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if low_gfx else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 50.0 if low_gfx else 90.0
 	_env_t = 0.0
 	hud.show_toast("گرافیک: " + ("پایین (سریع‌تر)" if low_gfx else "بالا"))
 

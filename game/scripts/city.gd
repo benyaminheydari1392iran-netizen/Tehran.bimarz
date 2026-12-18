@@ -1739,9 +1739,9 @@ func _gas_station() -> void:
 	Mat.add_box_collider(n, Vector3(14.0, 3.6, 5.5), Vector3(0, 1.8, -16.75))
 	Mat.add_box_collider(n, Vector3(1.2, 0.1, 9.2), Vector3(-10.6, 5.7, -7.0))
 	var txt := "شرکت ملی پخش فرآورده‌های نفتی ایران"
-	Mat.label3d(n, txt, Vector3(0, 5.55, -2.48), 64, Color(0.1, 0.2, 0.55), PI, 4)
-	Mat.label3d(n, "جایگاه سوخت ۲۱۴  •  بنزین", Vector3(0, 5.55, -11.53), 64, Color(0.1, 0.2, 0.55), 0, 4)
-	Mat.label3d(n, "فروشگاه جایگاه", Vector3(0, 3.0, -14.0), 48, Color.WHITE, PI, 2)
+	Mat.label3d(n, txt, Vector3(0, 5.55, -2.47), 64, Color(0.1, 0.2, 0.55), 0, 4)
+	Mat.label3d(n, "جایگاه سوخت ۲۱۴  •  بنزین", Vector3(0, 5.55, -11.53), 64, Color(0.1, 0.2, 0.55), PI, 4)
+	Mat.label3d(n, "فروشگاه جایگاه", Vector3(0, 3.0, -13.95), 48, Color.WHITE, 0, 2)
 	for ix in [-5.0, 5.0]:
 		for dz in [-1.5, 1.5]:
 			Mat.label3d(n, "بنزین", Vector3(ix, 2.45, -7.0 + dz), 28, Color(1, 0.95, 0.9), PI / 2 if ix > 0 else -PI / 2, 2)
