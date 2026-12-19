@@ -2110,6 +2110,195 @@ def build_yalda():
         y.lathe([(0.0, 0.0), (0.03, 0.01), (0.028, 0.035), (0.0, 0.045)], flower, seg=8, c=(fx, fy, 0.2 + 0.02 * (k % 2)))
     export(os.path.join(ITEMS, "yalda_sofreh.glb"), [y.obj()])
 
+# ============================================================ school campus (حیاط و ساختمان مدرسه)
+# References (2026-12-19): /workspace/work/ref/school_ext (tricolour-painted school walls with
+# grilled windows, flagpole by the entrance, old brick dabirestan with loudspeaker and blue name
+# board) and /workspace/work/ref/school_yard (3-storey yellow-brick school with big grilled windows,
+# murals on the yard walls, white yard wall with a painted gate and a green name board on two posts,
+# morning-assembly platform (سکوی صبحگاه) with a green canopy and lectern facing the students).
+# Origin: gate centre on the avenue property line; plot x ±13.5, Blender +y into the plot (Godot -z).
+# The middle of the ground floor (x ±7, y 22..34) is the playable classroom box built by city.gd.
+def tex_mural(n=512, seed=351):
+    rng = np.random.default_rng(seed)
+    img = np.zeros((n, n, 3), np.float32)
+    yy, xx = np.mgrid[0:n, 0:n] / n
+    sky = np.stack([0.45 + 0.4 * yy, 0.7 + 0.2 * yy, 0.95 + 0 * yy], -1)
+    img[:] = sky
+    hills = 0.55 + 0.08 * np.sin(xx * 9 + 1.3) + 0.05 * np.sin(xx * 23)
+    img[yy > hills] = hexc('#5C9E3E')
+    img[(yy > hills) & (yy > hills + 0.18)] = hexc('#3F7D2E')
+    for _ in range(6):                                  # clouds
+        cx, cy = rng.random(), rng.random() * 0.35
+        d = np.hypot((xx - cx) * 2.2, (yy - cy) * 4.0)
+        img[d < 0.09] = hexc('#FFFFFF')
+    band = (np.abs(yy - (0.42 + 0.06 * np.sin(xx * 6.3))) < 0.05)   # flag ribbon
+    rib = yy - (0.42 + 0.06 * np.sin(xx * 6.3))
+    img[band & (rib < -0.017)] = hexc('#239F40')
+    img[band & (np.abs(rib) <= 0.017)] = hexc('#FFFFFF')
+    img[band & (rib > 0.017)] = hexc('#DA0000')
+    return img
+
+def tex_flag(n=256):
+    img = np.zeros((n, n, 3), np.float32)
+    img[: n // 3] = hexc('#239F40'); img[n // 3: 2 * n // 3] = hexc('#FFFFFF'); img[2 * n // 3:] = hexc('#DA0000')
+    yy, xx = np.mgrid[0:n, 0:n]
+    d = np.hypot(xx - n / 2, yy - n / 2)
+    img[(d < n * 0.08) & (d > n * 0.06) & (yy > n * 0.4)] = hexc('#DA0000')
+    img[(np.abs(xx - n / 2) < n * 0.008) & (np.abs(yy - n / 2) < n * 0.09)] = hexc('#DA0000')
+    return img
+
+def build_school_campus():
+    reset(); B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
+    ybrick = mat("sc_ybrick", img=image("sc_ybrick", B.tex_brick(512, '#D8B46E', '#EADCC0', 16, 8, 352)), rough=0.85)
+    white = mat("sc_white", img=image("sc_white", B.tex_plaster(256, '#F1EEE6', 353)), rough=0.9)
+    red = mat("sc_red", color=hexc('#C8283A'), rough=0.7)
+    green = mat("sc_green", color=hexc('#1F8A4C'), rough=0.6)
+    mural = mat("sc_mural", img=image("sc_mural", tex_mural()), rough=0.8)
+    asph = mat("sc_asph", img=image("sc_asph", B.tex_stone(256, '#8A8780', 354, 8, 8)), rough=0.95)
+    line = mat("sc_line", color=hexc('#F4F4F0'), rough=0.6)
+    iron = mat("sc_iron", color=hexc('#2C3A40'), rough=0.4, metal=0.7)
+    steel = mat("sc_steel", color=hexc('#C9CDD1'), rough=0.25, metal=0.9)
+    glass = mat("sc_glass", color=hexc('#9DB8C8'), rough=0.05, metal=0.3)
+    frame = mat("sc_frame", color=hexc('#EDEDED'), rough=0.5)
+    concrete = mat("sc_conc", img=image("sc_conc", B.tex_plaster(256, '#BDB7AA', 355)), rough=0.9)
+    flag = mat("sc_flag", img=image("sc_flag", tex_flag()), rough=0.8)
+    canopy = mat("sc_canopy", color=hexc('#2E7D4F'), rough=0.6)
+    wood = mat("sc_wood", color=hexc('#8A5A33'), rough=0.6)
+    s = MB("school_campus")
+    PX, Y0, Y1, Y2 = 13.5, 0.0, 22.0, 34.0        # plot half-width, front wall, building front, building back
+    WH = 2.6                                      # yard wall height
+    # ---------------- yard
+    s.box((0, (Y0 + Y1) / 2, 0.02), (2 * PX - 0.3, Y1 - Y0 - 0.3, 0.04), asph, tile=4.0)
+    cx, cy, cw, cd = 1.0, 10.5, 18.0, 10.0        # futsal court lines
+    for (a, b, w_, d_) in ((cx, cy - cd / 2, cw, 0.08), (cx, cy + cd / 2, cw, 0.08), (cx - cw / 2, cy, 0.08, cd), (cx + cw / 2, cy, 0.08, cd), (cx, cy, 0.08, cd)):
+        s.box((a, b, 0.043), (w_, d_, 0.006), line)
+    ring = [(cx + 1.5 * math.cos(t_), cy + 1.5 * math.sin(t_)) for t_ in np.linspace(0, 2 * math.pi, 25)]
+    for k in range(24):
+        (xa, ya), (xb, yb) = ring[k], ring[k + 1]
+        s.box(((xa + xb) / 2, (ya + yb) / 2, 0.043), (max(0.08, abs(xb - xa)), max(0.08, abs(yb - ya)), 0.006), line)
+    for sx in (-1, 1):                            # futsal goals
+        gx = cx + sx * cw / 2
+        for gy in (-1.5, 1.5):
+            s.box((gx, cy + gy, 1.0), (0.08, 0.08, 2.0), steel)
+        s.box((gx, cy, 2.0), (0.08, 3.08, 0.08), steel)
+        s.box((gx + sx * 0.6, cy, 1.0), (1.2, 3.0, 0.02), mat("sc_net", color=hexc('#EEEEEE'), rough=0.9, alpha=0.35), skip=('front', 'back', 'left', 'right'))
+    # ---------------- yard walls (white, tricolour bands, mural panels), gate posts, name board
+    def wall(x0, y0, x1, y1):
+        L = math.hypot(x1 - x0, y1 - y0)
+        c = ((x0 + x1) / 2, (y0 + y1) / 2)
+        horiz = abs(y1 - y0) < 1e-6
+        sz = (L, 0.3) if horiz else (0.3, L)
+        s.box((c[0], c[1], WH / 2), (sz[0], sz[1], WH), white, tile=2.0)
+        s.box((c[0], c[1], WH + 0.06), (sz[0] + 0.1, sz[1] + 0.1, 0.12), concrete, tile=2.0)
+        for side in (-1, 1):                      # painted bands both faces
+            off = 0.155 * side
+            if horiz:
+                s.face([(x0, c[1] + off, 0.0), (x1, c[1] + off, 0.0), (x1, c[1] + off, 0.35), (x0, c[1] + off, 0.35)][::(-1 if side < 0 else 1)], red)
+            else:
+                s.face([(c[0] + off, y0, 0.0), (c[0] + off, y1, 0.0), (c[0] + off, y1, 0.35), (c[0] + off, y0, 0.35)][::(1 if side < 0 else -1)], red)
+    wall(-PX, Y0, -2.75, Y0); wall(2.75, Y0, PX, Y0)
+    wall(-PX, Y0, -PX, Y1); wall(PX, Y0, PX, Y1)
+    # mural panels on the inner face of the side walls and the street face of the front wall
+    for (x0, x1) in ((-12.5, -4.0), (4.0, 12.5)):
+        s.face([(x0, -0.16, 0.5), (x1, -0.16, 0.5), (x1, -0.16, 2.3), (x0, -0.16, 2.3)][::-1], mural, uvs=[(0, 0), (1, 0), (1, 1), (0, 1)][::-1])
+    for sx in (-1, 1):
+        x = sx * (PX - 0.16)
+        pts = [(x, 2.0, 0.5), (x, 19.0, 0.5), (x, 19.0, 2.3), (x, 2.0, 2.3)]
+        s.face(pts if sx > 0 else pts[::-1], mural, uvs=[(0, 0), (3, 0), (3, 1), (0, 1)] if sx > 0 else [(0, 0), (3, 0), (3, 1), (0, 1)][::-1])
+    for sx in (-1, 1):
+        s.box((sx * 3.05, 0.0, 1.6), (0.6, 0.6, 3.2), white, tile=2.0)
+        s.box((sx * 3.05, 0.0, 3.25), (0.75, 0.75, 0.1), concrete)
+        s.box((sx * 2.2, -0.05, 4.1), (0.1, 0.1, 2.2), iron)                    # sign posts
+        # gate leaves swung open against the inside of the wall
+        gx0 = sx * 2.75
+        s.box((sx * 4.1, 0.35, 1.05), (2.7, 0.05, 1.9), iron)
+        for k in range(10):
+            s.box((sx * (2.85 + k * 0.27), 0.33, 1.05), (0.04, 0.06, 1.9), iron)
+    s.box((0, -0.05, 4.6), (5.4, 0.12, 1.0), green)                               # name board (text in Godot)
+    s.box((0, -0.05, 4.6), (5.6, 0.1, 1.15), steel)
+    # ---------------- building: wings + two upper floors in yellow brick, grilled windows
+    GH, FH, NF = 4.4, 3.4, 2
+    HT = GH + NF * FH
+    for sx in (-1, 1):                            # ground-floor wings (closed rooms)
+        x0, x1 = sx * 7.0, sx * PX
+        s.box(((x0 + x1) / 2, (Y1 + Y2) / 2, GH / 2), (abs(x1 - x0), Y2 - Y1, GH), ybrick, tile=2.5)
+    s.box((0, (Y1 + Y2) / 2, GH + NF * FH / 2), (2 * PX, Y2 - Y1, NF * FH), ybrick, tile=2.5, skip=('bottom',))
+    s.box((0, (Y1 + Y2) / 2, HT + 0.25), (2 * PX + 0.3, Y2 - Y1 + 0.3, 0.5), concrete, tile=2.0)
+    # tricolour bands across the front (refs: painted school facades)
+    s.box((0, Y1 - 0.03, 0.4), (2 * PX, 0.05, 0.8), red)
+    s.box((0, Y1 - 0.03, GH - 0.35), (2 * PX, 0.05, 0.5), green)
+    def window(x, y, z, w=2.2, h=1.7, facing=-1):
+        s.box((x, y, z), (w, 0.06, h), frame)
+        s.box((x, y + facing * 0.02, z), (w - 0.16, 0.06, h - 0.16), glass)
+        s.box((x, y + facing * 0.08, z - h / 2 - 0.06), (w + 0.2, 0.16, 0.08), concrete)       # sill
+        for k in range(int(w / 0.16)):                                                     # iron grille
+            s.box((x - w / 2 + 0.1 + k * 0.16, y + facing * 0.12, z), (0.025, 0.025, h), iron)
+        for zz in (z - h / 3, z + h / 3):
+            s.box((x, y + facing * 0.12, zz), (w, 0.03, 0.03), iron)
+    for f in range(NF):
+        zc = GH + f * FH + 1.6
+        for k in range(8):
+            x = -PX + 1.7 + k * ((2 * PX - 3.4) / 7)
+            window(x, Y1 - 0.04, zc)
+            window(x, Y2 + 0.04, zc, facing=1)
+        s.box((0, Y1 - 0.05, GH + f * FH + 0.05), (2 * PX, 0.1, 0.1), concrete)
+    for sx in (-1, 1):                            # wing windows + doors on the ground floor
+        window(sx * 10.3, Y1 - 0.04, 2.0, w=3.6)
+        window(sx * 10.3, Y2 + 0.04, 2.0, w=3.6, facing=1)
+    # side windows
+    for f in range(NF + 1):
+        for k in range(3):
+            y = Y1 + 2.2 + k * 3.8
+            zc = (2.0 if f == 0 else GH + (f - 1) * FH + 1.6)
+            for sx in (-1, 1):
+                X = sx * (PX + 0.04)
+                s.box((X, y, zc), (0.06, 1.8, 1.5), frame)
+                s.box((X + sx * 0.02, y, zc), (0.06, 1.64, 1.34), glass)
+    # grilles over the classroom box's shop windows (glass at |x| 1.55..6.5, z 0.7..3.3)
+    for sx in (-1, 1):
+        for k in range(32):
+            s.box((sx * (1.6 + k * 0.155), Y1 - 0.12, 2.0), (0.025, 0.025, 2.6), iron)
+    # entrance canopy + loudspeakers + emblem panel
+    s.box((0, Y1 - 0.9, 3.12), (3.6, 1.9, 0.12), concrete)
+    for sx in (-1, 1):
+        s.box((sx * 1.7, Y1 - 1.75, 1.53), (0.12, 0.12, 3.06), steel)
+    for sx in (-1, 1):
+        s.lathe([(0.0, 0.0), (0.06, 0.0), (0.22, 0.35), (0.0, 0.35)], frame, seg=12, c=(sx * 5.0, Y1 - 0.3, HT - 0.6))
+    # ---------------- assembly platform (سکوی صبحگاه) with green canopy, lectern, flagpole
+    PXc, PYc, PW, PD, PH = -7.0, 18.5, 6.0, 3.2, 0.5
+    s.box((PXc, PYc, PH / 2), (PW, PD, PH), green, tile=1.0)
+    s.box((PXc, PYc - PD / 2 - 0.3, 0.12), (2.4, 0.6, 0.24), concrete)                   # step
+    s.box((PXc, PYc, PH + 0.01), (PW, PD, 0.02), mat("sc_tile", img=image("sc_tile", B.tex_stone(256, '#D9D4C8', 356, 6, 6)), rough=0.5), tile=0.8)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            s.box((PXc + sx * (PW / 2 - 0.15), PYc + sy * (PD / 2 - 0.15), PH + 1.4), (0.12, 0.12, 2.8), steel)
+    s.box((PXc, PYc, PH + 2.85), (PW + 0.4, PD + 0.4, 0.1), canopy)
+    s.box((PXc, PYc - PD / 2 - 0.1, PH + 2.6), (PW + 0.4, 0.06, 0.5), canopy)
+    s.box((PXc, PYc - 0.3, PH + 0.6), (0.7, 0.45, 1.2), wood)                             # lectern
+    s.box((PXc, PYc - 0.3, PH + 1.22), (0.8, 0.55, 0.05), wood)
+    FXp, FYp = -11.0, 18.5
+    s.box((FXp, FYp, 0.15), (1.2, 1.2, 0.3), concrete)
+    s.lathe([(0.0, 0.0), (0.06, 0.0), (0.035, 8.0), (0.0, 8.05)], steel, seg=10, c=(FXp, FYp, 0.3))
+    s.lathe([(0.0, 0.0), (0.08, 0.0), (0.08, 0.1), (0.0, 0.16)], mat("sc_gold", color=hexc('#D4AF37'), rough=0.3, metal=0.9), seg=10, c=(FXp, FYp, 8.32))
+    for k in range(6):                            # waving flag strips
+        x0_ = FXp + 0.05 + k * 0.32
+        w0 = 0.12 * math.sin(k * 0.9); w1 = 0.12 * math.sin((k + 1) * 0.9)
+        u0, u1 = k / 6, (k + 1) / 6
+        s.face([(x0_, FYp + w0, 6.6), (x0_ + 0.32, FYp + w1, 6.6), (x0_ + 0.32, FYp + w1, 7.9), (x0_, FYp + w0, 7.9)], flag, uvs=[(u0, 1), (u1, 1), (u1, 0), (u0, 0)])
+        s.face([(x0_, FYp + w0, 7.9), (x0_ + 0.32, FYp + w1, 7.9), (x0_ + 0.32, FYp + w1, 6.6), (x0_, FYp + w0, 6.6)], flag, uvs=[(u0, 0), (u1, 0), (u1, 1), (u0, 1)])
+    # ---------------- drinking fountains (آبخوری) on the right wall + benches on the left
+    s.box((PX - 0.65, 8.0, 0.45), (0.7, 4.0, 0.9), steel)
+    s.box((PX - 0.6, 8.0, 0.92), (0.6, 3.9, 0.06), mat("sc_trough", color=hexc('#8FA5AE'), rough=0.2, metal=0.8))
+    for k in range(6):
+        s.box((PX - 0.35, 6.4 + k * 0.64, 1.15), (0.06, 0.06, 0.45), steel)
+        s.box((PX - 0.45, 6.4 + k * 0.64, 1.35), (0.25, 0.05, 0.05), steel)
+    for y in (5.0, 11.0):
+        s.box((-PX + 0.6, y, 0.45), (0.45, 2.2, 0.06), wood)
+        s.box((-PX + 0.35, y, 0.75), (0.06, 2.2, 0.5), wood)
+        for yy_ in (-0.9, 0.9):
+            s.box((-PX + 0.6, y + yy_, 0.22), (0.4, 0.06, 0.44), iron)
+    export(os.path.join(OUT, "school_campus.glb"), [s.obj()])
+
 if WHAT in ("all", "kababi"):
     build_kababi()
 if WHAT in ("all", "supermarket"):
@@ -2129,6 +2318,8 @@ if WHAT in ("all", "shopitems"):
     build_shop_items()
 if WHAT in ("all", "gas"):
     build_gas_station()
+if WHAT in ("all", "campus"):
+    build_school_campus()
 if WHAT in ("all", "metro"):
     build_metro_entrance()
 if WHAT in ("all", "yalda"):

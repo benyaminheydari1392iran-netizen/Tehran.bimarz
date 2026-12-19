@@ -1326,6 +1326,19 @@ func shots_v4(g: String) -> void:
 	GameState.tips_seen = {"all": true}
 	m.hud._tip_queue.clear()
 	m.hud.tip_panel.visible = false
+	if g == "v9s":
+		GameState.minutes = 10.5 * 60.0
+		var c: Node3D = m.city.get_node("SchoolCampus")
+		await _view(c.to_global(Vector3(-6.0, 0.2, 9.0)), atan2(-0.35, -1.0) + c.global_rotation.y, 0.1, true)
+		await _snap("107_school_gate")
+		await _view(c.to_global(Vector3(4.0, 0.2, -3.0)), atan2(-0.25, -1.0), 0.18, true)
+		await _snap("108_school_yard")
+		await _view(c.to_global(Vector3(-11.0, 0.2, -6.0)), atan2(0.35, -1.0), 0.05, true)
+		await _snap("109_school_platform")
+		var sn: Node3D = m.city.school_node
+		await _view(sn.to_global(Vector3(-5.5, 0.2, -3.4)), sn.global_rotation.y + atan2(0.3, -1.0) , -0.05, true)
+		await _snap("110_school_class")
+		return
 	if g == "v9":
 		var yv: Dictionary = GameEvents.by_id("yalda")
 		yv["when"]["game_days"] = [GameState.day]       # force tonight for the screenshots

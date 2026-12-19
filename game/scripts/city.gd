@@ -109,7 +109,7 @@ func _reserve_specials() -> void:
 	reserved.append(Rect2(98, 7, 27, 21))     # gas station (v0.7)
 	for me in METRO:                          # metro entrances (v0.8)
 		reserved.append(Rect2(me[1] - 4.0, (11.0 if me[2] > 0 else -11.0 - 6.0), 8.0, 6.0))
-	reserved.append(_foot(110, 14, 12, -1))   # v0.6 school (دبستان / دبیرستان)
+	reserved.append(Rect2(96.0, -56.0, 29.0, 45.0))   # v0.9 school campus: yard + 3-storey building
 
 func _foot(cx: float, w: float, d: float, side: int) -> Rect2:
 	if side < 0:
@@ -793,7 +793,8 @@ func _specials() -> void:
 	_shop("supermarket", -8, 1, 18, 16, 5.2)
 	_shop("phone", 10, 1, 10, 12, 10.0)
 	_shop("hospital", 60, 1, 26, 16, 13.0)
-	_shop("k12", 110, -1, 14, 12, 8.0)
+	_shop("k12", 110, -1, 14, 12, 4.4)
+	_school_campus()
 	_bus_station()
 	_mosque()
 	_bazaar()
@@ -861,7 +862,7 @@ func _shop(kind: String, cx: float, side: int, W: float, D: float, H: float) -> 
 			sign_fg = Color(0.05, 0.05, 0.05)
 			title = "آموزشگاه رانندگی ایمان"
 		"k12":
-			wall_ext = Mat.tex("brick_4", Color(1.0, 0.92, 0.85), 2.5)
+			wall_ext = Mat.tex("brick_4", Color(1.15, 0.95, 0.68), 2.5)
 			wall_in = Mat.col(Color(0.93, 0.9, 0.8), 0.9)
 			floor_m = Mat.tex("concrete_floor_02", Color(0.75, 0.74, 0.72), 2.0, 0.6)
 			sign_bg = Color(0.05, 0.3, 0.55)
@@ -918,7 +919,7 @@ func _shop(kind: String, cx: float, side: int, W: float, D: float, H: float) -> 
 	Mat.box(n, Vector3(door_w, gh - door_h, t), Vector3(0, door_h + (gh - door_h) / 2.0, -t / 2.0), wall_ext, true)
 	# v0.4: Blender storefront dressing (pilasters, glazing frames, shutter box, awning, lamps,
 	# upper-floor windows + balconies). See asset_tools/buildings/build_buildings.py.
-	var front := AssetHook.instance("building", "shopfront_" + kind)
+	var front: Node3D = null if kind == "k12" else AssetHook.instance("building", "shopfront_" + kind)
 	if front:
 		front.name = "Shopfront"
 		n.add_child(front)
@@ -1672,6 +1673,8 @@ func refresh_school() -> void:
 	var grade := GameState.grade if School.is_student() else 7
 	if school_sign:
 		school_sign.text = School.school_name(grade, g)
+	if school_gate_sign:
+		school_gate_sign.text = School.school_name(grade, g)
 	if teacher:
 		var trng := RandomNumberGenerator.new()
 		trng.seed = 7700 + grade
@@ -1857,6 +1860,56 @@ func _gas_station() -> void:
 	pz.set_meta("prompt", "سوخت‌گیری")
 	n.add_child(pz)
 	interactables.append(pz)
+
+## v0.9 school campus (asset_tools build_interiors.py `-- campus`): walled yard with gate, futsal
+## court, assembly platform + flagpole, drinking fountains, benches and a 3-storey brick building whose
+## ground-floor middle is the playable classroom (Shop_k12, moved back to the building line).
+const CAMPUS := Vector3(110.0, 0.0, -11.2)
+var school_gate_sign: Label3D
+
+func _school_campus() -> void:
+	var sh: Node3D = get_node_or_null("Shop_k12")
+	if sh != null:
+		sh.position.z = CAMPUS.z - 22.0
+	var n := Node3D.new()
+	n.name = "SchoolCampus"
+	n.position = Vector3(CAMPUS.x, SLAB, CAMPUS.z)
+	add_child(n)
+	var g := AssetHook.instance("building", "school_campus")
+	if g != null:
+		n.add_child(g)
+	else:
+		Mat.box(n, Vector3(27.0, 0.02, 22.0), Vector3(0, 0.01, -11.0), Mat.col(Color(0.45, 0.45, 0.44), 0.95))
+	# colliders (campus frame: x right, -z into the plot)
+	var C := func(sz: Vector3, c: Vector3) -> void: Mat.add_box_collider(n, sz, c)
+	C.call(Vector3(10.75, 2.7, 0.3), Vector3(-8.125, 1.35, 0.0))
+	C.call(Vector3(10.75, 2.7, 0.3), Vector3(8.125, 1.35, 0.0))
+	for sx in [-1.0, 1.0]:
+		C.call(Vector3(0.3, 2.7, 22.0), Vector3(sx * 13.5, 1.35, -11.0))
+		C.call(Vector3(0.6, 3.2, 0.6), Vector3(sx * 3.05, 1.6, 0.0))
+		C.call(Vector3(6.5, 4.4, 12.0), Vector3(sx * 10.25, 2.2, -28.0))          # closed ground-floor wings
+		C.call(Vector3(0.12, 3.4, 0.12), Vector3(sx * 1.7, 1.7, -20.25))         # canopy posts
+		C.call(Vector3(0.1, 2.0, 0.1), Vector3(sx * 9.0 + 1.0, 1.0, -9.0))       # goal posts
+		C.call(Vector3(0.1, 2.0, 0.1), Vector3(sx * 9.0 + 1.0, 1.0, -12.0))
+	C.call(Vector3(6.0, 0.5, 3.2), Vector3(-7.0, 0.25, -18.5))                    # assembly platform
+	C.call(Vector3(2.4, 0.24, 0.6), Vector3(-7.0, 0.12, -16.6))                    # its step
+	C.call(Vector3(1.2, 0.3, 1.2), Vector3(-11.0, 0.15, -18.5))                    # flagpole base
+	C.call(Vector3(0.7, 0.95, 4.0), Vector3(12.85, 0.47, -8.0))                    # drinking fountains
+	for z in [-5.0, -11.0]:
+		C.call(Vector3(0.5, 0.5, 2.2), Vector3(-12.9, 0.25, z))                     # benches
+	# trees in the yard corners
+	for p in [Vector3(-12.0, 0, -2.0), Vector3(12.0, 0, -2.0), Vector3(-12.2, 0, -15.0), Vector3(12.2, 0, -15.5)]:
+		_tree(n.to_global(p))
+	# name board over the gate, lamp over the yard
+	school_gate_sign = Mat.label3d(n, "مدرسه", Vector3(0, 4.6, 0.14), 64, Color(1, 1, 1), 0, 4)
+	school_gate_sign.rotation.y = 0.0
+	var ol := OmniLight3D.new()
+	ol.position = Vector3(0, 6.0, -10.0)
+	ol.omni_range = 16.0
+	ol.light_energy = 0.8
+	ol.light_color = Color(1, 0.95, 0.85)
+	n.add_child(ol)
+	points["k12_yard"] = n.to_global(Vector3(0, 0, -10.0))
 
 func _metro() -> void:
 	for i in METRO.size():
