@@ -12,6 +12,7 @@ var look := {}
 var shop_name := ""
 var player_name := ""
 var hometown := "تهران"
+var age := 19
 var tab := ""
 var slot_sel := {}            # slot -> selected item id (for colour rows)
 var acc_sel := ""
@@ -52,6 +53,7 @@ func setup(p_mode: String, start_look: Dictionary, p_name := "", p_shop := "") -
 	player_name = p_name
 	shop_name = p_shop
 	hometown = GameState.hometown
+	age = GameState.age
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -220,7 +222,8 @@ func _refresh_preview() -> void:
 	if mode == "shop":
 		name_card.text = shop_name + "\n" + "هزینه: " + GameState.fa_money(cost())
 	else:
-		name_card.text = nm + "\n" + g + " · ۱۸ ساله · اهل " + hometown
+		var ag := (GameState.fa_num(age) + " ساله") if age <= 18 else "بزرگسال"
+		name_card.text = nm + "\n" + g + " · " + ag + " · اهل " + hometown
 	if on_change.is_valid():
 		on_change.call(look)
 	if go_btn:
@@ -396,6 +399,17 @@ func _tab_identity() -> void:
 	for t in TOWNS:
 		opts.append([t, t])
 	_chips(opts, hometown, func(t): hometown = t; _select_tab("identity"), 4)
+	if mode == "create":
+		# v0.6: school age (6-18) starts you in the matching grade; 19 = adult life as before
+		_section("سن")
+		var ages := []
+		for a in range(6, 19):
+			ages.append([a, GameState.fa_num(a) + " ساله"])
+		ages.append([19, "بزرگسال"])
+		_chips(ages, age, func(a): age = int(a); _select_tab("identity"), 5, 96.0)
+		if age <= 18:
+			var gl := UiKit.lbl("پایهٔ " + School.GRADE_FA[School.grade_for_age(age)] + " — " + School.level_fa(School.grade_for_age(age)), 20, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true)
+			content.add_child(gl)
 
 func _set_gender(g: String) -> void:
 	if g == look.gender:

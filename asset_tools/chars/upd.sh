@@ -1,4 +1,7 @@
 #!/bin/sh
-cd /workspace/work/godot_tehran
-cp /workspace/work/chars/out/char_*.glb assets/chars/
-timeout 100 /workspace/tools/godot --headless --path . --import >/dev/null 2>&1
+HERE="$(cd "$(dirname "$0")" && pwd)"
+GAME="${TB_GODOT_DIR:-$HERE/../../game}"
+GODOT="${GODOT:-godot}"
+cd "$GAME"
+cp "${TB_CHARS_OUT:-$HERE/out}"/char_*.glb assets/chars/
+timeout 100 "$GODOT" --headless --path . --import >/dev/null 2>&1

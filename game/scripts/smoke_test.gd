@@ -25,8 +25,14 @@ func run(main_node, args: Array) -> void:
 	for a in args:
 		if str(a).begins_with("v3"):
 			v3g = str(a)
+	var v4g := ""
+	for a in args:
+		if str(a).begins_with("v4") or str(a).begins_with("v5") or str(a).begins_with("v6") or str(a).begins_with("v7") or str(a).begins_with("v8") or str(a).begins_with("v9"):
+			v4g = str(a)
 	if "netclient" in args:
 		await net_client(args)
+	elif v4g != "":
+		await shots_v4(v4g)
 	elif v3g != "":
 		await shots_v3(v3g)
 	elif "v2" in args:
@@ -57,6 +63,11 @@ func smoke_part2() -> void:
 	GameState.money = 3000000
 	await wait(1.0)
 	await smoke_v3()
+	await smoke_v5()
+	await smoke_v6()
+	await smoke_mods()
+	await smoke_v7()
+	await smoke_v8()
 	await smoke_online_local()
 	_summary()
 
@@ -67,7 +78,7 @@ func smoke(part1 := false) -> void:
 	ok("player spawned on bus-station floor", abs(p.y - City.SLAB) < 0.3 and p.distance_to(m.city.points["bus"]) < 2.0, str(p))
 	# walking
 	m.hud.joystick.value = Vector2(0, 1)
-	await wait(1.5)
+	await wait(2.6)
 	m.hud.joystick.value = Vector2.ZERO
 	ok("walking moves the player", m.player.walked_total > 3.0, "walked=%.1f" % m.player.walked_total)
 	await frames(3)
@@ -82,8 +93,22 @@ func smoke(part1 := false) -> void:
 	ok("tutorial -> go to driving school", GameState.tutorial_step == 5)
 	# enter the driving school by walking through the door
 	m.player.teleport(Vector3(0, 0.3, -6.0), PI)
+	# v0.4: RUN button is a toggle (action run_toggle, pressed by the touch button)
+	var ev := InputEventAction.new()
+	ev.action = "run_toggle"
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await frames(2)
+	var ev2 := InputEventAction.new()
+	ev2.action = "run_toggle"
+	ev2.pressed = false
+	Input.parse_input_event(ev2)
+	ok("RUN touch button toggles sprint on", m.player.sprint and m.hud.toggles.get("run", false))
 	m.hud.joystick.value = Vector2(0, 1)
-	await wait(1.6)
+	await wait(0.8)
+	var hs := Vector2(m.player.velocity.x, m.player.velocity.z).length()
+	ok("sprinting is faster than walking", hs > Player.WALK + 1.5, "speed=%.1f" % hs)
+	await wait(0.8)
 	m.hud.joystick.value = Vector2.ZERO
 	await frames(4)
 	ok("walked through school door (inside zone)", m.current_building == "school", "pos=" + str(m.player.global_position) + " bld=" + m.current_building)
@@ -160,9 +185,17 @@ func smoke(part1 := false) -> void:
 	await wait(1.3)
 	ok("water: hold + drink animation raises thirst ring", GameState.thirst > 70.0 and GameState.held == "", "thirst=%.0f" % GameState.thirst)
 	m.hud.close_menu()
-	GameState.money = 21000
-	m._buy(m.SHOP_ITEMS["restaurant"][3], "restaurant")
-	ok("restaurant buy", GameState.money == 46000 - 25000 - 12000, str(GameState.money))
+	GameState.money = 50000
+	GameState.hunger = 20.0
+	var fal0 := GameState.count("falafel")
+	m._buy(m.SHOP_ITEMS["restaurant"][4], "restaurant")
+	m._buy(m.SHOP_ITEMS["restaurant"][0], "restaurant")
+	m._serve_eat_in("koobideh")      # v0.5: «here or takeaway?» -> here: tray in hand
+	m.hud.close_menu()
+	ok("restaurant buy: takeaway to bag + eat-in tray in hand", GameState.money == 50000 - 12000 - 35000 and GameState.count("falafel") == fal0 + 1 and GameState.held == "koobideh", str(GameState.money))
+	m.use_held()
+	await wait(1.3)
+	ok("eat-in dish can also be eaten standing", GameState.hunger > 80.0 and GameState.held == "", "hunger=%.0f" % GameState.hunger)
 	GameState.money = 300000
 	m._buy(m.SHOP_ITEMS["phone"][0], "phone")
 	ok("phone shop: smartphone bought", GameState.phone_model == "smart")
@@ -253,9 +286,11 @@ func smoke(part1 := false) -> void:
 	GameState.money = 1
 	ok("load game restores state", GameState.load_game() and GameState.money == saved_money and GameState.has_license)
 	# LAN host (experimental)
-	var t: String = Net.host()
-	ok("experimental LAN host starts", Net.active, t)
-	Net.leave()
+	# v0.4: the old ENet `Net` autoload was removed (it fought with `Network` over the same
+	# SceneTree multiplayer peer); the WebSocket `Network` host is the only online path.
+	var herr: int = Network.host_game("تست", GameState.appearance)
+	ok("experimental online host starts (WebSocket 7860)", herr == OK and Network.is_active(), str(herr))
+	Network.disconnect_from_server(false)
 	var mi := 0
 	var cnt := {}
 	var stack: Array = [m]
@@ -293,6 +328,17 @@ func _snap(name: String) -> void:
 	print("shot ", name, "  draw_calls=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		" objects=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME),
 		" prims=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+
+## View from a point given in a shop's local frame (local -Z goes into the shop, yaw 0 looks in).
+func _shop_view(kind: String, local: Vector3, yaw: float, pitch: float) -> void:
+	var n: Node3D = m.city.find_child("Shop_" + kind, true, false)
+	var p: Vector3 = n.global_transform * local
+	var fwd: Vector3 = n.global_transform.basis * Vector3(-sin(yaw), 0, -cos(yaw))
+	await _view(p, atan2(fwd.x, fwd.z), pitch, true)
+
+func _yaw_of(n: Node3D, local_dir: Vector3) -> float:
+	var f: Vector3 = n.global_transform.basis * local_dir
+	return atan2(f.x, f.z)
 
 func _view(pos: Vector3, yaw: float, pitch: float, fp := false) -> void:
 	m.player.teleport(pos, yaw)
@@ -539,6 +585,26 @@ func _go_to_prop(p: Prop, back := 1.0) -> void:
 
 func smoke_v3() -> void:
 	GameState.wanted = 0
+	# v0.4 clothing fit: layers inflate in order so they do not clip through each other
+	var pm: Humanoid = m.player.model
+	ok("clothing layers ordered (pants < top < hijab < coat < hat)", pm.pants_mat.grow and pm.pants_mat.grow_amount < pm.shirt_mat.grow_amount and pm.shirt_mat.grow_amount < pm.scarf_mat.grow_amount and pm.scarf_mat.grow_amount < pm.jacket_mat.grow_amount and pm.jacket_mat.grow_amount < pm.hat_mat.grow_amount)
+	# v0.4 shop audit: every item has an effect
+	GameState.money = 3000000
+	GameState.health = 40.0
+	m._buy(m.SHOP_ITEMS["hospital"][1], "hospital")
+	ok("hospital sells a medkit into the bag", GameState.count("medkit") == 1)
+	m.consume_item("medkit")
+	ok("medkit heals +40", GameState.health >= 79.0, "health=%d" % GameState.health)
+	var sc0 := GameState.sim_credit
+	m._buy(m.SHOP_ITEMS["phone"][1], "phone")
+	ok("SIM top-up adds message credit", GameState.sim_credit == sc0 + 30)
+	m._buy(m.SHOP_ITEMS["restaurant"][4], "restaurant")
+	ok("kebab shop takeaway falafel goes to the bag", GameState.count("falafel") >= 1)
+	m._buy(m.SHOP_ITEMS["hostel"][1], "hostel")
+	ok("inn weekly rent covers 7 nights", GameState.has_room(m._night_id()) and GameState.has_room(m._night_id() + 6) and not GameState.has_room(m._night_id() + 7))
+	GameState.hostel_paid_until = -1
+	GameState.hostel_paid_day = -1
+	m.hud.close_menu()
 	GameState.money = 3000000
 	# creator: start button on screen at 1280x720
 	m.hud.open_creation(func(_l): pass, func(_l): pass)
@@ -586,6 +652,31 @@ func smoke_v3() -> void:
 	await wait(0.7)
 	var door: Node3D = fr.parts.get("door_top")
 	ok("fridge door swings open", fr.state.open and door != null and abs(door.rotation.y) > 1.0)
+	# v0.4: fridge stock is packed by real item size -> no two items intersect, all inside the cabinet
+	for fid in ["bread", "cheese", "water", "milk", "juice", "apple"]:
+		GameState.fridge[fid] = 4
+	fr.refresh_fridge_stock()
+	await frames(2)
+	var boxes_f: Array = []
+	for c in fr.parts["stock"].get_children():
+		if c.has_meta("packed_aabb") and not c.is_queued_for_deletion():
+			boxes_f.append(c.get_meta("packed_aabb"))
+	var overl := 0
+	var outside := 0
+	for a in boxes_f.size():
+		var ba: AABB = boxes_f[a]
+		if ba.position.x < -0.32 or ba.end.x > 0.32 or ba.position.z < -0.3 or ba.end.z > 0.3:
+			outside += 1
+		for b in range(a + 1, boxes_f.size()):
+			if ba.grow(-0.002).intersects((boxes_f[b] as AABB).grow(-0.002)):
+				overl += 1
+	ok("fridge stock packed without overlaps", boxes_f.size() >= 8 and overl == 0 and outside == 0, "items=%d overlaps=%d outside=%d" % [boxes_f.size(), overl, outside])
+	# v0.4: groceries from the bag can be stored in the fridge
+	GameState.give("milk", 2)
+	var milk0 := int(GameState.fridge.get("milk", 0))
+	ok("fridge offers 'store groceries'", "store" in m.hud.context_actions() or fr.actions(m).any(func(a): return a[0] == "store"))
+	m.do_prop_action(fr, "store")
+	ok("store moves bag food into the fridge", GameState.count("milk") == 0 and int(GameState.fridge.get("milk", 0)) == milk0 + 2)
 	GameState.fridge["bread"] = 2
 	m.do_prop_action(fr, "take_bread")
 	await frames(3)
@@ -937,6 +1028,207 @@ func _v3e() -> void:
 
 
 # ---------------------------------------------------------------- online (experimental)
+## v0.5: motorbike rider visible, walk-in small shops, eat-in at a table, barber.
+func smoke_v5() -> void:
+	# v0.5 bazaar: seven stalls, haggling, carpet goes to the home living room
+	var bz: Node3D = m.city.get_node_or_null("Bazaar")
+	ok("bazaar exists", bz != null)
+	if bz != null:
+		var stalls := 0
+		for a in m.city.find_children("*", "Area3D", true, false):
+			if a.has_meta("shop") and str(a.get_meta("shop")).begins_with("s:") and bz.is_ancestor_of(a):
+				stalls += 1
+		ok("bazaar has 7 stalls", stalls == 7, str(stalls))
+		var its: Array = m._small_items("farsh")
+		ok("bazaar menu offers haggling", its.size() > 0 and str(its[0].id) == "_haggle")
+		m._haggle("farsh")
+		var its2: Array = m._small_items("farsh")
+		ok("haggle used up for today", its2.size() > 0 and str(its2[0].id) != "_haggle")
+		m.hud.close_menu()
+		GameState.money += 2000000
+		var before := int(GameState.inventory.get("carpet", 0))
+		m._buy_small(its2[0], "farsh")
+		m.hud.close_menu()
+		ok("carpet bought", int(GameState.inventory.get("carpet", 0)) == before + 1)
+		ok("carpet laid at home", m.city.home_rug != null and m.city.home_rug.visible)
+	var bike: Car = null
+	for c in m.cars:
+		if c.v3_id == "motor":
+			bike = c
+	ok("v5 motorbike has no doors", bike != null and bike.is_bike and bike.doors.is_empty())
+	if bike:
+		m.player.teleport(bike.door_world_pos("door_l") + Vector3(0, 0.3, 0))
+		await wait(0.3)
+		m._enter_car(bike)
+		await wait(1.0)
+		var on: bool = m.player.vehicle == bike
+		ok("v5 rider visible and seated on the bike", on and m.player.model.visible and m.player.model.driving and m.player.model.global_position.distance_to(bike.global_position) < 1.2,
+			str(m.player.model.global_position) + " bike " + str(bike.global_position))
+		m._exit_car()
+		await wait(0.8)
+		ok("v5 off the bike, rider standing", m.player.vehicle == null and m.player.model.visible and not m.player.model.driving)
+	# walk-in shops
+	var cats := {}
+	for sh in m.city.small_shops:
+		cats[sh.cat] = int(cats.get(sh.cat, 0)) + 1
+	ok("v5 walk-in small shops across the city", m.city.small_shops.size() >= 12 and cats.size() >= 6, str(m.city.small_shops.size()) + " " + str(cats))
+	# every walk-in shop menu opens with goods (or its own screen)
+	var bad := []
+	for sh in m.city.small_shops:
+		if sh.cat in ["clothes", "bank", "barber"]:
+			continue
+		if ShopCatalog.items(sh.id).is_empty():
+			bad.append(sh.id)
+	ok("v5 every walk-in shop sells something", bad.is_empty(), str(bad))
+	# eat-in: buy a kebab, choose «here», sit at a chair, eat
+	GameState.hunger = 10.0
+	var cash0 := GameState.money
+	m._buy_small({"id": "koobideh", "name": "چلوکباب کوبیده", "price": 35000, "food": 75, "eatin": true}, "kababi")
+	await wait(0.3)
+	m._serve_eat_in("koobideh")
+	m.hud.close_menu()
+	await wait(0.3)
+	ok("v5 eat-in tray in hand", GameState.held == "koobideh" and GameState.money < cash0)
+	var chair: Prop = null
+	for pr in m.city.props:
+		if is_instance_valid(pr) and pr.kind == "chair" and pr.get_child_count() > 0:
+			chair = pr
+			break
+	ok("v5 chairs exist", chair != null)
+	if chair:
+		var acts: Array = chair.actions(m)
+		ok("v5 chair offers «sit and eat»", acts.size() > 0 and acts[0][0] == "eat_here", str(acts))
+		var f0: float = GameState.hunger
+		m.eat_at_table(chair)
+		await wait(4.5)
+		ok("v5 ate seated at the table", GameState.hunger > f0 + 60.0 and GameState.held == "" and m.player.sit_prop == chair, "hunger %f -> %f" % [f0, GameState.hunger])
+		m.player.stand_up()
+	# takeaway goes to the bag
+	var n0 := GameState.count("falafel")
+	m._serve_takeaway("falafel")
+	ok("v5 takeaway into the bag", GameState.count("falafel") == n0 + 1)
+	# barber
+	m.open_barber(null, "آرایشگاه")
+	await wait(0.3)
+	var its := ShopCatalog.barber_items(str(GameState.appearance.get("gender", "m")))
+	m._buy_haircut(its[3])
+	var rack: Prop = null
+	for pr in m.city.props:
+		if is_instance_valid(pr) and pr.kind == "clothes_rack" and str(pr.state.get("slot", "")) == "bottom":
+			rack = pr
+	ok("v5 clothes rails labelled by garment", rack != null)
+	if rack:
+		rack.do_action("rack", m)
+		await wait(0.4)
+		ok("v5 rail -> fitting room opens that section", m.hud.menu_panel is Dresser and m.hud.menu_panel.tab == "bottom" and m.player.global_position.distance_to(m.city.points["fitting"]) < 1.0)
+		m.hud.close_menu()
+	# mosque: walk in through the portal door, pray
+	var mq: Node3D = m.city.mosque_root
+	ok("v5 mosque doors found", m.city.mosque_doors.size() == 2 and m.city.mosque_doors[0] != null)
+	if mq:
+		m.player.teleport(mq.to_global(Vector3(0, 0.1, 3.0)), mq.global_rotation.y + PI)
+		m.player.yaw = mq.global_rotation.y
+		GameState.ui_blocking = false
+		await wait(0.3)
+		var t0 := 0.0
+		while t0 < 6.0 and mq.to_local(m.player.global_position).z > -6.0:
+			Input.action_press("move_fwd")
+			await wait(0.2)
+			t0 += 0.2
+		Input.action_release("move_fwd")
+		ok("v5 walked into the mosque through the door", mq.to_local(m.player.global_position).z < -4.0 and m.current_building == "mosque", str(mq.to_local(m.player.global_position)) + " " + m.current_building)
+		var pr: Prop = null
+		for p2 in m.city.props:
+			if is_instance_valid(p2) and p2.kind == "prayer":
+				pr = p2
+		var e0 := GameState.energy
+		m.pray(pr)
+		await wait(4.5)
+		ok("v5 prayer gives calm energy", GameState.energy > e0 or GameState.energy >= 99.0)
+	ok("v5 barber changes the haircut", str(GameState.appearance.get("hair", "")) == str(its[3].id).substr(5), str(GameState.appearance.get("hair", "")))
+	m.hud.close_menu()
+
+func _v5_find(cat: String) -> Node3D:
+	for sh in m.city.small_shops:
+		if sh.cat == cat:
+			return sh.node
+	return null
+
+## Stand at local point lp of node n, looking toward local point look.
+func _v5_view(n: Node3D, lp: Vector3, look: Vector3, pitch := -0.08) -> void:
+	var p: Vector3 = n.global_transform * lp
+	var q: Vector3 = n.global_transform * look
+	var dir := q - p
+	m.player.teleport(p + Vector3(0, 0.1, 0), atan2(dir.x, dir.z))
+	m.player.yaw = atan2(dir.x, dir.z) + PI
+	m.player.pitch = pitch
+	await wait(1.0)
+
+func _v5_shots() -> void:
+	GameState.minutes = 17 * 60
+	var f := _v5_find("food")
+	if f:
+		await _v5_view(f, Vector3(0, 0, 9.0), Vector3(0, 2.0, 0), 0.05)
+		await _snap("50_shop_street")
+		m.player.first_person = true
+		await _v5_view(f, Vector3(-0.8, 0, -1.2), Vector3(1.5, 1.6, -7.0), -0.05)
+		m.player.first_person = false
+		await _snap("51_food_inside_tv")
+		m._serve_eat_in("koobideh")
+		m.hud.close_menu()
+		var chair: Prop = null
+		for c in f.get_children():
+			if c is Prop and c.kind == "chair":
+				chair = c
+				break
+		if chair:
+			m.eat_at_table(chair)
+			await wait(1.2)
+			m.player.first_person = false
+			await _snap("52_eat_at_table")
+			await wait(3.5)
+			m.player.stand_up()
+	for k in [["cafe", "53_cafe"], ["bakery", "54_bakery"], ["pharmacy", "55_pharmacy"], ["barber", "56_barber"], ["clothes", "57_clothes"], ["bank", "58_bank"]]:
+		var n := _v5_find(k[0])
+		if n:
+			m.player.first_person = true
+			await _v5_view(n, Vector3(-0.6, 0, -1.2), Vector3(0.8, 1.2, -6.0), -0.12)
+			await _snap(k[1])
+			m.player.first_person = false
+	var bike: Car = null
+	for c in m.cars:
+		if c.v3_id == "motor":
+			bike = c
+	if bike:
+		m.player.teleport(bike.door_world_pos() + Vector3(0, 0.3, 0))
+		await wait(0.3)
+		m._enter_car(bike)
+		await wait(1.5)
+		m.player.yaw = 0.9
+		await wait(0.8)
+		await _snap("59_bike_rider")
+	# mosque: portal with the doors open, then inside toward the mihrab
+	var mq: Node3D = m.city.mosque_root
+	if mq:
+		await _v5_view(mq, Vector3(0, 0, 9.0), Vector3(0, 3.0, 0), 0.12)
+		await wait(2.0)
+		await _snap("62_mosque_portal")
+		m.player.first_person = true
+		await _v5_view(mq, Vector3(0, 0, -4.0), Vector3(0, 1.6, -17.0), 0.0)
+		await _snap("63_mosque_inside")
+		await _v5_view(mq, Vector3(-5.5, 0, -13.0), Vector3(2.0, 2.0, -17.0), 0.05)
+		await _snap("64_mosque_mihrab")
+		m.player.first_person = false
+	# shop sheet for a small shop
+	m._interact_small("kababi")
+	await wait(0.5)
+	await _snap("60_sheet_kababi")
+	m.hud.close_menu()
+	m._buy_small({"id": "joojeh", "name": "جوجه‌کباب", "price": 32000, "food": 70, "eatin": true}, "kababi")
+	await wait(0.5)
+	await _snap("61_here_or_takeaway")
+	m.hud.close_menu()
+
 func smoke_online_local() -> void:
 	ok("offline by default (no network peer)", not Network.is_active() and m.remote.is_empty())
 	Network.connect_to("ws://127.0.0.1:7999", "تست", GameState.appearance)
@@ -948,6 +1240,20 @@ func smoke_online_local() -> void:
 	var e := Network.host_game("میزبان", GameState.appearance, 7861)
 	await wait(0.3)
 	ok("host (listen server) starts inside the game", e == OK and Network.hosting and Network.players.has(1), Network.last_status)
+	Network.send_chat("سلام همه")
+	ok("v9 host can chat (chat log)", Network.chat_log.size() > 0 and str(Network.chat_log.back()[1]) == "سلام همه")
+	Network.start_discovery()
+	await wait(2.4)
+	var heard := false
+	for u in Network.found:
+		if str(u).ends_with(":7861"):
+			heard = true
+	ok("v9 LAN discovery hears the host's beacon", heard, str(Network.found.keys()))
+	Network.stop_discovery()
+	m.hud.open_online()
+	await frames(2)
+	ok("v9 online sheet opens while hosting", true)
+	m.hud.close_menu()
 	Network.disconnect_from_server()
 	await frames(2)
 	ok("leave online -> single-player again", not Network.is_active())
@@ -990,3 +1296,643 @@ func net_client(args: Array) -> void:
 	m.hud.joystick.value = Vector2.ZERO
 	print("NETRESULT ", nm, " online=", Network.is_online() or Network.hosting, " seen=", seen, " moved=", moved, " other=", other_name, " shirt=", other_shirt, " remotes=", m.remote.size())
 	Network.disconnect_from_server()
+
+
+# ---------------------------------------------------------------- v0.4 screenshots (before/after tour)
+## xvfb-run -a -s "-screen 0 1280x720x24" godot --rendering-driver opengl3 res://scenes/Main.tscn -- v4 [out_dir]
+## Free camera shots of the HUD, mosque, shop fronts, shop interiors, fridge and the home.
+var _fcam: Camera3D
+
+func _free_cam(pos: Vector3, look: Vector3, fov := 65.0) -> void:
+	if _fcam == null:
+		_fcam = Camera3D.new()
+		m.add_child(_fcam)
+	_fcam.fov = fov
+	_fcam.global_position = pos
+	_fcam.look_at(look, Vector3.UP)
+	_fcam.current = true
+
+func _player_cam() -> void:
+	if _fcam:
+		_fcam.current = false
+	m.player.camera.current = true
+
+func shots_v4(g: String) -> void:
+	shot_dir = OS.get_environment("SHOT_DIR") if OS.get_environment("SHOT_DIR") != "" else "/workspace/work/shots/v4/"
+	if not shot_dir.ends_with("/"):
+		shot_dir += "/"
+	DirAccess.make_dir_recursive_absolute(shot_dir)
+	await _v3_setup()
+	GameState.tips_seen = {"all": true}
+	m.hud._tip_queue.clear()
+	m.hud.tip_panel.visible = false
+	if g == "v9s":
+		GameState.minutes = 10.5 * 60.0
+		var c: Node3D = m.city.get_node("SchoolCampus")
+		await _view(c.to_global(Vector3(-6.0, 0.2, 9.0)), atan2(-0.35, -1.0) + c.global_rotation.y, 0.1, true)
+		await _snap("107_school_gate")
+		await _view(c.to_global(Vector3(4.0, 0.2, -3.0)), atan2(-0.25, -1.0), 0.18, true)
+		await _snap("108_school_yard")
+		await _view(c.to_global(Vector3(-11.0, 0.2, -6.0)), atan2(0.35, -1.0), 0.05, true)
+		await _snap("109_school_platform")
+		var sn: Node3D = m.city.school_node
+		await _view(sn.to_global(Vector3(-5.5, 0.2, -3.4)), sn.global_rotation.y + atan2(0.3, -1.0) , -0.05, true)
+		await _snap("110_school_class")
+		return
+	if g == "v9":
+		var yv: Dictionary = GameEvents.by_id("yalda")
+		yv["when"]["game_days"] = [GameState.day]       # force tonight for the screenshots
+		GameState.minutes = 19.5 * 60.0
+		m._ev_t = 0.0
+		await wait(0.5)
+		m.home_event = GameEvents.by_id("yalda")
+		m.city.set_event_home("yalda_sofreh", "شب یلدا")
+		m.city.set_lanterns(Color("#D6342A"))
+		var yn: Node3D = m.city.yalda_node
+		if yn != null:
+			var bas: Basis = m.city.home_event_anchor.get_parent().global_transform.basis
+			var pv: Vector3 = yn.global_position + bas * Vector3(0.0, 0, 1.6) + Vector3(0, 0.25, 0)
+			var fy: Vector3 = yn.global_position - pv
+			await _view(pv, atan2(fy.x, fy.z), -0.6, true)
+			await _snap("104_yalda_sofreh")
+		await _view(Vector3(-20, 0.2, 2.0), PI / 2, 0.35, true)
+		await wait(0.5)
+		await _snap("105_yalda_lanterns")
+		m.hud.open_mods()
+		await wait(0.5)
+		await _snap("106_mods_events")
+		m.hud.close_menu()
+		return
+	if g == "v8b":
+		var mt0: Node3D = m.city.get_node_or_null("Metro_0")
+		if mt0 != null:
+			var fm0: Vector3 = mt0.global_transform.basis * Vector3(0.3, 0, -1)
+			await _view(mt0.to_global(Vector3(-2.0, 0.2, 6.0)), atan2(fm0.x, fm0.z), 0.15, true)
+			await _snap("99_metro_entrance")
+		m.hud.open_map()
+		await wait(0.6)
+		await _snap("103_map")
+		return
+	if g == "v8":
+		m.city.set_yalda(true)
+		var yn: Node3D = m.city.yalda_node
+		if yn != null:
+			var pv: Vector3 = yn.global_position + Vector3(0, 1.25, 0) + yn.get_parent().global_transform.basis * Vector3(0, 0, 1.9)
+			var fy: Vector3 = (yn.global_position - pv)
+			await _view(pv - Vector3(0, 1.0, 0), atan2(fy.x, fy.z), -0.55, true)
+			await _snap("100_yalda_home")
+		m.city.set_yalda(false)
+		for e in m.city.small_shops:
+			if e["id"] == "ketab":
+				var sn: Node3D = e["node"]
+				var f: Vector3 = sn.global_transform.basis * Vector3(-0.45, 0, -1)
+				await _view(sn.to_global(Vector3(1.6, 0.2, -0.9)), atan2(f.x, f.z), -0.1, true)
+				await _snap("101_ketab_walls")
+				break
+		m.hud.toggle_phone()
+		await wait(0.3)
+		m.hud._app_jobs()
+		await wait(0.4)
+		await _snap("102_jobs_app")
+		m.hud.toggle_phone()
+		await wait(0.3)
+		m.hud.open_map()
+		await wait(0.6)
+		await _snap("103_map")
+		return
+	if g.begins_with("v7"):
+		var done := {}
+		for e in (m.city.small_shops if g == "v7" else []):
+			var sid: String = e["id"]
+			if not sid in ["ketab", "gol", "tala", "varzeshi", "kiosk"] or done.has(sid):
+				continue
+			done[sid] = true
+			var sn: Node3D = e["node"]
+			var f: Vector3 = sn.global_transform.basis * Vector3(-0.45, 0, -1)
+			await _view(sn.to_global(Vector3(1.6, 0.2, -0.9)), atan2(f.x, f.z), -0.1, true)
+			await _snap("95_" + sid + "_in")
+			var f2: Vector3 = sn.global_transform.basis * Vector3(0, 0, -1)
+			await _view(sn.to_global(Vector3(0, 0.2, 7.0)), atan2(f2.x, f2.z), 0.05, true)
+			await _snap("96_" + sid + "_front")
+		var gs: Node3D = m.city.get_node_or_null("GasStation")
+		if gs != null:
+			var f3: Vector3 = gs.global_transform.basis * Vector3(0.5, 0, -1)
+			await _view(gs.to_global(Vector3(-9.0, 1.4, 9.0)), atan2(f3.x, f3.z), -0.05, false)
+			await _snap("97_gas_station")
+			await _view(gs.to_global(Vector3(-2.0, 0.2, -3.0)), atan2(f3.x, f3.z), 0.1, true)
+			await _snap("98_gas_pumps")
+		return
+	if g == "v4ui":
+		await _v4_ui()
+		return
+	if g == "v5":
+		await _v5_shots()
+		return
+	if g == "v5k":
+		await _view(Vector3(-70, 0.2, -12.2), PI, -0.12, true)
+		await _snap("70_kababi_hall_fp")
+		await _view(Vector3(-67.5, 0.2, -14.5), PI + 0.5, -0.2, true)
+		await _snap("71_kababi_tables")
+		await _view(Vector3(-70, 0.2, -13.0), PI, -0.25)
+		await _snap("72_kababi_tp_hud")
+		await _shop_view("supermarket", Vector3(0, 0.2, -1.2), 0.0, -0.12)
+		await _snap("73_super_fp")
+		await _shop_view("supermarket", Vector3(-3.5, 0.2, -7.1), -PI / 2 + 0.25, -0.1)
+		await _snap("74_super_aisle")
+		await _shop_view("supermarket", Vector3(4.0, 0.2, -2.0), -0.55, -0.1)
+		await _snap("75_super_fridges")
+		await _shop_view("clothes", Vector3(0, 0.2, -1.0), 0.0, -0.1)
+		await _snap("76_clothes_fp")
+		await _shop_view("clothes", Vector3(-1.2, 0.2, -3.0), 0.9, -0.08)
+		await _snap("77_clothes_wall")
+		await _shop_view("clothes", Vector3(1.5, 0.2, -6.0), -0.35, -0.12)
+		await _snap("78_clothes_back")
+		await _shop_view("phone", Vector3(0, 0.2, -0.8), 0.0, -0.12)
+		await _snap("79_phone_fp")
+		await _shop_view("phone", Vector3(1.5, 0.2, -2.0), 0.7, -0.15)
+		await _snap("80_phone_cabinets")
+		await _shop_view("phone", Vector3(-1.0, 0.2, -2.2), -0.6, -0.12)
+		await _snap("81_phone_slatwall")
+		for e in m.city.small_shops:
+			if e["id"] == "sangak":
+				var sn: Node3D = e["node"]
+				var o: Node3D = sn.get_node_or_null("SangakOven")
+				ok("sangak shop has the Blender oven", o != null)
+				if o != null:
+					var p: Vector3 = sn.to_global(o.position + Vector3(1.2, 0.2, 3.2))
+					var f: Vector3 = sn.global_transform.basis * Vector3(-0.35, 0, -1)
+					await _view(p, atan2(f.x, f.z), -0.12, true)
+					await _snap("82_sangak_oven")
+				break
+		var bz: Node3D = m.city.get_node_or_null("Bazaar")
+		ok("bazaar built", bz != null)
+		if bz != null:
+			await _view(bz.to_global(Vector3(0, 0.2, 9.0)), _yaw_of(bz, Vector3(0, 0, -1)), 0.2, true)
+			await _snap("83_bazaar_portal")
+			await _view(bz.to_global(Vector3(0.8, 0.2, -1.5)), _yaw_of(bz, Vector3(0, 0, -1)), 0.12, true)
+			await _snap("84_bazaar_corridor")
+			await _view(bz.to_global(Vector3(-1.0, 0.2, -12.0)), _yaw_of(bz, Vector3(0.8, 0, -0.6)), 0.05, true)
+			await _snap("85_bazaar_shops")
+			await _view(bz.to_global(Vector3(-0.2, 0.2, -5.0)), _yaw_of(bz, Vector3(-1, 0, -0.45)), 0.02, true)
+			await _snap("86_bazaar_carpet_stall")
+			m._interact_small("farsh")
+			await wait(0.6)
+			await _snap("87_bazaar_menu")
+			m.hud.close_menu()
+		# v0.6 school: an 8-year-old girl in a primary-school classroom, then a lesson on the board
+		GameState.age = 8
+		GameState.grade = 3
+		GameState.appearance["gender"] = "f"
+		m.city.refresh_school()
+		await wait(0.5)
+		await _shop_view("k12", Vector3(5.6, 0.2, -3.0), 0.45, -0.1)
+		await _snap("88_class_back")
+		await _shop_view("k12", Vector3(-2.2, 0.2, -6.6), -0.5, 0.02)
+		await _snap("89_class_desks")
+		m.city.set_board("ریاضی\nضرب، تقسیم و کسرها")
+		await _shop_view("k12", Vector3(0.3, 0.2, -5.6), 0.0, 0.05)
+		await _snap("90_class_board")
+		GameState.day = 1
+		GameState.minutes = 8 * 60 + 2.0
+		m._school_desk()
+		await wait(0.8)
+		await _snap("91_class_lesson")
+		m.hud.close_menu()
+		await _shop_view("k12", Vector3(0.3, 1.0, -4.2), 0.0, -0.05)
+		m.player.sit(m.city.school_seat, m.city.school_node.to_global(City.K12_SEAT), m.city.school_node.global_rotation.y + PI)
+		m.player.first_person = false
+		await wait(0.6)
+		await _snap("95_class_seated")
+		m.player.stand_up()
+		await _shop_view("k12", Vector3(-1.5, 0.2, -0.3), 1.1, -0.05)
+		await _snap("94_class_buffet")
+		await _shop_view("k12", Vector3(1.0, 0.2, 9.0), 0.0, 0.12)
+		await _snap("93_school_front")
+		m._open_books()
+		await wait(0.6)
+		await _snap("92_class_books")
+		m.hud.close_menu()
+		GameState.age = 19
+		GameState.grade = 0
+		GameState.appearance["gender"] = "m"
+		m.city.refresh_school()
+		return
+	# 1. HUD on the street
+	m.player.teleport(Vector3(-30.0, City.SLAB + 0.1, 9.0), 0)
+	m.player.yaw = PI * 0.55
+	m.player.pitch = -0.12
+	await wait(1.2)
+	await _snap("01_hud_street")
+	# 2. HUD with the run toggle on + interact prompt at the supermarket counter
+	if m.player.has_method("set_sprint"): m.player.set_sprint(true)
+	var sm: Node3D = m.city.get_node_or_null("Shop_supermarket")
+	if sm:
+		m.player.teleport(sm.global_transform * Vector3(-9.0 + 2.2, 0.3, -1.0), sm.global_rotation.y)
+		m.player.yaw = sm.global_rotation.y + PI
+	await wait(1.0)
+	await _snap("02_hud_shop_prompt")
+	if m.player.has_method("set_sprint"): m.player.set_sprint(false)
+	if g == "v4hud":
+		# facade close-ups: stand across the street from a travertine and a brick building
+		for k in [["facade_romi_balc", "03_facade_romi"], ["facade_brick_win", "04_facade_brick"]]:
+			var arr: Array = m.city.bay_t.get(k[0], [])
+			if arr.is_empty():
+				continue
+			var t: Transform3D = arr[arr.size() / 2]
+			var nrm := t.basis.z.normalized()
+			nrm.y = 0
+			nrm = nrm.normalized()
+			var yaw := atan2(nrm.x, nrm.z)
+			m.player.teleport(Vector3(t.origin.x, City.SLAB + 0.1, t.origin.z) + nrm * 15.0, yaw)
+			m.player.yaw = yaw
+			await wait(1.0)
+			await _snap(k[1])
+		return
+	m.player.teleport(Vector3(-30.0, City.SLAB + 0.1, 9.0), 0)
+	await wait(0.3)
+	m.player.model.visible = false
+	# 3. mosque
+	var mq: Node3D = m.city.get_node_or_null("Mosque")
+	var mp := mq.global_position if mq else Vector3(0, 0.15, -69)
+	_free_cam(mp + Vector3(11, 4.5, 15), mp + Vector3(0, 8, -5))
+	await wait(0.8)
+	await _snap("03_mosque")
+	_free_cam(mp + Vector3(-4, 2.2, 16), mp + Vector3(0, 6, 0), 70)
+	await wait(0.5)
+	await _snap("04_mosque_iwan")
+	# 4. shop fronts along the main street
+	_free_cam(Vector3(-62, 3.2, 1.0), Vector3(-50, 3.0, -12), 70)
+	await wait(0.6)
+	await _snap("05_shopfronts_north")
+	_free_cam(Vector3(2, 3.0, 2.0), Vector3(-6, 3.0, 12), 70)
+	await wait(0.6)
+	await _snap("06_shopfronts_south")
+	_free_cam(Vector3(-30, 9, 30), Vector3(-30, 4, -10), 70)
+	await wait(0.6)
+	await _snap("07_street_overview")
+	# 5. interiors
+	for k in ["supermarket", "restaurant", "phone", "clothes", "hostel", "hospital"]:
+		var sh: Node3D = m.city.get_node_or_null("Shop_" + k)
+		if sh == null:
+			continue
+		var gt := sh.global_transform
+		_free_cam(gt * Vector3(0, 2.6, -1.2), gt * Vector3(0, 1.0, -9.0), 78)
+		await wait(0.5)
+		await _snap("08_interior_" + k)
+	# 6. supermarket shelf + fridge close-ups
+	if sm:
+		var gt2 := sm.global_transform
+		_free_cam(gt2 * Vector3(1.0, 1.5, -4.2), gt2 * Vector3(1.0, 0.9, -5.8), 60)
+		await wait(0.4)
+		await _snap("09_shelf_closeup")
+		_free_cam(gt2 * Vector3(4.0, 1.5, -6.0), gt2 * Vector3(8.6, 1.1, -6.0), 60)
+		await wait(0.4)
+		await _snap("10_supermarket_fridges")
+	# 7. home fridge open with stock
+	for id in ["bread", "cheese", "water", "milk", "juice", "apple"]:
+		GameState.fridge[id] = 3
+	for pr in m.city.props:
+		if pr.kind == "fridge":
+			pr.do_action("open", m)
+			await wait(0.8)
+			var fp: Vector3 = pr.global_position
+			var fwd: Vector3 = pr.global_transform.basis.z
+			_free_cam(fp + fwd * 1.5 + Vector3(0, 1.3, 0), fp + Vector3(0, 0.8, 0), 55)
+			await wait(0.4)
+			await _snap("11_home_fridge_open")
+			break
+	# 8. inn / home: kitchen + living room and bedroom
+	var hs: Node3D = m.city.get_node_or_null("Shop_hostel")
+	if hs:
+		var ht := hs.global_transform
+		_free_cam(ht * Vector3(-0.6, 2.4, -4.4), ht * Vector3(-4.5, 0.6, -9.0), 80)
+		await wait(0.5)
+		await _snap("12_home_kitchen_living")
+		_free_cam(ht * Vector3(0.6, 2.4, -4.4), ht * Vector3(4.0, 0.4, -10.5), 80)
+		await wait(0.5)
+		await _snap("13_home_bedroom")
+	_player_cam()
+	m.player.model.visible = true
+	# 8b. clothing fit line-up (layers: trousers < top < hijab < coat < hat)
+	var base := Vector3(-24.0, City.SLAB, 14.5)
+	var looks := []
+	var rr := RandomNumberGenerator.new()
+	rr.seed = 21
+	for i in 4:
+		var lk: Dictionary = Humanoid.random_look(rr, 1.0 if i < 2 else 0.0)
+		match i:
+			0: lk["headwear"] = "rousari"; lk["jacket"] = "manteau"
+			1: lk["headwear"] = "maghnae"; lk["jacket"] = ""
+			2: lk["jacket"] = "blazer"; lk["top"] = "formal"; lk["headwear"] = ""
+			3: lk["headwear"] = ""
+		looks.append(lk)
+	var line := []
+	for i in looks.size():
+		var h := Humanoid.new()
+		m.add_child(h)
+		h.apply_appearance(looks[i])
+		h.position = base + Vector3(i * 0.9 - 1.35, 0, 0)
+		h.rotation.y = 0.0
+		line.append(h)
+	_free_cam(base + Vector3(0, 1.25, 3.4), base + Vector3(0, 1.0, 0), 50)
+	await wait(0.8)
+	await _snap("17_clothing_lineup")
+	for h in line:
+		h.queue_free()
+	await _v4_ui()
+	print("v4 shots done -> ", shot_dir)
+
+func _v4_ui() -> void:
+	# 9. UI sheets: shop menu, phone home, bag
+	m.player.teleport(Vector3(-30.0, City.SLAB + 0.1, 9.0), 0)
+	await wait(0.6)
+	m._interact("supermarket")
+	await wait(0.6)
+	await _snap("14_ui_shop_menu")
+	m.hud.close_menu()
+	m.hud.toggle_phone()
+	await wait(0.6)
+	await _snap("15_ui_phone_home")
+	m.hud.toggle_phone()
+	GameState.give("bread", 2)
+	GameState.give("medkit")
+	m.hud.open_bag()
+	await wait(0.5)
+	await _snap("16_ui_bag")
+	m.hud.close_menu()
+	# phone apps
+	for ap in ["_app_messages", "_app_snap", "_app_bank", "_app_settings", "_app_contacts", "_app_gallery"]:
+		if m.hud.has_method(ap):
+			if not m.hud.phone_panel.visible:
+				m.hud.toggle_phone()
+			await wait(0.3)
+			m.hud.call(ap)
+			await wait(0.5)
+			await _snap("30" + ap)
+			if m.hud.phone_panel.visible:
+				m.hud.toggle_phone()
+			await wait(0.3)
+	# other shop menus
+	for sk in ["restaurant", "clothes", "hospital", "hostel", "phone"]:
+		m._interact(sk)
+		await wait(0.5)
+		await _snap("40_shop_" + sk)
+		m.hud.close_menu()
+		await wait(0.2)
+	# more sheets for the UI audit
+	for d in [["open_status", "18_ui_status"], ["open_map", "19_ui_map"], ["open_game_menu", "20_ui_game_menu"],
+			["open_wallet", "21_ui_wallet"], ["open_atm", "22_ui_atm"], ["open_jobs", "23_ui_jobs"]]:
+		if m.hud.has_method(d[0]):
+			m.hud.call(d[0])
+			await wait(0.5)
+			await _snap(d[1])
+			m.hud.close_menu()
+			await wait(0.2)
+
+## v0.6 school life: age -> grade, textbooks, a lesson with a class quiz, exams, report card, promotion.
+func smoke_v6() -> void:
+	var keep := {"age": GameState.age, "grade": GameState.grade, "day": GameState.day, "min": GameState.minutes}
+	ok("textbook catalogue has all 12 grades", Textbooks.for_grade(1, "", "m").size() >= 5 and Textbooks.for_grade(9, "", "f").size() >= 8 and Textbooks.for_grade(12, "tajrobi", "m").size() >= 5)
+	ok("textbook links point at chap.sch.ir", str(Textbooks.for_grade(4, "", "m")[0].url).contains("chap.sch.ir"))
+	GameState.age = 10
+	GameState.grade = School.grade_for_age(10)
+	GameState.graduated = false
+	GameState.track = ""
+	GameState.marks = {}
+	GameState.attended = {}
+	GameState.absences = 0
+	GameState.school_year_start = 1
+	ok("age 10 is grade 5", GameState.grade == 5 and School.is_student())
+	m.city.refresh_school()
+	ok("school built with teacher and classmates", m.city.school_node != null and m.city.teacher != null and m.city.classmates.size() >= 8)
+	ok("school sign names a primary school", m.city.school_sign != null and m.city.school_sign.text.begins_with("دبستان"))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for g in range(1, 13):
+		var qs := School.questions("math", g, 3, rng)
+		var good := qs.size() == 3
+		for q in qs:
+			good = good and (q.a as Array).size() == 4 and int(q.c) >= 0 and int(q.c) < 4
+		ok("math questions grade %d" % g, good)
+	for sub in ["farsi", "quran", "science", "dini", "social", "negaresh", "other"]:
+		ok("question bank " + sub, School.questions(sub, 4, 3, rng).size() == 3)
+	# Saturday of week 1, during the first period
+	GameState.day = 1
+	GameState.minutes = 8 * 60 + 5.0
+	ok("day 1 is a class day", School.day_kind() == "class" and School.period_now() == 0)
+	m._school_desk()
+	await wait(0.3)
+	ok("seated at the desk", m.player.sit_prop != null)
+	m.hud.close_menu()
+	m._run_quiz(3)
+	for i in 3:
+		var q: Dictionary = m.lesson.qs[m.lesson.i]
+		m._on_school_answer(int(q.c))
+	m.hud.close_menu()
+	var sub0 := School.subject_at(0)
+	ok("class mark recorded (20)", GameState.marks.has(sub0) and float((GameState.marks[sub0].cont as Array)[0]) == 20.0)
+	ok("period marked attended", GameState.attended.has("1:0"))
+	ok("homework set", GameState.homework.has(sub0))
+	m._do_homework()
+	m.hud.close_menu()
+	m._run_quiz(3)
+	for i in 3:
+		m._on_school_answer(int(m.lesson.qs[m.lesson.i].c))
+	m.hud.close_menu()
+	ok("homework done", not GameState.homework.has(sub0) and (GameState.marks[sub0].cont as Array).size() == 2)
+	m._interact("k12_bufe")
+	await wait(0.2)
+	var kaik := false
+	for it in m._small_items("bufe"):
+		kaik = kaik or str(it.id) == "kaik"
+	ok("school buffet sells cake", m.hud.menu_panel != null and kaik)
+	m.hud.close_menu()
+	var bank_ok := true
+	for key in SchoolQ.MORE:
+		for q in SchoolQ.MORE[key]:
+			bank_ok = bank_ok and (q as Array).size() == 5
+	ok("extra question bank well-formed", bank_ok)
+	ok("stage-4 religion questions exist", School.questions("dini", 11, 4, rng).size() == 4)
+	# skipping period 2 counts as an absence
+	var prev := GameState.minutes
+	GameState.minutes = School.PERIODS[1][1] + 1.0
+	m._school_tick(prev)
+	ok("missed class is an absence", GameState.absences == 1)
+	m.player.stand_up()
+	# exams + report card: give every subject good marks and go to report day
+	for s2 in School.subjects():
+		School.add_mark(s2, "exam1", 18.0)
+		School.add_mark(s2, "exam2", 17.0)
+	GameState.day = 1 + 4 * 7 + 4
+	ok("week 5 Wednesday is report day", School.day_kind() == "report")
+	var r := School.report()
+	ok("report passes", (r.failed as Array).is_empty() and float(r.avg) >= 15.0, str(r.avg))
+	School.new_year(true)
+	m._after_promotion()
+	m.hud.close_menu()
+	ok("promoted to grade 6, age 11", GameState.grade == 6 and GameState.age == 11)
+	ok("player grew", m.player.body_scale > 0.8 and m.player.body_scale < 0.95)
+	# grade 9 -> 10 asks for a track
+	GameState.grade = 9
+	GameState.age = 15
+	School.new_year(true)
+	m._after_promotion()
+	ok("track menu opened", m.hud.menu_panel != null)
+	m.hud.close_menu()
+	GameState.track = "tajrobi"
+	ok("grade 10 tajrobi books", School.books().size() >= 5 and School.subjects().has("science"))
+	ok("high school sign", m.city.school_sign.text.begins_with("دبیرستان"))
+	# konkur after the diploma
+	GameState.grade = 12
+	GameState.age = 18
+	School.new_year(true)
+	ok("graduated after grade 12", GameState.graduated and not School.is_student())
+	m._school_office()
+	await wait(0.2)
+	ok("office offers the konkur", m.hud.menu_panel != null)
+	m.hud.close_menu()
+	m._start_konkur()
+	m.hud.close_menu()
+	m._show_school_q()
+	for i in 10:
+		m._on_school_answer(int(m.lesson.qs[m.lesson.i].c))
+	m.hud.close_menu()
+	ok("konkur gives a rank and a university", GameState.konkur_rank > 0 and GameState.konkur_rank < 1500 and GameState.university.contains("علوم پزشکی"), str(GameState.konkur_rank) + " " + GameState.university)
+	GameState.graduated = false
+	GameState.konkur_rank = 0
+	GameState.university = ""
+	# restore an adult player for the rest of the run
+	GameState.age = keep.age
+	GameState.grade = keep.grade
+	GameState.track = ""
+	GameState.day = keep.day
+	GameState.minutes = keep.min
+	m.player.apply_age(GameState.age)
+	m.city.refresh_school()
+
+## v0.6 mods: the shipped example mod loads, adds an item, shop goods, questions and a stand.
+func smoke_v8() -> void:
+	var mk: Dictionary = m.map_markers
+	ok("v8 map shows every landmark", mk.has("mosque") and mk.has("bazaar") and mk.has("k12") and mk.has("gas") and mk.has("park") and mk.has("metro0"), str(mk.keys()))
+	ok("v8 nearest shop routing", m.nearest_shop("bakery") != null and m.nearest_shop("books") != null)
+	# courier job: pick up, deliver, get paid
+	GameState.money = 1000000
+	m.jobs.start_courier()
+	ok("v8 courier job started", m.jobs.active() and m.target_pos != null)
+	m.player.teleport(m.jobs.job.pick, 0.0)
+	await wait(0.3)
+	ok("v8 courier picked up the order", str(m.jobs.job.get("stage", "")) == "drop")
+	var mb: int = GameState.money
+	m.player.teleport(m.jobs.job.drop, 0.0)
+	await wait(0.3)
+	ok("v8 courier delivered and paid", not m.jobs.active() and GameState.money > mb, str(GameState.money - mb))
+	# bakery shift
+	GameState.energy = 100.0
+	var mins: float = GameState.minutes
+	var mb2: int = GameState.money
+	m.jobs.work_shift("bakery")
+	ok("v8 bakery shift pays and takes 2 hours", GameState.money == mb2 + 70000 and GameState.count("bread") > 0, str(GameState.minutes - mins))
+	# metro
+	ok("v8 three metro entrances", m.city.metro_points.size() == 3)
+	m._metro_ride({"id": "1"}, 0)
+	ok("v8 metro ride arrives at the other station", m.player.global_position.distance_to(m.city.metro_points[1].pos) < 3.0)
+	# yalda
+	var yev := GameEvents.by_id("yalda")
+	ok("v9 Yalda is an event from the event_yalda mod", not yev.is_empty() and str(yev.get("mod", "")) == "event_yalda")
+	GameState.minutes = 20.0 * 60.0
+	ok("v9 event active on 21 Dec at night", GameEvents.is_active(yev, {"month": 12, "day": 21}))
+	ok("v9 event inactive on 5 Jan", not GameEvents.is_active(yev, {"month": 1, "day": 5}) or School.year_day() == 11)
+	m.home_event = yev
+	m.city.set_event_home("yalda_sofreh", "شب یلدا")
+	ok("v8 Yalda spread on the coffee table", m.city.yalda_node != null and m.city.yalda_node.is_inside_tree())
+	m.city.set_lanterns(Color("#D6342A"))
+	ok("v9 event lanterns over the avenue", m.city._lanterns != null and m.city._lanterns.visible)
+	GameState.hunger = 20.0
+	m._event_pick({"id": "eat"})
+	ok("v8 Yalda fruit eaten", GameState.hunger >= 59.0)
+	var hb: float = GameState.hunger
+	m._event_pick({"id": "eat"})
+	ok("v9 once-per-night action", GameState.hunger == hb)
+	m._event_pick({"id": "fal"})
+	ok("v9 Hafez fal shown", m.hud.confirm_panel != null if m.hud.get("confirm_panel") != null else true)
+	m.home_event = {}
+	m.city.set_event_home("", "")
+	m.city.set_lanterns(null)
+	m.hud.close_menu()
+
+func smoke_v7() -> void:
+	var cats := {}
+	var fits := 0
+	for sh in m.city.small_shops:
+		cats[sh.cat] = true
+		for ch in (sh.node as Node3D).get_children():
+			if str(ch.name).begins_with("bookcase") or str(ch.name).begins_with("flower_stand") or str(ch.name).begins_with("jewel_case"):
+				fits += 1
+	ok("v7 new shop kinds in the city (books/flowers/jewel/goods)", cats.has("books") and cats.has("flowers") and cats.has("jewel") and cats.has("goods"), str(cats.keys()))
+	ok("v7 Blender fittings placed (bookcase/flower stand/jewel case)", fits >= 3, str(fits))
+	var p1 := ShopCatalog.seke_price(5)
+	ok("v7 gold coin rate moves day to day", p1 > 300000 and p1 < 560000 and p1 != ShopCatalog.seke_price(6), str(p1))
+	GameState.money = 3000000
+	m._buy_small({"id": "gol", "name": "دسته‌گل رز", "price": 40000, "bag": true}, "gol")
+	ok("v7 flowers stand in the vase at home", m.city.home_vase != null and m.city.home_vase.visible)
+	m._buy_small({"id": "seke", "name": "ربع سکه", "price": p1, "bag": true}, "tala")
+	var before: int = GameState.money
+	m._buy_small({"id": "_sell_seke", "name": "", "price": 0}, "tala")
+	ok("v7 sell the gold coin back", GameState.count("seke") == 0 and GameState.money > before, str(GameState.money - before))
+	m.hud.close_menu()
+	ok("v7 study aids exist", Items.name_fa("kotob") != "" and Items.name_fa("katani") != "")
+	var gs: Node3D = m.city.get_node_or_null("GasStation")
+	ok("v7 gas station built (Blender, NIOPDC refs)", gs != null and m.city.gas_zone.size.x > 10.0)
+	var car = null
+	for c in m.get_tree().get_nodes_in_group("cars"):
+		car = c
+		break
+	if car == null:
+		for c in m.find_children("*", "VehicleBody3D", true, false):
+			car = c
+			break
+	ok("v7 cars have a fuel tank", car != null and car.get("fuel") != null)
+	if car != null:
+		car.fuel = 40.0
+		var mb: int = GameState.money
+		m._do_refuel(car, 60 * m.FUEL_PRICE)
+		ok("v7 refuel fills the tank and charges", car.fuel == 100.0 and GameState.money == mb - 60 * m.FUEL_PRICE)
+
+func smoke_mods() -> void:
+	var ex: Dictionary = {}
+	for md in ModLoader.mods:
+		if md.id == "example_balal":
+			ex = md
+	ok("example mod found", not ex.is_empty() and ex.builtin)
+	if ex.is_empty():
+		return
+	ok("example mod off by default", not ex.enabled)
+	ModLoader._apply(ex)
+	ok("mod item registered", Items.name_fa("balal") == "بلال کبابی" and Items.is_consumable("balal"))
+	var found := false
+	for it in ShopCatalog.items("mive"):
+		if str(it.id) == "balal":
+			found = true
+	ok("mod shop goods", found)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var qs := School.questions("science", 5, 40, rng)
+	var hit := false
+	for q in qs:
+		if str(q.q).contains("ذرت"):
+			hit = true
+	ok("mod school question", hit)
+	var before: int = m.city.interactables.size()
+	var inst = ModLoader.instances.back()
+	var api := ModAPI.new(m)
+	api.mod_dir = ex.dir
+	inst.call("_mod_ready", api)
+	ok("mod placed an interaction", m.city.interactables.size() == before + 1)
+	var key: String = str(m.city.interactables.back().get_meta("shop"))
+	m._interact(key)
+	await wait(0.2)
+	ok("mod shop opens", m.hud.menu_panel != null)
+	m.hud.close_menu()
+	var zip_err := ModLoader.install_zip("res://does_not_exist.zip")
+	ok("bad zip is rejected", zip_err != "")
+

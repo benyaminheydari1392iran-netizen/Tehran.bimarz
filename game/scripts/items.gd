@@ -10,6 +10,7 @@ const DEFS := {
 	"toast":   {"name": "نان تست داغ", "kind": "food", "food": 26, "energy": 4, "price": 0, "pose": "hold"},
 	"cheese":  {"name": "نان و پنیر", "kind": "food", "food": 28, "price": 12000, "pose": "hold"},
 	"puff":    {"name": "پفک", "kind": "food", "food": 8, "price": 6000, "pose": "hold"},
+	"kaik":    {"name": "کیک یزدی", "kind": "food", "food": 14, "energy": 3, "price": 5000, "pose": "hold"},
 	"beans":   {"name": "کنسرو لوبیا", "kind": "food", "food": 35, "price": 15000, "pose": "hold"},
 	"falafel": {"name": "ساندویچ فلافل", "kind": "food", "food": 35, "price": 12000, "pose": "hold"},
 	"chips":   {"name": "چیپس", "kind": "food", "food": 10, "price": 7000, "pose": "hold"},
@@ -18,6 +19,60 @@ const DEFS := {
 	"milk":    {"name": "شیر", "kind": "drink", "food": 12, "drink": 20, "price": 7000, "pose": "hold"},
 	"juice":   {"name": "آب‌میوه", "kind": "drink", "food": 6, "drink": 35, "price": 9000, "pose": "hold"},
 	"doogh":   {"name": "دوغ", "kind": "drink", "food": 6, "drink": 40, "price": 5000, "pose": "hold"},
+	"medkit":  {"name": "جعبه کمک‌های اولیه", "kind": "med", "heal": 40, "price": 15000, "pose": "hold"},
+	"painkiller": {"name": "قرص مسکن", "kind": "med", "heal": 15, "energy": 5, "price": 4000, "pose": "hold"},
+	# v0.5 eat-in dishes (restaurants serve them on a tray; sit at a table to eat)
+	"koobideh": {"name": "چلوکباب کوبیده", "kind": "food", "food": 75, "price": 35000, "pose": "hold", "dish": "plate"},
+	"joojeh":  {"name": "جوجه‌کباب", "kind": "food", "food": 70, "price": 32000, "pose": "hold", "dish": "plate"},
+	"barg":    {"name": "چلوکباب برگ", "kind": "food", "food": 85, "price": 58000, "pose": "hold", "dish": "plate"},
+	"ghormeh": {"name": "قورمه‌سبزی", "kind": "food", "food": 65, "price": 28000, "pose": "hold", "dish": "plate"},
+	"jegar":   {"name": "جگر سیخی", "kind": "food", "food": 55, "price": 28000, "pose": "hold", "dish": "skewer"},
+	"del":     {"name": "دل و قلوه", "kind": "food", "food": 55, "price": 30000, "pose": "hold", "dish": "skewer"},
+	"samosa":  {"name": "سمبوسه", "kind": "food", "food": 25, "price": 9000, "pose": "hold", "dish": "wrap"},
+	"pizza":   {"name": "پیتزا مخلوط", "kind": "food", "food": 70, "price": 45000, "pose": "hold", "dish": "pizza"},
+	"pizza_m": {"name": "پیتزا قارچ و گوشت", "kind": "food", "food": 75, "price": 52000, "pose": "hold", "dish": "pizza"},
+	"sandwich": {"name": "ساندویچ بندری", "kind": "food", "food": 40, "price": 14000, "pose": "hold", "dish": "wrap"},
+	"sosis":   {"name": "ساندویچ سوسیس", "kind": "food", "food": 38, "price": 13000, "pose": "hold", "dish": "wrap"},
+	"dizi":    {"name": "دیزی سنگی", "kind": "food", "food": 80, "price": 38000, "pose": "hold", "dish": "bowl"},
+	"halim":   {"name": "حلیم", "kind": "food", "food": 45, "price": 18000, "pose": "hold", "dish": "bowl"},
+	"adasi":   {"name": "عدسی", "kind": "food", "food": 35, "price": 12000, "pose": "hold", "dish": "bowl"},
+	"ghalyan_food": {"name": "نان و پنیر و سبزی", "kind": "food", "food": 28, "price": 10000, "pose": "hold", "dish": "plate"},
+	"bastani": {"name": "بستنی سنتی", "kind": "food", "food": 15, "drink": 15, "price": 15000, "pose": "hold", "dish": "cup"},
+	"faloodeh": {"name": "فالوده", "kind": "food", "food": 10, "drink": 25, "price": 14000, "pose": "hold", "dish": "cup"},
+	"shirini": {"name": "جعبه شیرینی", "kind": "food", "food": 25, "energy": 10, "price": 45000, "pose": "hold"},
+	"ajil":    {"name": "آجیل مخلوط", "kind": "food", "food": 20, "energy": 5, "price": 25000, "pose": "hold"},
+	"vitamin": {"name": "قرص ویتامین", "kind": "med", "heal": 5, "energy": 20, "price": 9000, "pose": "hold"},
+	# v0.5 bazaar goods: sweets eat like food; carpet/copper/china/fabric/saffron are goods you keep
+	"gaz":     {"name": "گز اصفهان", "kind": "food", "food": 18, "energy": 12, "price": 30000, "pose": "hold"},
+	"sohan":   {"name": "سوهان قم", "kind": "food", "food": 20, "energy": 10, "price": 28000, "pose": "hold"},
+	"khorma":  {"name": "خرمای مضافتی", "kind": "food", "food": 15, "energy": 8, "price": 12000, "pose": "hold"},
+	"nabat":   {"name": "نبات زعفرانی", "kind": "food", "food": 4, "drink": 6, "energy": 15, "price": 9000, "pose": "hold"},
+	"saffron": {"name": "زعفران (یک مثقال)", "kind": "goods", "price": 60000, "pose": "hold"},
+	"carpet":  {"name": "فرش دستباف", "kind": "goods", "price": 950000, "pose": "hold"},
+	"copper":  {"name": "دیزی‌پز مسی", "kind": "goods", "price": 120000, "pose": "hold"},
+	"china":   {"name": "سرویس چینی گل‌سرخی", "kind": "goods", "price": 180000, "pose": "hold"},
+	"fabric":  {"name": "طاقهٔ پارچهٔ ترمه", "kind": "goods", "price": 90000, "pose": "hold"},
+	"hendevane": {"name": "هندوانه", "kind": "food", "food": 30, "drink": 40, "price": 35000, "pose": "hold"},
+	"anar":    {"name": "انار", "kind": "food", "food": 15, "drink": 10, "price": 12000, "pose": "hold"},
+	# v0.7 new shops
+	"mahi":    {"name": "ماهی سرخ‌کرده", "kind": "food", "food": 75, "price": 48000, "pose": "hold", "dish": "plate"},
+	"meygoo":  {"name": "میگو سوخاری", "kind": "food", "food": 60, "price": 55000, "pose": "hold", "dish": "plate"},
+	"kotob":   {"name": "کتاب کمک‌درسی", "kind": "goods", "price": 45000, "pose": "hold"},
+	"daftar":  {"name": "دفتر و خودکار", "kind": "goods", "price": 15000, "pose": "hold"},
+	"divan":   {"name": "دیوان حافظ", "kind": "goods", "price": 60000, "pose": "hold"},
+	"roman":   {"name": "رمان", "kind": "goods", "price": 35000, "pose": "hold"},
+	"jamedadi": {"name": "جامدادی", "kind": "goods", "price": 20000, "pose": "hold"},
+	"majale":  {"name": "مجلهٔ جدول", "kind": "goods", "price": 8000, "pose": "hold"},
+	"gol":     {"name": "دسته‌گل", "kind": "goods", "price": 40000, "pose": "hold"},
+	"seke":    {"name": "ربع سکه", "kind": "goods", "price": 420000, "pose": "hold"},
+	"eynak":   {"name": "عینک آفتابی", "kind": "goods", "price": 120000, "pose": "hold"},
+	"eynak_t": {"name": "عینک طبی", "kind": "goods", "price": 200000, "pose": "hold"},
+	"katani":  {"name": "کفش کتانی دو", "kind": "goods", "price": 250000, "pose": "hold"},
+	"toop":    {"name": "توپ فوتبال", "kind": "goods", "price": 60000, "pose": "hold"},
+	"aroosak": {"name": "عروسک", "kind": "goods", "price": 40000, "pose": "hold"},
+	"mashin":  {"name": "ماشین کنترلی", "kind": "goods", "price": 90000, "pose": "hold"},
+	"powerbank": {"name": "پاوربانک", "kind": "goods", "price": 80000, "pose": "hold"},
+	"lamp":    {"name": "لامپ ال‌ای‌دی", "kind": "goods", "price": 12000, "pose": "hold"},
 	"tea":     {"name": "چای داغ", "kind": "drink", "drink": 30, "energy": 12, "price": 0, "pose": "hold"},
 	"phone":   {"name": "گوشی", "kind": "phone", "price": 0, "pose": "phone"},
 	"wallet":  {"name": "کیف پول", "kind": "wallet", "price": 0, "pose": "wallet"},
@@ -36,13 +91,15 @@ const DEFS := {
 }
 
 static func def(id: String) -> Dictionary:
-	return DEFS.get(id, {})
+	if DEFS.has(id):
+		return DEFS[id]
+	return ModLoader.extra_items.get(id, {})      # v0.6: items added by mods
 
 static func name_fa(id: String) -> String:
 	return str(def(id).get("name", id))
 
 static func is_consumable(id: String) -> bool:
-	return def(id).get("kind", "") in ["food", "drink"]
+	return def(id).get("kind", "") in ["food", "drink", "med"]
 
 ## GLB file names used by the asset agents for each item id (first found wins).
 const GLB_NAMES := {"pistol": ["weapon_pistol"], "smg": ["weapon_smg"], "revolver": ["weapon_revolver"],
@@ -187,7 +244,29 @@ static func make(id: String) -> Node3D:
 			gk.name = "grip"
 			n.add_child(gk)
 		_:
-			Mat.box(n, Vector3(0.08, 0.08, 0.08), Vector3(0, 0.03, 0.04), Mat.col(Color(0.7, 0.7, 0.7), 0.6))
+			match str(Items.def(id).get("dish", "")):
+				"plate", "skewer":
+					# tray with a plate of rice and kebab (or skewers)
+					Mat.box(n, Vector3(0.3, 0.012, 0.22), Vector3(0, 0.0, 0.08), Mat.col(Color(0.55, 0.12, 0.1), 0.5))
+					Mat.cyl(n, 0.1, 0.085, 0.015, Vector3(0, 0.012, 0.08), Mat.col(Color(0.96, 0.96, 0.95), 0.3))
+					if Items.def(id).dish == "plate":
+						Mat.sphere(n, 0.065, Vector3(-0.02, 0.025, 0.08), Mat.col(Color(0.98, 0.95, 0.82), 0.8), Vector3(1, 0.45, 1), 10)
+					for k in 2:
+						Mat.box(n, Vector3(0.16, 0.018, 0.022), Vector3(0.02, 0.03, 0.05 + k * 0.05), Mat.col(Color(0.42, 0.2, 0.08), 0.8))
+				"bowl":
+					Mat.cyl(n, 0.07, 0.05, 0.07, Vector3(0, 0.03, 0.06), Mat.col(Color(0.45, 0.3, 0.2), 0.6))
+					Mat.cyl(n, 0.062, 0.062, 0.01, Vector3(0, 0.062, 0.06), Mat.col(Color(0.72, 0.5, 0.25), 0.7))
+				"pizza":
+					Mat.box(n, Vector3(0.26, 0.03, 0.26), Vector3(0, 0.0, 0.1), Mat.col(Color(0.82, 0.72, 0.55), 0.8))
+					Mat.cyl(n, 0.11, 0.11, 0.01, Vector3(0, 0.02, 0.1), Mat.col(Color(0.85, 0.45, 0.15), 0.7))
+				"wrap":
+					var wr := Mat.cyl(n, 0.035, 0.035, 0.18, Vector3(0, 0.02, 0.06), Mat.col(Color(0.88, 0.7, 0.45), 0.8))
+					wr.rotation.z = PI / 2
+				"cup":
+					Mat.cyl(n, 0.04, 0.03, 0.06, Vector3(0, 0.02, 0.05), Mat.col(Color(0.95, 0.95, 0.9), 0.4))
+					Mat.sphere(n, 0.042, Vector3(0, 0.06, 0.05), Mat.col(Color(0.98, 0.88, 0.45), 0.6), Vector3(1, 0.7, 1), 8)
+				_:
+					Mat.box(n, Vector3(0.08, 0.08, 0.08), Vector3(0, 0.03, 0.04), Mat.col(Color(0.7, 0.7, 0.7), 0.6))
 	if id in ["shotgun", "rifle"]:
 		n.scale = Vector3(1.0, 1.0, 1.9)
 	return root

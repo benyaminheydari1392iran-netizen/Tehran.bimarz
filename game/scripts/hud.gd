@@ -152,7 +152,12 @@ func _build_status() -> void:
 	var p := PanelContainer.new()
 	p.name = "Status"
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_theme_stylebox_override("panel", UiKit.grad_sb(UiKit.RED, UiKit.RED_D, 40, 10))
+	# v0.4: dark glass profile card with a red avatar ring and a gold money line
+	var csb := UiKit.sb(Color(0.12, 0.085, 0.075, 0.86), 40, 10, Color(0.86, 0.29, 0.24, 0.85), 2)
+	csb.shadow_color = Color(0, 0, 0, 0.35)
+	csb.shadow_size = 6
+	csb.shadow_offset = Vector2(0, 3)
+	p.add_theme_stylebox_override("panel", csb)
 	root.add_child(p)
 	chip = p
 	var h := UiKit.hrow(10)
@@ -160,9 +165,9 @@ func _build_status() -> void:
 	p.add_child(h)
 	var av := PanelContainer.new()
 	av.custom_minimum_size = Vector2(58, 58)
-	av.add_theme_stylebox_override("panel", UiKit.sb(UiKit.CREAM, 29, 0, Color(1, 1, 1, 0.6), 2))
+	av.add_theme_stylebox_override("panel", UiKit.grad_sb(UiKit.RED, UiKit.RED_D, 29, 0))
 	h.add_child(av)
-	avatar_lbl = UiKit.lbl("؟", 28, UiKit.RED, HORIZONTAL_ALIGNMENT_CENTER, true)
+	avatar_lbl = UiKit.lbl("؟", 28, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
 	avatar_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	avatar_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	av.add_child(avatar_lbl)
@@ -173,9 +178,16 @@ func _build_status() -> void:
 	chip_name.autowrap_mode = TextServer.AUTOWRAP_OFF
 	chip_name.clip_text = true
 	v.add_child(chip_name)
-	status_lbl = UiKit.lbl("", 18, Color(1, 0.93, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
+	var mrow := UiKit.hrow(6)
+	mrow.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	v.add_child(mrow)
+	var mic := UiIcon.new("cash", UiKit.GOLD)
+	mic.custom_minimum_size = Vector2(24, 24)
+	mrow.add_child(mic)
+	status_lbl = UiKit.lbl("", 18, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true)
 	status_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
-	v.add_child(status_lbl)
+	status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mrow.add_child(status_lbl)
 	# need rings
 	var defs := [["health", "heart", UiKit.RED], ["hunger", "bread", UiKit.ORANGE], ["thirst", "drop", UiKit.BLUE], ["energy", "bolt", UiKit.YELLOW]]
 	for d in defs:
@@ -203,14 +215,15 @@ func _build_status() -> void:
 	ch.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	clock_chip.add_child(ch)
 	clock_icon = UiIcon.new("sun")
-	clock_icon.custom_minimum_size = Vector2(34, 34)
+	clock_icon.custom_minimum_size = Vector2(28, 28)
 	ch.add_child(clock_icon)
-	clock_lbl = UiKit.lbl("", 20, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true)
+	clock_lbl = UiKit.lbl("", 22, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true)
 	clock_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
 	ch.add_child(clock_lbl)
 	# bag + status above the joystick
-	side_btns["bag"] = _icon_button("bag", open_bag, "کیف", Vector2(78, 78))
-	side_btns["status"] = _icon_button("person", open_status, "وضعیت", Vector2(78, 78))
+	# v0.4 (GTA-SA-style): bag + status live in the top-left row, icon only
+	side_btns["bag"] = _icon_button("bag", open_bag)
+	side_btns["status"] = _icon_button("person", open_status)
 	for k in side_btns:
 		root.add_child(side_btns[k])
 	speed_lbl = UiKit.lbl("", 34, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
@@ -232,7 +245,7 @@ func _build_objective() -> void:
 	st.custom_minimum_size = Vector2(30, 30)
 	st.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(st)
-	objective_lbl = UiKit.lbl("", 21, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true)
+	objective_lbl = UiKit.lbl("", 19, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true)
 	objective_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(objective_lbl)
 	objective_panel.visible = false
@@ -294,39 +307,141 @@ func _next_tip() -> void:
 	tip_panel.visible = true
 
 # ------------------------------------------------------------ touch action buttons (right side)
+## v0.4 design: each action is a glossy round button with a vector icon and a caption pill
+## under it (no more plain text in a ring). Toggle buttons (RUN) light up gold when active.
+const BTN_DEFS := [
+	# id, caption, icon, radius, accent
+	["jump", "پرش", "jump", 42, "dark"],
+	["interact", "تعامل", "hand", 52, "red"],
+	["car", "سوار شو", "car", 46, "green"],
+	["cam", "دوربین", "camera", 28, "dark"],
+	["run", "دویدن", "run", 62, "dark"],
+	["handbrake", "ترمزدستی", "brake", 62, "red"],
+	["fire", "شلیک", "fire", 56, "red"],
+	["aim", "نشانه", "aim", 40, "dark"],
+	["reload", "خشاب", "reload", 32, "dark"],
+	["use", "خوردن", "eat", 38, "gold"],
+	["stow", "در کیف", "bag", 30, "dark"],
+]
+const CAPTIONED := ["interact", "car", "use", "stow"]
+var button_icons := {}
+var button_caps := {}
+var _btn_tex_cache := {}
+var toggles := {}
+
+static func accent_col(kind: String) -> Array:
+	match kind:
+		"red": return [Color("#E4574A"), Color("#A92E25")]
+		"green": return [Color("#46B477"), Color("#23744A")]
+		"gold": return [Color("#F3BC52"), Color("#C9801F")]
+		"active": return [Color("#F7C95C"), Color("#D98B2B")]
+	return [Color(0.25, 0.19, 0.17, 0.9), Color(0.1, 0.075, 0.065, 0.9)]
+
+## Glossy circular button texture: soft shadow, vertical gradient, inner highlight, rim.
+func _btn_tex(r: int, kind: String, pressed := false) -> ImageTexture:
+	var key := "%d_%s_%s" % [r, kind, pressed]
+	if _btn_tex_cache.has(key):
+		return _btn_tex_cache[key]
+	var cols := accent_col(kind)
+	var top: Color = cols[0]
+	var bot: Color = cols[1]
+	if pressed:
+		top = top.lightened(0.15)
+		bot = bot.lightened(0.1)
+	var pad := 6
+	var R := r + pad
+	var img := Image.create(R * 2, R * 2, false, Image.FORMAT_RGBA8)
+	for y in R * 2:
+		for x in R * 2:
+			var p := Vector2(x - R + 0.5, y - R + 0.5)
+			var d := p.length()
+			var out := Color(0, 0, 0, 0)
+			# drop shadow (offset down 3px)
+			var ds := (p - Vector2(0, 3)).length()
+			var sh: float = clamp((r + 5 - ds) / 7.0, 0.0, 1.0) * 0.35
+			out = Color(0, 0, 0, sh)
+			if d <= r:
+				var t: float = clamp((p.y + r) / (2.0 * r), 0.0, 1.0)
+				var c := top.lerp(bot, t)
+				# top gloss
+				var g: float = clamp(1.0 - (p - Vector2(0, -r * 0.55)).length() / (r * 0.75), 0.0, 1.0)
+				c = c.lerp(Color(1, 1, 1, c.a), g * 0.18)
+				# rim
+				if d > r - 3.0:
+					var rim := Color(1, 0.93, 0.75, 0.75) if kind != "dark" else Color(0.99, 0.91, 0.71, 0.4)
+					if kind == "active":
+						rim = Color(1, 0.98, 0.85, 1)
+					c = c.lerp(rim, 0.8)
+				var a: float = clamp(r - d + 0.5, 0.0, 1.0)
+				out = Color(c.r, c.g, c.b, max(c.a * a, sh * (1.0 - a)))
+				if a < 1.0:
+					out = Color(c.r, c.g, c.b, c.a * a + sh * (1.0 - a))
+			img.set_pixel(x, y, out)
+	var tex := ImageTexture.create_from_image(img)
+	_btn_tex_cache[key] = tex
+	return tex
+
 func _build_buttons() -> void:
-	var dark := Color(0.13, 0.09, 0.08, 0.78)
-	var defs := [
-		["jump", "پرش", dark, 50],
-		["interact", "تعامل", UiKit.RED, 64],
-		["car", "سوار شو", Color(0.17, 0.4, 0.27, 0.9), 56],
-		["cam", "دوربین", dark, 40],
-		["run", "دویدن", dark, 46],
-		["handbrake", "ترمزدستی", Color(0.55, 0.16, 0.13, 0.9), 56],
-		["fire", "شلیک", Color(0.62, 0.12, 0.1, 0.92), 56],
-		["aim", "نشانه", dark, 40],
-		["reload", "خشاب", dark, 36],
-		["use", "خوردن", Color(0.72, 0.5, 0.12, 0.92), 44],
-		["stow", "در کیف", dark, 34],
-	]
-	for d in defs:
+	for d in BTN_DEFS:
+		var r: int = d[3]
 		var b := TouchScreenButton.new()
-		b.texture_normal = _ring_tex(d[3], d[2], Color(0.99, 0.91, 0.71, 0.55))
-		b.texture_pressed = _ring_tex(d[3], d[2].lightened(0.2), UiKit.CREAM)
-		b.action = d[0]
+		b.texture_normal = _btn_tex(r, d[4])
+		b.texture_pressed = _btn_tex(r, d[4], true)
+		b.action = "run_toggle" if d[0] == "run" else d[0]
 		b.passby_press = false
+		var shape := CircleShape2D.new()
+		shape.radius = r + 6     # a little bigger than the art: easier to hit with a thumb
+		b.shape = shape
+		b.shape_centered = true
 		root.add_child(b)
-		var l := UiKit.lbl(d[1], 19 if d[3] > 50 else 16, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
-		l.autowrap_mode = TextServer.AUTOWRAP_OFF
-		l.size = Vector2(d[3] * 2, d[3] * 2)
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
-		l.add_theme_constant_override("outline_size", 4)
-		b.add_child(l)
-		b.set_meta("r", d[3])
+		var ic := UiIcon.new(d[2], UiKit.CREAM if d[4] != "gold" else Color("#2a1f1b"))
+		var isz: float = r * 1.25
+		ic.size = Vector2(isz, isz)
+		ic.position = Vector2(6 + r - isz / 2.0, 6 + r - isz / 2.0)
+		b.add_child(ic)
+		var cap := UiKit.lbl(d[1], 15, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
+		cap.autowrap_mode = TextServer.AUTOWRAP_OFF
+		cap.add_theme_stylebox_override("normal", UiKit.sb(Color(0.08, 0.06, 0.05, 0.72), 11, 9))
+		cap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cap.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.5))
+		cap.add_theme_constant_override("outline_size", 2)
+		b.add_child(cap)
+		b.set_meta("r", r)
+		b.set_meta("kind", d[4])
 		buttons[d[0]] = b
-		button_labels[d[0]] = l
+		button_labels[d[0]] = cap
+		button_icons[d[0]] = ic
+		button_caps[d[0]] = cap
+		# GTA-style: icon only; just the contextual buttons keep a label pill
+		cap.visible = d[0] in CAPTIONED
+		b.modulate = Color(1, 1, 1, 0.86)
+		_place_caption(d[0])
+
+func _place_caption(name: String) -> void:
+	var cap: Label = button_caps[name]
+	var r: int = buttons[name].get_meta("r")
+	cap.reset_size()
+	var w: float = max(cap.get_minimum_size().x, 40.0)
+	cap.size = Vector2(w, 26)
+	cap.position = Vector2(6 + r - w / 2.0, 6 + r * 2 - 4)
+
+## Lights a toggle button (gold) — used by RUN so the player sees sprint is on.
+func set_toggle(name: String, on: bool) -> void:
+	if toggles.get(name, false) == on or not buttons.has(name):
+		return
+	toggles[name] = on
+	var b: TouchScreenButton = buttons[name]
+	var r: int = b.get_meta("r")
+	b.texture_normal = _btn_tex(r, "active" if on else str(b.get_meta("kind")))
+	var ic: UiIcon = button_icons[name]
+	ic.color = Color("#2a1f1b") if on else UiKit.CREAM
+	ic.queue_redraw()
+
+func set_icon(name: String, icon_name: String) -> void:
+	var ic: UiIcon = button_icons.get(name)
+	if ic and ic.icon != icon_name:
+		ic.icon = icon_name
+		ic.queue_redraw()
 
 func set_button(name: String, visible_: bool, text := "") -> void:
 	var b: TouchScreenButton = buttons[name]
@@ -335,9 +450,14 @@ func set_button(name: String, visible_: bool, text := "") -> void:
 		var l: Label = button_labels[name]
 		if l.text != text:
 			l.text = text
-			var long := text.length() > 9
-			l.add_theme_font_size_override("font_size", 14 if long else (19 if int(b.get_meta("r")) > 50 else 16))
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if long else TextServer.AUTOWRAP_OFF
+			_place_caption(name)
+
+## Per-frame: bag + status icons (top-left) follow the same rules as the touch buttons.
+func set_side_buttons(on: bool) -> void:
+	var v: bool = on and not GameState.ui_blocking and not phone_panel.visible and main_menu == null and creation_panel == null and splash == null
+	for c in side_btns.values():
+		if c.visible != v:
+			c.visible = v
 
 func _layout() -> void:
 	var vs := get_viewport().get_visible_rect().size
@@ -346,45 +466,50 @@ func _layout() -> void:
 	var i := 0
 	for k in ["health", "hunger", "thirst", "energy"]:
 		var r: UiIcon = rings[k]
-		r.position = Vector2(vs.x - 72 - i * 68, 98)
-		r.size = Vector2(58, 58)
+		r.position = Vector2(vs.x - 64 - i * 58, 98)
+		r.size = Vector2(50, 50)
 		i += 1
 	top_btns["menu"].position = Vector2(14, 14)
 	top_btns["map"].position = Vector2(88, 14)
 	top_btns["phone"].position = Vector2(162, 14)
-	clock_chip.position = Vector2(236, 14)
-	clock_chip.size = Vector2(170, 66)
-	side_btns["bag"].position = Vector2(48, vs.y - 400)
-	side_btns["status"].position = Vector2(140, vs.y - 400)
+	side_btns["bag"].position = Vector2(236, 14)
+	side_btns["status"].position = Vector2(310, 14)
+	# clock sits under the profile card, left of the need rings (time lives top-right, like GTA)
+	clock_chip.position = Vector2(vs.x - 72 - 3 * 58 - 118, 98)
+	clock_chip.size = Vector2(108, 52)
 	speed_lbl.position = Vector2(vs.x / 2 - 140, vs.y - 74)
 	speed_lbl.size = Vector2(280, 50)
-	objective_panel.position = Vector2(vs.x / 2 - 280, 14)
-	objective_panel.size = Vector2(560, 0)
+	# objective sits between the clock chip and the profile card (they overlapped before v0.4)
+	var ol: float = 310.0 + 66.0 + 12.0
+	var orr: float = vs.x - 316 - 12.0
+	objective_panel.position = Vector2(ol, 14)
+	objective_panel.size = Vector2(max(300.0, orr - ol), 0)
 	tip_panel.position = Vector2(vs.x / 2 - 300, vs.y * 0.2)
 	tip_panel.size = Vector2(600, 0)
 	notif_lbl.position = Vector2(vs.x / 2 - 320, 84)
 	notif_lbl.size = Vector2(640, 40)
 	toast_box.position = Vector2(vs.x / 2 - 280, vs.y * 0.6)
 	toast_box.size = Vector2(560, 0)
+	# v0.4: GTA-SA-mobile style — everything on an arc around the right thumb,
+	# the big primary (run / fire / handbrake) in the corner, context actions above it.
 	var place := {
-		"jump": Vector2(vs.x - 120, vs.y - 120),
-		"interact": Vector2(vs.x - 270, vs.y - 110),
-		"car": Vector2(vs.x - 290, vs.y - 270),
-		"handbrake": Vector2(vs.x - 120, vs.y - 120),
-		"cam": Vector2(vs.x - 82, vs.y - 300),
-		"run": Vector2(vs.x - 180, vs.y - 380),
-		"fire": Vector2(vs.x - 150, vs.y - 240),
-		"aim": Vector2(vs.x - 300, vs.y - 420),
-		"reload": Vector2(vs.x - 400, vs.y - 300),
-		"use": Vector2(vs.x - 400, vs.y - 170),
-		"stow": Vector2(vs.x - 420, vs.y - 62),
+		"run": Vector2(vs.x - 104, vs.y - 104),
+		"handbrake": Vector2(vs.x - 104, vs.y - 104),
+		"jump": Vector2(vs.x - 236, vs.y - 74),
+		"interact": Vector2(vs.x - 236, vs.y - 214),
+		"car": Vector2(vs.x - 96, vs.y - 252),
+		"cam": Vector2(vs.x - 52, vs.y - 362),
+		"fire": Vector2(vs.x - 236, vs.y - 214),
+		"aim": Vector2(vs.x - 356, vs.y - 120),
+		"reload": Vector2(vs.x - 340, vs.y - 260),
+		"use": Vector2(vs.x - 380, vs.y - 60),
+		"stow": Vector2(vs.x - 460, vs.y - 50),
 	}
-	place["cam"] = Vector2(vs.x - 60, vs.y - 335)
 	_layout_v3(vs)
 	for k in buttons:
 		var b: TouchScreenButton = buttons[k]
 		var r: int = b.get_meta("r")
-		b.position = place[k] - Vector2(r, r)
+		b.position = place[k] - Vector2(r + 6, r + 6)
 	if phone_panel:
 		phone_panel.position = Vector2(vs.x - 450, 24)
 		phone_panel.size = Vector2(420, vs.y - 48)
@@ -397,7 +522,7 @@ func _point_on_button(p: Vector2) -> bool:
 		if not b.visible:
 			continue
 		var r: int = b.get_meta("r")
-		if p.distance_to(b.position + Vector2(r, r)) < r + 8:
+		if p.distance_to(b.position + Vector2(r + 6, r + 6)) < r + 10:
 			return true
 	for c in top_btns.values() + side_btns.values():
 		if c.visible and Rect2(c.position, c.size).has_point(p):
@@ -448,7 +573,8 @@ func refresh_status() -> void:
 	var hr := int(GameState.minutes / 60.0) % 24
 	clock_icon.icon = "sun" if hr >= 6 and hr < 19 else "moon"
 	clock_icon.queue_redraw()
-	clock_lbl.text = GameState.clock_text() + " · روز " + GameState.fa_num(GameState.day)
+	clock_lbl.text = GameState.clock_text()
+	clock_chip.tooltip_text = "روز " + GameState.fa_num(GameState.day)
 	rings["health"].set_ring(GameState.health)
 	rings["hunger"].set_ring(GameState.hunger)
 	rings["thirst"].set_ring(GameState.thirst)
@@ -458,7 +584,8 @@ func refresh_status() -> void:
 	var unread := GameState.unread_count()
 	(phone_btn.get_meta("icon") as UiIcon).set_badge(unread)
 	if GameState.in_vehicle != null:
-		speed_lbl.text = GameState.fa_num(int(GameState.in_vehicle.speed_kmh())) + " کیلومتر"
+		var fu := int(GameState.in_vehicle.get("fuel")) if GameState.in_vehicle.get("fuel") != null else 100
+		speed_lbl.text = GameState.fa_num(int(GameState.in_vehicle.speed_kmh())) + " کیلومتر   ⛽ " + GameState.fa_num(fu) + "٪"
 	else:
 		speed_lbl.text = ""
 	if minimap:
@@ -516,33 +643,68 @@ func _phone_home() -> void:
 	_clear_phone("گوشی " + ("هوشمند" if GameState.phone_model == "smart" else "ساده"))
 	phone_content.add_child(UiKit.lbl(GameState.clock_text(), 54, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true))
 	phone_content.add_child(UiKit.lbl("روز " + GameState.fa_num(GameState.day) + " · محلهٔ چنار", 20, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_CENTER))
+	# v0.4: real app icons (squircle tile + vector glyph + name), 3 per row, unread badge on Messages
 	var g := GridContainer.new()
-	g.columns = 2
+	g.columns = 3
 	g.layout_direction = Control.LAYOUT_DIRECTION_RTL
-	g.add_theme_constant_override("h_separation", 10)
-	g.add_theme_constant_override("v_separation", 10)
+	g.add_theme_constant_override("h_separation", 14)
+	g.add_theme_constant_override("v_separation", 14)
+	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	phone_content.add_child(g)
 	var apps := [
-		["پیام‌ها" + ((" (" + GameState.fa_num(GameState.unread_count()) + ")") if GameState.unread_count() > 0 else ""), _app_messages, Color(0.2, 0.55, 0.33)],
-		["اسنپ", _app_snap, Color(0.12, 0.62, 0.38)],
-		["بانک و کیف پول", _app_bank, Color(0.18, 0.32, 0.6)],
-		["نقشه", _app_map, Color(0.62, 0.38, 0.12)],
-		["دوربین", _app_camera, Color(0.25, 0.25, 0.3)],
-		["گالری", _app_gallery, Color(0.55, 0.22, 0.45)],
-		["مخاطب‌ها", _app_contacts, Color(0.15, 0.45, 0.55)],
-		["تنظیمات", _app_settings, Color(0.32, 0.28, 0.26)],
+		["پیام‌ها", _app_messages, Color("#2E9D5B"), "chat", GameState.unread_count()],
+		["اسنپ", _app_snap, Color("#13B26B"), "car", 0],
+		["کار", _app_jobs, Color("#B7791F"), "job", 0],
+		["بانک", _app_bank, Color("#2F5FB3"), "cash", 0],
+		["نقشه", _app_map, Color("#D07B22"), "map", 0],
+		["دوربین", _app_camera, Color("#3A3A44"), "camera", 0],
+		["گالری", _app_gallery, Color("#A8367F"), "star", 0],
+		["مخاطب‌ها", _app_contacts, Color("#1F7F92"), "person", 0],
+		["تنظیمات", _app_settings, Color("#5B524D"), "gear", 0],
 	]
 	for a in apps:
-		var b := UiKit.btn(a[0], a[1], 22)
-		b.custom_minimum_size = Vector2(176, 104)
-		b.add_theme_stylebox_override("normal", UiKit.sb(a[2], 26))
-		b.add_theme_stylebox_override("hover", UiKit.sb(a[2].lightened(0.1), 26))
-		g.add_child(b)
+		var cell := UiKit.vcol(4)
+		cell.custom_minimum_size = Vector2(110, 0)
+		g.add_child(cell)
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(84, 84)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var top_c: Color = a[2]
+		b.add_theme_stylebox_override("normal", UiKit.grad_sb(top_c.lightened(0.12), top_c.darkened(0.18), 24, 0))
+		b.add_theme_stylebox_override("hover", UiKit.grad_sb(top_c.lightened(0.2), top_c.darkened(0.1), 24, 0))
+		b.add_theme_stylebox_override("pressed", UiKit.sb(top_c.darkened(0.25), 24, 0))
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		b.pressed.connect(a[1])
+		var ic := UiIcon.new(a[3], Color.WHITE)
+		ic.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ic.badge = int(a[4])
+		b.add_child(ic)
+		cell.add_child(b)
+		cell.add_child(UiKit.lbl(a[0], 17, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true))
+
+## Empty-state block used by phone apps: big tinted icon, title, hint, optional action.
+func _empty_state(icon: String, col: Color, title: String, hint: String, action := "", cb = null) -> Control:
+	var v := UiKit.vcol(10)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.custom_minimum_size = Vector2(0, 300)
+	var ic := UiIcon.new(icon, Color.WHITE)
+	ic.bg = col
+	ic.bg_radius = 36
+	ic.custom_minimum_size = Vector2(96, 96)
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(ic)
+	v.add_child(UiKit.lbl(title, 24, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true))
+	v.add_child(UiKit.lbl(hint, 18, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_CENTER))
+	if action != "" and cb != null:
+		var b := UiKit.btn(action, cb, 21, "gold")
+		b.custom_minimum_size = Vector2(0, 58)
+		v.add_child(b)
+	return v
 
 func _app_messages() -> void:
 	_clear_phone("پیام‌ها")
 	if GameState.messages.is_empty():
-		phone_content.add_child(UiKit.lbl("پیامی نداری.", 22))
+		phone_content.add_child(_empty_state("chat", Color("#3FA66B"), "پیامی نداری", "پیام‌های دوستان و کارفرماها اینجا می‌آید."))
 	for m in GameState.messages:
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", UiKit.sb(Color(0.2, 0.15, 0.13, 1), 20, 14))
@@ -560,7 +722,13 @@ func _app_messages() -> void:
 func _app_snap() -> void:
 	_clear_phone("اسنپ — راننده")
 	if not GameState.has_license:
-		phone_content.add_child(UiKit.lbl("برای کار با اسنپ اول باید گواهینامه رانندگی بگیری.\nبرو آموزشگاه رانندگی ایمان (شمال خیابان اصلی).", 22))
+		phone_content.add_child(_empty_state("car", Color("#2FB36B"), "اول گواهینامه بگیر",
+			"برای کار با اسنپ گواهینامهٔ پایه ۳ لازم است. آموزشگاه ایمان شمال خیابان ولیعصر است.",
+			"مسیریابی به آموزشگاه", func():
+				if main:
+					main.set_target(main.map_markers["school"])
+				toggle_phone()
+				show_toast("مسیر آموزشگاه روی نقشه سبز شد")))
 		return
 	var online: bool = main.snap_online if main else false
 	phone_content.add_child(UiKit.lbl("وضعیت: " + ("آنلاین — منتظر مسافر" if online else "آفلاین"), 24, UiKit.GREEN if online else UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_RIGHT, true))
@@ -570,17 +738,59 @@ func _app_snap() -> void:
 	phone_content.add_child(UiKit.lbl("سفرها: " + GameState.fa_num(GameState.snap_rides) + "   درآمد: " + GameState.fa_money(GameState.snap_earned), 20))
 	phone_content.add_child(UiKit.lbl("راهنما: سوار یک ماشین شو، آنلاین شو، برو سراغ مسافر (ستون سبز)، کنارش توقف کن تا سوار شود، بعد ببرش به مقصد (ستون زرد).", 18, UiKit.CREAM_DIM))
 
+## v0.8 jobs board: courier, shifts, and a pointer to Snapp (taxi).
+func _app_jobs() -> void:
+	_clear_phone("کار و درآمد")
+	if main == null:
+		return
+	if main.jobs.active():
+		phone_content.add_child(UiKit.lbl("کار فعلی: " + main.jobs.status_text(), 22, UiKit.GOLD))
+		phone_content.add_child(UiKit.btn("لغو کار فعلی", func(): main.jobs.cancel(); _app_jobs(), 20, "red"))
+	phone_content.add_child(UiKit.lbl("کارهای انجام‌شده: " + GameState.fa_num(GameState.jobs_done), 18, UiKit.CREAM_DIM))
+	var rows := [
+		["پیک غذا", "سفارش را از یک رستوران بگیر و سر وقت به مشتری برسان (پیاده، موتور یا ماشین). زود برسی انعام هم می‌گیری.", func(): main.jobs.start_courier(); toggle_phone()],
+		["شاگرد نانوایی", "۲ ساعت کار، ۷۰ هزار تومان + یک نان سنگک.", func(): main.jobs.start_shift("bakery"); toggle_phone()],
+		["فروشندهٔ سوپرمارکت", "۳ ساعت کار، ۹۵ هزار تومان.", func(): main.jobs.start_shift("super"); toggle_phone()],
+		["رانندهٔ اسنپ", "با ماشین مسافر جابه‌جا کن (گواهینامه لازم است).", _app_snap],
+	]
+	for r in rows:
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", UiKit.sb(Color(1, 1, 1, 0.06), 18, 14, Color(1, 1, 1, 0.12), 1))
+		phone_content.add_child(card)
+		var v := UiKit.vcol(6)
+		card.add_child(v)
+		v.add_child(UiKit.lbl(r[0], 24, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+		v.add_child(UiKit.lbl(r[1], 17, UiKit.CREAM_DIM))
+		var b := UiKit.btn("شروع", r[2], 20, "gold")
+		b.custom_minimum_size = Vector2(0, 50)
+		v.add_child(b)
+
 func _app_bank() -> void:
 	_clear_phone("بانک ملی · کیف پول")
-	phone_content.add_child(UiKit.lbl("موجودی کارت", 20, UiKit.CREAM_DIM))
-	phone_content.add_child(UiKit.lbl(GameState.fa_money(GameState.money), 36, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true))
-	phone_content.add_child(UiKit.lbl("پول نقد در کیف: " + GameState.fa_money(GameState.cash), 22, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
-	phone_content.add_child(UiKit.lbl("پول نقد را از عابربانک بگیر؛ دکه‌ها و فروشندهٔ کوچه فقط نقد می‌گیرند.", 17, UiKit.CREAM_DIM))
-	phone_content.add_child(UiKit.lbl("درآمد از اسنپ: " + GameState.fa_money(GameState.snap_earned), 20))
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UiKit.grad_sb(Color("#2346A8"), Color("#122663"), 24, 18))
+	phone_content.add_child(card)
+	var cv := UiKit.vcol(2)
+	card.add_child(cv)
+	cv.add_child(UiKit.lbl("موجودی کارت", 18, Color(0.85, 0.9, 1.0)))
+	var amt := UiKit.lbl(GameState.fa_money(GameState.money), 34, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true)
+	amt.autowrap_mode = TextServer.AUTOWRAP_OFF
+	cv.add_child(amt)
+	var pan := UiKit.lbl("۶۰۳۷ ۹۹۷۱ •••• ۱۳۹۲", 18, Color(0.85, 0.9, 1.0), HORIZONTAL_ALIGNMENT_LEFT)
+	pan.text_direction = Control.TEXT_DIRECTION_LTR   # card numbers read left-to-right even in Persian
+	cv.add_child(pan)
+	phone_content.add_child(_row("نقد در کیف", GameState.fa_money(GameState.cash)))
+	phone_content.add_child(_row("درآمد اسنپ", GameState.fa_money(GameState.snap_earned)))
+	phone_content.add_child(UiKit.lbl("دکه‌ها و فروشندهٔ کوچه فقط نقد می‌گیرند؛ نقد را از عابربانک بگیر.", 16, UiKit.CREAM_DIM))
 	phone_content.add_child(UiKit.lbl("تراکنش‌ها", 20, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
-	if main:
+	if main == null or main.transactions.is_empty():
+		phone_content.add_child(UiKit.lbl("هنوز تراکنشی نداری.", 17, UiKit.CREAM_DIM))
+	elif main:
 		for t in main.transactions.slice(0, 12):
-			phone_content.add_child(UiKit.lbl(t, 18, UiKit.CREAM_DIM))
+			var tp := PanelContainer.new()
+			tp.add_theme_stylebox_override("panel", UiKit.sb(Color(0.2, 0.15, 0.13, 0.9), 14, 10))
+			tp.add_child(UiKit.lbl(t, 17, UiKit.CREAM))
+			phone_content.add_child(tp)
 
 func _app_map() -> void:
 	_clear_phone("نقشه محله")
@@ -595,11 +805,95 @@ func _app_settings() -> void:
 	_settings_into(phone_content)
 
 func _settings_into(box: VBoxContainer) -> void:
-	box.add_child(UiKit.btn("ذخیره بازی", func(): main.save_now(), 22))
-	box.add_child(UiKit.btn("تغییر دوربین (اول‌شخص/سوم‌شخص)", func(): main.player.toggle_camera(), 20))
-	box.add_child(UiKit.btn("گرافیک بالا/پایین (برای گوشی‌های ضعیف)", func(): main.toggle_gfx(), 20))
-	box.add_child(UiKit.btn("آنلاین (آزمایشی)", open_online, 20, "gold"))
-	box.add_child(UiKit.btn("بازی جدید (پاک کردن ذخیره)", func(): main.new_game_confirm(), 20))
+	box.add_child(_menu_row("star", Color("#3FA66B"), "ذخیره بازی", "پیشرفتت روی گوشی ذخیره می‌شود", func(): main.save_now()))
+	box.add_child(_menu_row("camera", Color("#5B6EE1"), "دوربین", "اول‌شخص یا سوم‌شخص", func(): main.player.toggle_camera()))
+	box.add_child(_menu_row("gear", Color("#6B7280"), "کیفیت گرافیک", "بالا یا پایین، برای گوشی‌های ضعیف", func(): main.toggle_gfx()))
+	box.add_child(_menu_row("chat", Color("#E9A93A"), "آنلاین (آزمایشی)", "با دوستانت در یک شهر بازی کن", open_online))
+	box.add_child(_menu_row("dice", Color("#8E5BD6"), "مادها", "افزونه‌های ساخت بازیکن‌ها — " + ModLoader.summary(), open_mods))
+	box.add_child(_menu_row("close", Color("#D9483B"), "بازی جدید", "ذخیرهٔ فعلی پاک می‌شود", func(): main.new_game_confirm()))
+
+## A tappable settings/menu row: coloured icon tile, title + hint, chevron (RTL).
+# ------------------------------------------------------------ v0.6 mods
+const MODDING_DOC := "https://github.com/benyaminheydari1392iran-netizen/Tehran.bimarz/blob/main/docs/MODDING.md"
+var _mod_url: LineEdit
+
+func open_mods() -> void:
+	var body := _open_sheet("مادها", "menu")
+	body.add_child(UiKit.lbl("ماد یعنی افزونه‌ای که بازیکن‌ها می‌سازند: کالا و مغازه، سؤال درسی، ساختمان و مدل، یا اسکریپت کامل. تغییرِ فعال/غیرفعال بعد از اجرای دوبارهٔ بازی اعمال می‌شود.", 19, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+	if ModLoader.mods.is_empty():
+		body.add_child(UiKit.lbl("هنوز ماد نصب نیست.", 22, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+	for m in ModLoader.mods:
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", UiKit.sb(Color(0.2, 0.15, 0.13, 0.92), 18, 14, UiKit.LINE, 1))
+		body.add_child(card)
+		var v := UiKit.vcol(6)
+		card.add_child(v)
+		var title := str(m.name) + ("  v" + str(m.version) if str(m.get("version", "")) != "" else "")
+		v.add_child(UiKit.lbl(title, 23, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true))
+		var meta := ("سازنده: " + str(m.author) + " · " if str(m.get("author", "")) != "" else "") + ("همراه بازی" if m.builtin else "نصب‌شده")
+		v.add_child(UiKit.lbl(meta, 17, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+		if str(m.get("description", "")) != "":
+			v.add_child(UiKit.lbl(str(m.description), 18, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+		for e in m.errors:
+			v.add_child(UiKit.lbl("⚠ " + str(e), 17, UiKit.RED, HORIZONTAL_ALIGNMENT_RIGHT, true))
+		var id := str(m.id)
+		var on: bool = m.enabled
+		var b := UiKit.btn("فعال ✓" if on else "غیرفعال", func():
+			ModLoader.set_enabled(id, not on)
+			show_toast("بعد از اجرای دوبارهٔ بازی اعمال می‌شود.")
+			open_mods(), 20, "chip_on" if on else "chip")
+		b.custom_minimum_size = Vector2(160, 52)
+		v.add_child(b)
+	body.add_child(UiKit.lbl("نصب ماد از لینک (فایل zip):", 21, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+	_mod_url = LineEdit.new()
+	_mod_url.placeholder_text = "https://…/my_mod.zip"
+	_mod_url.text_direction = Control.TEXT_DIRECTION_LTR
+	_mod_url.custom_minimum_size = Vector2(0, 60)
+	body.add_child(_mod_url)
+	body.add_child(UiKit.btn("دانلود و نصب", func(): main.install_mod_url(_mod_url.text.strip_edges()), 22, "red"))
+	body.add_child(UiKit.btn("راهنمای ساخت ماد", func(): OS.shell_open(MODDING_DOC), 20, "outline"))
+	if not OS.has_feature("mobile"):
+		body.add_child(UiKit.btn("باز کردن پوشهٔ مادها", func(): OS.shell_open(ProjectSettings.globalize_path(ModLoader.USER_DIR)), 20, "outline"))
+
+func _menu_row(icon: String, col: Color, title: String, hint: String, cb: Callable) -> Control:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(0, 76)
+	b.add_theme_stylebox_override("normal", UiKit.sb(Color(0.2, 0.15, 0.13, 0.92), 22, 12, UiKit.LINE, 1))
+	b.add_theme_stylebox_override("hover", UiKit.sb(Color(0.26, 0.2, 0.17, 0.95), 22, 12, UiKit.LINE, 1))
+	b.add_theme_stylebox_override("pressed", UiKit.sb(col.darkened(0.3), 22, 12, col, 1))
+	b.pressed.connect(cb)
+	var h := UiKit.hrow(14)
+	h.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.offset_left = 14
+	h.offset_right = -14
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	var ic := UiIcon.new(icon, Color.WHITE)
+	ic.bg = col
+	ic.bg_radius = 14
+	ic.custom_minimum_size = Vector2(52, 52)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(ic)
+	var v := UiKit.vcol(0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	var t := UiKit.lbl(title, 21, UiKit.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true)
+	t.autowrap_mode = TextServer.AUTOWRAP_OFF
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(t)
+	var hl := UiKit.lbl(hint, 16, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_LEFT)
+	hl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(hl)
+	var chev := UiKit.lbl("‹", 30, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_CENTER, true)
+	chev.autowrap_mode = TextServer.AUTOWRAP_OFF
+	chev.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(chev)
+	return b
 
 func _net_status(t: String) -> void:
 	show_toast(t)
@@ -682,10 +976,10 @@ func _row(label: String, value: String, hot := false, cb = null) -> Control:
 	var h := UiKit.hrow(10)
 	h.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	p.add_child(h)
-	var a := UiKit.lbl(label, 22, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true)
+	var a := UiKit.lbl(label, 21, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_LEFT, false)
 	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(a)
-	var b := UiKit.lbl(value, 22, UiKit.CREAM, HORIZONTAL_ALIGNMENT_LEFT, true)
+	var b := UiKit.lbl(value, 22, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(b)
 	if cb != null:
@@ -716,16 +1010,19 @@ func open_status(tab := "info") -> void:
 	for c in [("گواهینامه دارد" if GameState.has_license else "بدون گواهینامه"), ("گوشی هوشمند" if GameState.phone_model == "smart" else "گوشی ساده")]:
 		var pc := PanelContainer.new()
 		pc.add_theme_stylebox_override("panel", UiKit.sb(Color(1, 1, 1, 0.16), 20, 12))
-		pc.add_child(UiKit.lbl(c, 17, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true))
+		var cl := UiKit.lbl(c, 17, UiKit.CREAM, HORIZONTAL_ALIGNMENT_CENTER, true)
+		cl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		pc.add_child(cl)
 		chips.add_child(pc)
 	match tab:
 		"info":
-			body.add_child(_row("پول نقد", GameState.fa_money(GameState.money)))
+			body.add_child(_row("موجودی کارت", GameState.fa_money(GameState.money)))
+			body.add_child(_row("پول نقد", GameState.fa_money(GameState.cash)))
 			var job := "راننده اسنپ" if GameState.has_license else "بیکار"
 			body.add_child(_row("شغل", job + " — انتخاب شغل", true, func(): open_jobs()))
 			body.add_child(_row("سفرهای اسنپ", GameState.fa_num(GameState.snap_rides)))
 			body.add_child(_row("روز زندگی", GameState.fa_num(GameState.day)))
-			body.add_child(_row("محل خواب امشب", "مسافرخانه" if GameState.hostel_paid_day == (main._night_id() if main else -9) else "نیمکت ایستگاه"))
+			body.add_child(_row("محل خواب امشب", "مسافرخانه" if GameState.has_room(main._night_id() if main else -9) else "نیمکت ایستگاه"))
 			body.add_child(_row("محل زندگی", "محلهٔ چنار، تهران"))
 		"skills":
 			body.add_child(_row("آیین‌نامه رانندگی", "قبول" if GameState.theory_passed else "هنوز نه"))
@@ -796,10 +1093,41 @@ func _open_closet() -> void:
 
 func open_bag() -> void:
 	var body := _open_sheet("کیف", "bag")
-	body.add_child(_row("کارت بانکی", GameState.fa_money(GameState.money)))
-	body.add_child(_row("پول نقد", GameState.fa_money(GameState.cash)))
-	body.add_child(_row("گوشی", "هوشمند (نقشه کوچک فعال)" if GameState.phone_model == "smart" else "ساده"))
-	body.add_child(_row("گواهینامه رانندگی", "دارد" if GameState.has_license else "ندارد"))
+	# v0.4: four stat cards (icon tile + label + value) instead of plain text rows
+	var vs := get_viewport().get_visible_rect().size
+	var cw: float = (min(880.0, vs.x - 60) - 44.0 - 28.0 - 16.0 - 12.0) / 2.0
+	var sg := GridContainer.new()
+	sg.columns = 2
+	sg.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	sg.add_theme_constant_override("h_separation", 12)
+	sg.add_theme_constant_override("v_separation", 12)
+	body.add_child(sg)
+	var stats := [["cash", Color("#2F5FB3"), "کارت بانکی", GameState.fa_money(GameState.money)],
+		["cash", Color("#2E9D5B"), "پول نقد", GameState.fa_money(GameState.cash)],
+		["phone", Color("#5B6EE1"), "گوشی", "هوشمند" if GameState.phone_model == "smart" else "ساده"],
+		["car", Color("#D07B22"), "گواهینامه", "دارد" if GameState.has_license else "ندارد"]]
+	for st in stats:
+		var c := PanelContainer.new()
+		c.add_theme_stylebox_override("panel", UiKit.sb(Color(0.21, 0.16, 0.135, 0.97), 20, 12, UiKit.LINE, 1))
+		c.custom_minimum_size = Vector2(cw, 78)
+		sg.add_child(c)
+		var hr := UiKit.hrow(10)
+		hr.layout_direction = Control.LAYOUT_DIRECTION_RTL
+		c.add_child(hr)
+		var t := UiIcon.new(st[0], Color.WHITE)
+		t.bg = st[1]
+		t.bg_radius = 14
+		t.custom_minimum_size = Vector2(52, 52)
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hr.add_child(t)
+		var vc := UiKit.vcol(0)
+		hr.add_child(vc)
+		var l1 := UiKit.lbl(st[2], 16, UiKit.CREAM_DIM)
+		l1.custom_minimum_size = Vector2(cw - 100, 0)
+		vc.add_child(l1)
+		var l2 := UiKit.lbl(st[3], 21, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true)
+		l2.custom_minimum_size = Vector2(cw - 100, 0)
+		vc.add_child(l2)
 	body.add_child(UiKit.lbl("وسایل توی کیف", 22, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
 	_bag_items_into(body)
 	body.add_child(UiKit.lbl("لباس‌هایی که داری", 22, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
@@ -815,17 +1143,72 @@ func open_map() -> void:
 	var body := _open_sheet("نقشهٔ محلهٔ چنار", "map")
 	var mv := MapView.new()
 	mv.main = main
-	mv.custom_minimum_size = Vector2(0, get_viewport().get_visible_rect().size.y - 230)
+	mv.custom_minimum_size = Vector2(0, get_viewport().get_visible_rect().size.y - 300)
 	mv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(mv)
-	body.add_child(UiKit.lbl("زرد: تو  |  آبی: مغازه‌ها  |  سبز: هدف", 18, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_CENTER))
+	# tap a place to route there (green ring on the map + target beam in the world)
+	body.add_child(UiKit.lbl("مسیریابی: روی یک مکان بزن", 18, UiKit.CREAM_DIM))
+	var fl := HFlowContainer.new()
+	fl.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	fl.add_theme_constant_override("h_separation", 8)
+	fl.add_theme_constant_override("v_separation", 8)
+	body.add_child(fl)
+	for k in main.map_markers:
+		var d: Array = MapView.MARK.get(k, [k, "star", UiKit.LINE])
+		var chipb := Button.new()
+		chipb.text = "  " + d[0]
+		chipb.add_theme_font_override("font", Mat.font_bold)
+		chipb.add_theme_font_size_override("font_size", 18)
+		chipb.add_theme_stylebox_override("normal", UiKit.sb((d[2] as Color).darkened(0.35), 24, 14, (d[2] as Color), 1))
+		chipb.add_theme_stylebox_override("hover", UiKit.sb((d[2] as Color).darkened(0.2), 24, 14, (d[2] as Color), 1))
+		chipb.add_theme_stylebox_override("pressed", UiKit.sb((d[2] as Color), 24, 14))
+		chipb.custom_minimum_size = Vector2(0, 50)
+		var key: String = k
+		chipb.pressed.connect(func():
+			main.set_target(main.map_markers[key])
+			close_menu()
+			show_toast("مسیر " + d[0] + " روی نقشه سبز شد"))
+		fl.add_child(chipb)
+	# v0.8: route to the nearest shop of a kind (the dots on the map)
+	body.add_child(UiKit.lbl("نزدیک‌ترین مغازه", 18, UiKit.CREAM_DIM))
+	var fl2 := HFlowContainer.new()
+	fl2.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	fl2.add_theme_constant_override("h_separation", 8)
+	fl2.add_theme_constant_override("v_separation", 8)
+	body.add_child(fl2)
+	var have := {}
+	for sh in main.city.small_shops:
+		have[str(sh.cat)] = true
+	for ck in MapView.CAT_MARK:
+		if not have.has(ck):
+			continue
+		var cm: Array = MapView.CAT_MARK[ck]
+		var cb := Button.new()
+		cb.text = "● " + cm[0]
+		cb.add_theme_font_override("font", Mat.font_bold)
+		cb.add_theme_font_size_override("font_size", 16)
+		cb.add_theme_color_override("font_color", Color(1, 0.96, 0.88))
+		cb.add_theme_stylebox_override("normal", UiKit.sb((cm[1] as Color).darkened(0.45), 20, 12, (cm[1] as Color), 1))
+		cb.add_theme_stylebox_override("hover", UiKit.sb((cm[1] as Color).darkened(0.25), 20, 12, (cm[1] as Color), 1))
+		cb.add_theme_stylebox_override("pressed", UiKit.sb((cm[1] as Color), 20, 12))
+		cb.custom_minimum_size = Vector2(0, 44)
+		var ckey: String = ck
+		var cname: String = cm[0]
+		cb.pressed.connect(func():
+			var tp = main.nearest_shop(ckey)
+			if tp == null:
+				return
+			main.set_target(tp)
+			close_menu()
+			show_toast("مسیر نزدیک‌ترین " + cname + " روی نقشه سبز شد"))
+		fl2.add_child(cb)
 
 func open_game_menu() -> void:
 	if GameState.ui_blocking and menu_panel == null:
 		return
 	var body := _open_sheet("منو", "menu")
 	_settings_into(body)
-	body.add_child(UiKit.btn("کنسول توسعه‌دهنده (رمز)", _console_pin, 20, "outline"))
+	body.add_child(_menu_row("dice", Color("#3a2f2a"), "کنسول توسعه‌دهنده", "نیاز به رمز دارد", _console_pin))
 
 var _pin_edit: LineEdit
 func _console_pin() -> void:
@@ -873,33 +1256,110 @@ func _console() -> void:
 		g.add_child(b)
 
 # ------------------------------------------------------------ generic menu (shops)
+## v0.4 shop sheet: wallet chip, shopkeeper line in a speech bubble, products as a 2-column grid of
+## cards (icon tile, name, short description, gold price pill, big buy button), RTL throughout.
+static func item_icon(id: String) -> Array:
+	var food := ["bread", "cheese", "beans", "puff", "chips", "apple", "falafel", "koobideh", "joojeh", "ghormeh"]
+	var drink := ["water", "milk", "juice", "doogh", "chai", "tea"]
+	if id in food: return ["bread" if id in ["bread", "cheese", "beans", "puff", "chips", "apple"] else "eat", Color("#D98B2B")]
+	if id in drink: return ["drop", Color("#3B8FD9")]
+	if id in ["heal", "medkit", "painkiller"]: return ["plus", Color("#DC4A3E")]
+	if id in ["smart", "sim", "sim_big"]: return ["phone" if id == "smart" else "chat", Color("#5B6EE1")]
+	if id in ["bed", "week"]: return ["bed", Color("#8A5A3C")]
+	if id.begins_with("ammo"): return ["reload", Color("#6B6B6B")]
+	if Items.def(id).get("kind", "") == "weapon": return ["aim", Color("#4A4A4A")]
+	if id.begins_with("s_") or id.begins_with("p_"): return ["shirt", Color("#3FA66B")]
+	return ["bag", Color("#E9A93A")]
+
 func open_menu(title: String, subtitle: String, items: Array, on_buy: Callable) -> void:
-	var body := _open_sheet(title, "bag")
+	var body := _open_sheet(title, "cart")
+	var vs := get_viewport().get_visible_rect().size
+	var sheet_w: float = min(880.0, vs.x - 60) - 44.0 - 28.0 - 16.0     # panel padding + margins + scrollbar
+	var two_cols: bool = sheet_w > 700.0
+	var card_w: float = (sheet_w - 12.0) / 2.0 if two_cols else sheet_w
+	var top := UiKit.hrow(10)
+	top.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	body.add_child(top)
 	if subtitle != "":
-		body.add_child(UiKit.lbl(subtitle, 20, UiKit.CREAM_DIM))
-	body.add_child(UiKit.lbl("موجودی: " + GameState.fa_money(GameState.money), 20, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true))
+		var bub := PanelContainer.new()
+		bub.add_theme_stylebox_override("panel", UiKit.sb(Color(0.24, 0.18, 0.15, 1), 18, 14, UiKit.LINE, 1))
+		bub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var sl := UiKit.lbl(subtitle, 19, UiKit.CREAM_DIM)
+		sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sl.custom_minimum_size = Vector2(sheet_w - 300.0, 0)
+		bub.add_child(sl)
+		top.add_child(bub)
+	else:
+		var sp := Control.new()
+		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(sp)
+	var wal := PanelContainer.new()
+	wal.add_theme_stylebox_override("panel", UiKit.sb(Color(0.1, 0.075, 0.065, 1), 22, 14, UiKit.GOLD.darkened(0.3), 2))
+	var wr := UiKit.hrow(6)
+	wr.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	var wic := UiIcon.new("cash", UiKit.GOLD)
+	wic.custom_minimum_size = Vector2(30, 30)
+	wr.add_child(wic)
+	var cash_only: bool = items.size() > 0 and str(items[0].get("button", "")) == "خرید نقدی"
+	var wl := UiKit.lbl(GameState.fa_money(GameState.cash if cash_only else GameState.money), 20, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true)
+	wl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	wr.add_child(wl)
+	wal.add_child(wr)
+	wal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top.add_child(wal)
+	var grid := GridContainer.new()
+	grid.columns = 2 if two_cols else 1
+	grid.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(grid)
 	for it in items:
 		var p := PanelContainer.new()
-		p.add_theme_stylebox_override("panel", UiKit.sb(Color(0.2, 0.15, 0.13, 0.95), 22, 16, UiKit.LINE, 1))
-		body.add_child(p)
+		p.add_theme_stylebox_override("panel", UiKit.sb(Color(0.21, 0.16, 0.135, 0.97), 22, 14, UiKit.LINE, 1))
+		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		p.custom_minimum_size = Vector2(card_w, 118)     # explicit width: autowrap labels need it
+		grid.add_child(p)
 		var row := UiKit.hrow(12)
 		row.layout_direction = Control.LAYOUT_DIRECTION_RTL
 		p.add_child(row)
+		var ii := item_icon(str(it.get("id", "")))
+		var tile := UiIcon.new(ii[0], Color.WHITE)
+		tile.bg = (ii[1] as Color)
+		tile.bg_radius = 18
+		tile.custom_minimum_size = Vector2(72, 72)
+		tile.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if it.has("color"):
-			var sw := ColorRect.new()
-			sw.color = Color.html(it.color)
-			sw.custom_minimum_size = Vector2(36, 36)
-			sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			row.add_child(sw)
-		var nm := UiKit.lbl(it.name + ("\n" + it.desc if it.has("desc") else ""), 22, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true)
-		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(nm)
-		var price := UiKit.lbl(GameState.fa_money(it.price) if it.price > 0 else "", 20, UiKit.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
-		price.custom_minimum_size = Vector2(170, 0)
-		row.add_child(price)
-		var b := UiKit.btn(it.get("button", "خرید"), func(): on_buy.call(it), 22, "red")
-		b.custom_minimum_size = Vector2(120, 54)
-		row.add_child(b)
+			tile.bg = Color.html(it.color)
+		row.add_child(tile)
+		var col := UiKit.vcol(4)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(col)
+		var txt_w: float = card_w - 72.0 - 12.0 - 28.0
+		var nl := UiKit.lbl(it.name, 21, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true)
+		nl.custom_minimum_size = Vector2(txt_w, 0)
+		col.add_child(nl)
+		if it.has("desc"):
+			var dl := UiKit.lbl(it.desc, 16, UiKit.CREAM_DIM)
+			dl.custom_minimum_size = Vector2(txt_w, 0)
+			col.add_child(dl)
+		var brow := UiKit.hrow(8)
+		brow.layout_direction = Control.LAYOUT_DIRECTION_RTL
+		col.add_child(brow)
+		if int(it.price) > 0:
+			var pp := PanelContainer.new()
+			pp.add_theme_stylebox_override("panel", UiKit.sb(Color(0.95, 0.72, 0.25, 0.16), 14, 10, UiKit.GOLD.darkened(0.2), 1))
+			var pl := UiKit.lbl(GameState.fa_money(int(it.price)), 17, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true)
+			pl.autowrap_mode = TextServer.AUTOWRAP_OFF
+			pp.add_child(pl)
+			pp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			brow.add_child(pp)
+		var spc := Control.new()
+		spc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		brow.add_child(spc)
+		var b := UiKit.btn(it.get("button", "خرید"), func(): on_buy.call(it), 19, "red")
+		b.custom_minimum_size = Vector2(104, 50)
+		brow.add_child(b)
 
 func close_menu() -> void:
 	if menu_panel:
@@ -908,7 +1368,7 @@ func close_menu() -> void:
 	GameState.ui_blocking = quiz_panel != null or creation_panel != null or main_menu != null
 
 # ------------------------------------------------------------ quiz
-func open_quiz(q: Dictionary, idx: int, total: int, on_answer: Callable) -> void:
+func open_quiz(q: Dictionary, idx: int, total: int, on_answer: Callable, title := "آزمون آیین‌نامه") -> void:
 	close_quiz()
 	GameState.ui_blocking = true
 	quiz_panel = PanelContainer.new()
@@ -918,7 +1378,7 @@ func open_quiz(q: Dictionary, idx: int, total: int, on_answer: Callable) -> void
 	quiz_panel.size = Vector2(780, 0)
 	var v := UiKit.vcol(12)
 	quiz_panel.add_child(v)
-	v.add_child(UiKit.lbl("آزمون آیین‌نامه — سؤال " + GameState.fa_num(idx + 1) + " از " + GameState.fa_num(total), 22, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true))
+	v.add_child(UiKit.lbl(title + " — سؤال " + GameState.fa_num(idx + 1) + " از " + GameState.fa_num(total), 22, UiKit.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true))
 	v.add_child(UiKit.lbl(q.q, 28, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
 	for i in q.a.size():
 		var b := UiKit.btn(q.a[i], func(): on_answer.call(i), 24)
@@ -932,7 +1392,7 @@ func close_quiz() -> void:
 	GameState.ui_blocking = menu_panel != null or creation_panel != null or main_menu != null
 
 # ------------------------------------------------------------ dialogs
-func confirm(text: String, yes_text: String, on_yes: Callable, no_text := "نه") -> void:
+func confirm(text: String, yes_text: String, on_yes: Callable, no_text := "نه", on_no := Callable()) -> void:
 	close_menu()
 	GameState.ui_blocking = true
 	var holder := Control.new()
@@ -959,7 +1419,7 @@ func confirm(text: String, yes_text: String, on_yes: Callable, no_text := "نه"
 	by.custom_minimum_size = Vector2(220, 64)
 	h.add_child(by)
 	if no_text != "":
-		var bn := UiKit.btn(no_text, close_menu, 26, "outline")
+		var bn := UiKit.btn(no_text, func(): close_menu(); if on_no.is_valid(): on_no.call(), 26, "outline")
 		bn.custom_minimum_size = Vector2(160, 64)
 		h.add_child(bn)
 
@@ -1115,6 +1575,8 @@ func open_creation(on_change: Callable, on_done: Callable) -> void:
 		var nm := d.player_name.strip_edges()
 		GameState.player_name = nm if nm != "" else "مسافر"
 		GameState.hometown = d.hometown
+		GameState.age = d.age
+		GameState.grade = School.grade_for_age(d.age) if d.age <= 18 else 0
 		GameState.appearance = look
 		for id in d.items_in(look):
 			GameState.own(id)
@@ -1283,7 +1745,7 @@ func _bag_items_into(body: VBoxContainer) -> void:
 		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(nm)
 		if Items.is_consumable(id):
-			var e := UiKit.btn("نوشیدن" if d.get("kind", "") == "drink" else "خوردن", func():
+			var e := UiKit.btn({"drink": "نوشیدن", "med": "مصرف"}.get(d.get("kind", ""), "خوردن"), func():
 				close_menu()
 				main.consume_item(id)
 				main._play_eat_anim(), 19, "gold")
@@ -1467,7 +1929,7 @@ func _app_gallery() -> void:
 	files.sort()
 	files.reverse()
 	if files.is_empty():
-		phone_content.add_child(UiKit.lbl("هنوز عکسی نگرفته‌ای. از اپ «دوربین» عکس بگیر.", 20))
+		phone_content.add_child(_empty_state("camera", Color("#5B6EE1"), "گالری خالیه", "با اپ دوربین از شهر عکس بگیر.", "باز کردن دوربین", func(): _app_camera()))
 		return
 	var g := GridContainer.new()
 	g.columns = 2
@@ -1496,11 +1958,12 @@ const CONTACTS := [
 func _app_contacts() -> void:
 	_clear_phone("مخاطب‌ها")
 	phone_content.add_child(UiKit.lbl("بازی هنوز آفلاین است؛ مخاطب‌ها پاسخ خودکار می‌دهند.", 17, UiKit.CREAM_DIM))
+	var cols := [Color("#E9A93A"), Color("#D9483B"), Color("#2FB36B"), Color("#5B6EE1"), Color("#6B7280")]
+	var hints := ["دوست", "خانواده", "پشتیبانی", "آموزشگاه رانندگی", "تعمیرگاه"]
 	for i in CONTACTS.size():
 		var c: Array = CONTACTS[i]
-		var b := UiKit.btn(c[0], func(): _app_chat(i), 22)
-		b.custom_minimum_size = Vector2(0, 60)
-		phone_content.add_child(b)
+		var idx := i
+		phone_content.add_child(_menu_row("person", cols[i % cols.size()], c[0], hints[i % hints.size()], func(): _app_chat(idx)))
 
 func _app_chat(i: int) -> void:
 	var c: Array = CONTACTS[i]
@@ -1515,7 +1978,7 @@ func _app_chat(i: int) -> void:
 			p.add_child(t)
 			phone_content.add_child(p)
 			m.read = true
-	phone_content.add_child(UiKit.lbl("پیام بفرست:", 18, UiKit.CREAM_DIM))
+	phone_content.add_child(UiKit.lbl("پیام بفرست (شارژ: " + GameState.fa_num(GameState.sim_credit) + " پیامک):", 18, UiKit.CREAM_DIM))
 	for q in ["سلام، خوبی؟", "کجایی؟", "یه کمکی می‌کنی؟"]:
 		var b := UiKit.btn(q, func(): _send_chat(i, q), 20, "chip")
 		b.custom_minimum_size = Vector2(0, 52)
@@ -1523,6 +1986,10 @@ func _app_chat(i: int) -> void:
 
 func _send_chat(i: int, q: String) -> void:
 	var c: Array = CONTACTS[i]
+	if GameState.sim_credit <= 0:
+		show_toast("شارژ سیم‌کارت تمام شده؛ از «موبایل پارسیان» شارژ بخر.")
+		return
+	GameState.sim_credit -= 1
 	var mine := {"from": "من → " + c[0], "text": q, "day": GameState.day, "time": GameState.clock_text(), "read": true}
 	GameState.messages.push_front(mine)
 	_app_chat(i)
@@ -1543,28 +2010,98 @@ func on_online_status(t: String) -> void:
 	show_toast(t)
 
 func open_online() -> void:
-	var body := _open_sheet("آنلاین (آزمایشی)", "phone")
-	body.add_child(UiKit.lbl("فقط جای بازیکن‌ها، حرکت و لباس‌شان همگام می‌شود؛ پول، وسایل و کارها هنوز روی گوشی خودت است. بازی تک‌نفره همیشه بدون اینترنت کار می‌کند.", 18, Color(1, 0.7, 0.5)))
+	var body := _open_sheet("آنلاین", "phone")
+	body.add_child(UiKit.lbl("جای بازیکن‌ها، حرکت، لباس و چت همگام می‌شود؛ پول و وسایل روی گوشی خودت می‌ماند.", 17, UiKit.CREAM_DIM))
 	_online_status = UiKit.lbl("وضعیت: " + Network.last_status, 21, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true)
 	body.add_child(_online_status)
 	if Network.is_active():
-		body.add_child(UiKit.lbl("بازیکن‌های آنلاین: " + GameState.fa_num(max(1, Network.online_count())), 20))
-	var hb := UiKit.btn("میزبان شو (همین وای‌فای، پورت ۷۸۶۰)", func():
-		Network.host_game(GameState.player_name, GameState.appearance), 22, "red")
+		# v0.9 players in town: route to a friend
+		body.add_child(UiKit.lbl("بازیکن‌های شهر (" + GameState.fa_num(max(1, Network.online_count())) + ")", 21, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+		for id in main.remote:
+			var h: Node3D = main.remote[id]
+			var row := HBoxContainer.new()
+			row.layout_direction = Control.LAYOUT_DIRECTION_RTL
+			row.add_child(UiKit.lbl("👤 " + str(h.get_meta("pname", "بازیکن")) + " — " + GameState.fa_num(int(h.global_position.distance_to(main.player.global_position))) + " متر", 19))
+			var rb := UiKit.btn("مسیریابی", func():
+				main.set_target(h.global_position, Color(0.4, 0.8, 1.0))
+				close_menu()
+				show_toast("مسیر دوستت روی نقشه آبی شد"), 17, "outline")
+			rb.custom_minimum_size = Vector2(130, 44)
+			row.add_child(rb)
+			body.add_child(row)
+		# v0.9 chat
+		body.add_child(UiKit.lbl("چت", 21, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+		var log_start: int = max(0, Network.chat_log.size() - 8)
+		for i in range(log_start, Network.chat_log.size()):
+			var c: Array = Network.chat_log[i]
+			body.add_child(UiKit.lbl(str(c[0]) + ": " + str(c[1]), 17, UiKit.CREAM_DIM))
+		var ce := LineEdit.new()
+		ce.placeholder_text = "پیام به همه…"
+		ce.custom_minimum_size = Vector2(0, 54)
+		ce.add_theme_font_size_override("font_size", 19)
+		ce.max_length = 200
+		body.add_child(ce)
+		var sb := UiKit.btn("بفرست", func():
+			if ce.text.strip_edges() != "":
+				Network.send_chat(ce.text)
+				ce.text = ""
+				await get_tree().create_timer(0.25).timeout
+				open_online(), 20, "gold")
+		sb.custom_minimum_size = Vector2(0, 52)
+		body.add_child(sb)
+		var lb := UiKit.btn("قطع اتصال (برگشت به تک‌نفره)", func(): Network.disconnect_from_server(); open_online(), 20, "outline")
+		lb.custom_minimum_size = Vector2(0, 54)
+		body.add_child(lb)
+		return
+	var hb := UiKit.btn("میزبان شو (همین وای‌فای)", func():
+		Network.host_game(GameState.player_name, GameState.appearance)
+		open_online(), 22, "red")
 	hb.custom_minimum_size = Vector2(0, 60)
 	body.add_child(hb)
-	body.add_child(UiKit.lbl("یا وصل شو به یک سرور:", 19, UiKit.CREAM_DIM))
+	# v0.9 LAN discovery: games heard on this Wi-Fi
+	body.add_child(UiKit.lbl("بازی‌های همین وای‌فای:", 19, UiKit.CREAM_DIM))
+	var now := Time.get_ticks_msec()
+	var any := false
+	for url in Network.found:
+		var f: Dictionary = Network.found[url]
+		if now - int(f.t) > 6000:
+			continue
+		any = true
+		var u: String = url
+		var gb := UiKit.btn("بازی " + str(f.name) + " (" + GameState.fa_num(int(f.n)) + " نفر) — وصل شو", func():
+			_save_last_server(u)
+			Network.connect_to(u, GameState.player_name, GameState.appearance), 20, "gold")
+		gb.custom_minimum_size = Vector2(0, 56)
+		body.add_child(gb)
+	if not any:
+		body.add_child(UiKit.lbl("هنوز بازی‌ای پیدا نشد. دوستت «میزبان شو» را بزند، بعد «جستجو».", 17, UiKit.CREAM_DIM))
+	var fb := UiKit.btn("جستجو در وای‌فای", func():
+		Network.start_discovery()
+		show_toast("در حال جستجو…")
+		await get_tree().create_timer(2.5).timeout
+		open_online(), 20, "outline")
+	fb.custom_minimum_size = Vector2(0, 54)
+	body.add_child(fb)
+	body.add_child(UiKit.lbl("یا آدرس سرور را بنویس:", 19, UiKit.CREAM_DIM))
 	_online_addr = LineEdit.new()
-	_online_addr.text = ""
-	_online_addr.placeholder_text = "ws://192.168.1.5:7860  یا  wss://USERNAME-SPACENAME.hf.space"
+	_online_addr.text = _load_last_server()
+	_online_addr.placeholder_text = "192.168.1.5  یا  ws://192.168.1.5:7860"
 	_online_addr.text_direction = Control.TEXT_DIRECTION_LTR
 	_online_addr.custom_minimum_size = Vector2(0, 58)
 	_online_addr.add_theme_font_size_override("font_size", 20)
 	body.add_child(_online_addr)
 	var jb := UiKit.btn("وصل شو", func():
+		_save_last_server(_online_addr.text)
 		Network.connect_to(_online_addr.text, GameState.player_name, GameState.appearance), 22, "gold")
 	jb.custom_minimum_size = Vector2(0, 60)
 	body.add_child(jb)
-	var lb := UiKit.btn("قطع اتصال (برگشت به تک‌نفره)", func(): Network.disconnect_from_server(), 20, "outline")
-	lb.custom_minimum_size = Vector2(0, 54)
-	body.add_child(lb)
+
+const LAST_SERVER_FILE := "user://last_server.txt"
+
+func _save_last_server(u: String) -> void:
+	var f := FileAccess.open(LAST_SERVER_FILE, FileAccess.WRITE)
+	if f:
+		f.store_string(u.strip_edges())
+
+func _load_last_server() -> String:
+	return FileAccess.get_file_as_string(LAST_SERVER_FILE).strip_edges() if FileAccess.file_exists(LAST_SERVER_FILE) else ""

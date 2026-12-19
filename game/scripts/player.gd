@@ -2,12 +2,15 @@ class_name Player
 extends CharacterBody3D
 ## Player: walking, jumping, 1st/3rd-person camera, entering cars.
 
-const WALK := 3.0
-const RUN := 7.0
+## v0.5: speeds matched to the animation clips (walk clip ~1.35 m/s, run clip ~4.3 m/s) so the
+## feet no longer slide or cycle at double speed; the clips are scaled only a little around them.
+const WALK := 2.0
+const RUN := 5.8
 const JUMP := 4.6
 var gravity := 9.8
 
 var model: Humanoid
+var body_scale := 1.0           # v0.6: children are smaller (School age 6..18)
 var cam_yaw_node: Node3D
 var cam_pitch_node: Node3D
 var spring: SpringArm3D
@@ -16,7 +19,10 @@ var first_person := false
 var yaw := 0.0
 var pitch := -0.25
 var move_input := Vector2.ZERO      # from joystick (x right, y forward)
-var run_held := false
+var run_held := false          # legacy (kept for saves/tests)
+var sprint := false            # v0.4: run toggle from the touch button
+var running_now := false
+var _idle_t := 0.0
 var vehicle: Car = null
 var cam_moved_total := 0.0
 var walked_total := 0.0
@@ -144,11 +150,20 @@ func stand_up() -> void:
 	sit_prop = null
 	frozen = false
 	model.sitting = false
+	if p is Node3D and (p as Node3D).has_meta("stand_to"):
+		# e.g. a school bench: step out sideways into the aisle instead of into the desk
+		global_position = (p as Node3D).to_global(p.get_meta("stand_to")) + Vector3(0, 0.05, 0)
+		return
 	global_position += Vector3(sin(model.rotation.y), 0, cos(model.rotation.y)) * 0.5 + Vector3(0, 0.05, 0)
 
 func toggle_camera() -> void:
 	first_person = not first_person
 	model.set_head_visible(not first_person or vehicle != null)
+
+## v0.4: RUN toggle. Stays on while moving; turns itself off after 3 s standing still.
+func set_sprint(on: bool) -> void:
+	sprint = on
+	_idle_t = 0.0
 
 func add_look(d: Vector2) -> void:
 	yaw -= d.x * 0.006
@@ -159,6 +174,9 @@ func _physics_process(delta: float) -> void:
 	if vehicle != null:
 		global_position = vehicle.global_position + Vector3(0, 0.3, 0)
 		velocity = Vector3.ZERO
+		if vehicle.is_bike:
+			model.global_transform = vehicle.global_transform * Transform3D(Basis(), Car.BIKE_SEAT)
+			model.set_head_visible(not first_person)
 		_update_vehicle_camera(delta)
 		return
 	if sit_prop != null:
@@ -178,8 +196,19 @@ func _physics_process(delta: float) -> void:
 	var mag: float = min(dir.length(), 1.0)
 	if dir.length() > 0.01:
 		dir = dir.normalized()
-	var running := run_held or Input.is_action_pressed("run") or inp.length() > 0.95
-	var spd := (RUN if running else WALK) * mag
+	# v0.4: full joystick = walk; RUN button toggles sprint (keyboard: hold Shift).
+	# Before this the joystick at full tilt already ran, so the RUN button seemed to do nothing.
+	if mag < 0.1:
+		_idle_t += delta
+		if _idle_t > 3.0:
+			sprint = false
+	else:
+		_idle_t = 0.0
+	if GameState.energy < 3.0:
+		sprint = false
+	var running := (sprint or run_held or Input.is_action_pressed("run")) and mag > 0.1 and GameState.energy >= 3.0
+	running_now = running
+	var spd := (RUN * (1.12 if GameState.count("katani") > 0 else 1.0) if running else WALK) * mag
 	var target := dir * spd
 	var accel := 14.0 if is_on_floor() else 3.0
 	velocity.x = move_toward(velocity.x, target.x, accel * delta * 6.0)
@@ -212,8 +241,13 @@ func _physics_process(delta: float) -> void:
 	if global_position.y < -20.0:
 		global_position = Vector3(-60, 1, 16)
 
+## v0.6: height grows with age: ~1.15 m at 6, adult size at 18.
+func apply_age(age: int) -> void:
+	body_scale = 1.0 if age > 18 else lerpf(0.68, 1.0, clampf((age - 6) / 12.0, 0.0, 1.0))
+	model.scale = Vector3.ONE * body_scale
+
 func _update_walk_camera(_delta: float) -> void:
-	var head_h := 1.62 if not first_person else 1.68
+	var head_h := (1.62 if not first_person else 1.68) * body_scale
 	cam_yaw_node.global_position = global_position + Vector3(0, head_h, 0)
 	cam_yaw_node.rotation = Vector3(0, yaw, 0)
 	cam_pitch_node.rotation = Vector3(pitch, 0, 0)
@@ -243,7 +277,7 @@ func _update_vehicle_camera(delta: float) -> void:
 	var car_yaw := car.global_rotation.y
 	car.set_interior_view(first_person)
 	if first_person:
-		var seat := car.global_transform * Vector3(0.32, 1.28, 0.05)
+		var seat := car.global_transform * (Vector3(0.0, 1.5, 0.05) if car.is_bike else Vector3(0.32, 1.28, 0.05))
 		cam_yaw_node.global_position = seat
 		cam_yaw_node.rotation = Vector3(0, car_yaw + PI + clamp(yaw, -1.5, 1.5), 0)
 		cam_pitch_node.rotation = Vector3(clamp(pitch, -0.6, 0.4) * 0.5, 0, 0)
@@ -267,7 +301,9 @@ func enter_vehicle(car: Car) -> void:
 	car.driver = self
 	stand_up()
 	drop_held(false)
-	model.visible = false
+	# v0.5: on a motorbike the rider stays visible, seated astride; a car hides him in the cabin
+	model.visible = car.is_bike
+	model.driving = car.is_bike
 	for c in get_children():
 		if c is CollisionShape3D:
 			c.disabled = true
@@ -291,13 +327,16 @@ func exit_vehicle() -> void:
 	GameState.in_vehicle = null
 	# step out on the driver's (left) side, fall back to the other side
 	var side := car.global_transform.basis.x.normalized()
-	var p := car.global_position + side * 1.8 + Vector3(0, 0.3, 0)
+	var p := car.global_position + side * (0.9 if car.is_bike else 1.8) + Vector3(0, 0.3, 0)
 	global_position = p
 	velocity = Vector3.ZERO
 	for c in get_children():
 		if c is CollisionShape3D:
 			c.disabled = false
 	model.visible = true
+	model.driving = false
+	model.position = Vector3.ZERO
+	model.rotation = Vector3(0, car.global_rotation.y, 0)
 	yaw = car.global_rotation.y + PI
 	exited_vehicle.emit(car)
 

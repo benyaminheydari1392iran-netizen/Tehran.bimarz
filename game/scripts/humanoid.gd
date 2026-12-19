@@ -15,6 +15,8 @@ const SKIN_SEGS := ["b_head", "b_neck", "b_chest", "b_belly", "b_hips", "b_uarm"
 const SHORT_SLEEVE := ["tshirt", "polo", "jersey"]
 const OPEN_JACKETS := ["sport", "leather", "denimjacket", "blazer", "vest"]
 
+## metres each clothing layer is inflated (see _ready); tuned on the 53-bone Blender rig at 1.0 scale
+const LAYER_GROW := {"bottom": 0.003, "top": 0.006, "head": 0.009, "jacket": 0.013, "hat": 0.016, "shoes": 0.002, "beard": 0.002}
 var skin_mat: StandardMaterial3D
 var hair_mat: StandardMaterial3D
 var shirt_mat: StandardMaterial3D
@@ -65,6 +67,14 @@ func _init() -> void:
 	eye_mat.vertex_color_use_as_albedo = true
 	for mm in [hair_mat, shirt_mat, pants_mat, jacket_mat, scarf_mat, hat_mat, shoe_mat]:
 		mm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# v0.4 clothing fit: every garment layer is pushed out along its normals a little more than the
+	# layer under it (body < trousers < top < hijab < jacket/coat < hat), so skinned layers no longer
+	# poke through each other when the character walks, sits or raises an arm.
+	for pair in [[pants_mat, LAYER_GROW.bottom], [shirt_mat, LAYER_GROW.top], [scarf_mat, LAYER_GROW.head],
+			[jacket_mat, LAYER_GROW.jacket], [hat_mat, LAYER_GROW.hat], [shoe_mat, LAYER_GROW.shoes], [beard_mat, LAYER_GROW.beard]]:
+		var gm: StandardMaterial3D = pair[0]
+		gm.grow = true
+		gm.grow_amount = float(pair[1])
 
 static func tex(name: String) -> Texture2D:
 	if name == "":
@@ -415,12 +425,12 @@ func _process(_delta: float) -> void:
 	elif sitting:
 		_play("sit")
 		_anim.speed_scale = 1.0
-	elif walk_speed > 3.3:
-		_play("run", 0.15)
-		_anim.speed_scale = clamp(walk_speed / 4.4, 0.7, 1.7)
+	elif walk_speed > 3.0:
+		_play("run", 0.2)
+		_anim.speed_scale = clamp(walk_speed / 4.3, 0.75, 1.45)
 	elif walk_speed > 0.25:
-		_play("walk", 0.15)
-		_anim.speed_scale = clamp(walk_speed / 1.45, 0.6, 2.0)
+		_play("walk", 0.2)
+		_anim.speed_scale = clamp(walk_speed / 1.35, 0.6, 1.55)
 	elif wave:
 		_play("wave")
 		_anim.speed_scale = 1.0

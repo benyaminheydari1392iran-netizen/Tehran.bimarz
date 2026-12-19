@@ -1,6 +1,6 @@
 extends Node
 ## Global game state + save/load. Kept free of scene references so a future
-## networking layer can serialize it (see net.gd).
+## networking layer can serialize it (see network.gd).
 
 signal money_changed(v)
 signal message_received(msg)
@@ -33,7 +33,10 @@ var school_paid := false
 var phone_model := "basic"     # basic | smart
 var sleep_spot := "bus"        # bus | hostel (hostel only valid for the night it was paid)
 var hostel_paid_day := -1
+var hostel_paid_until := -1     # v0.4: weekly rent at the inn (last night id covered)
+var sim_credit := 10            # v0.4: text messages left on the SIM (phone shop sells top-ups)
 var snap_rides := 0
+var jobs_done := 0          # v0.8 courier deliveries + shifts
 var snap_earned := 0
 var tutorial_step := 0
 var tips_seen := {}
@@ -45,6 +48,7 @@ var started := false
 var cash := 0                  # paper money in the wallet (gun seller and kiosks take cash only)
 var inventory := {}            # item id -> count (Items.DEFS)
 var held := ""                 # item id in the right hand ("" = empty hand)
+var eat_in := ""               # v0.5: dish bought to eat inside (tray in hand until seated)
 var ammo := {}                 # weapon id -> spare rounds
 var mag := {}                  # weapon id -> rounds in the magazine
 var wanted := 0                # police stars 0..3
@@ -52,6 +56,20 @@ var fridge := {"bread": 2, "water": 1, "cheese": 1}
 var fridge_day := 1
 var photos := 0
 var console_best := 0
+# v0.6 school life (School / Textbooks)
+var age := 19                   # 6..18 = school age; 19 = adult (no school)
+var grade := 0                  # 1..12 while a student
+var track := ""                 # riazi | tajrobi | ensani (grade 10+)
+var graduated := false
+var marks := {}                 # subject -> {cont: [], exam1, exam2, retake}
+var retake := []                # subjects failed in خرداد (شهریور retake)
+var absences := 0
+var attended := {}              # "day:period" -> true (lesson or exam done)
+var school_year_start := 1
+var books_given := false
+var homework := {}              # subject -> game day it was set (v0.6)
+var university := ""            # after the konkur (v0.6)
+var konkur_rank := 0
 
 # runtime only
 var ui_blocking := false
@@ -167,7 +185,10 @@ func reset_new_game() -> void:
 	phone_model = "basic"
 	sleep_spot = "bus"
 	hostel_paid_day = -1
+	hostel_paid_until = -1
+	sim_credit = 10
 	snap_rides = 0
+	jobs_done = 0
 	snap_earned = 0
 	tutorial_step = 0
 	tips_seen = {}
@@ -184,18 +205,33 @@ func reset_new_game() -> void:
 	fridge_day = 1
 	photos = 0
 	console_best = 0
+	age = 19
+	grade = 0
+	track = ""
+	graduated = false
+	marks = {}
+	homework = {}
+	university = ""
+	konkur_rank = 0
+	retake = []
+	absences = 0
+	attended = {}
+	school_year_start = 1
+	books_given = false
 
 func to_dict() -> Dictionary:
 	return {
 		"v": 1, "name": player_name, "appearance": appearance, "money": money, "day": day,
 		"minutes": minutes, "hunger": hunger, "health": health, "has_license": has_license,
 		"theory_passed": theory_passed, "school_paid": school_paid, "phone_model": phone_model,
-		"sleep_spot": sleep_spot, "hostel_paid_day": hostel_paid_day, "snap_rides": snap_rides,
+		"sleep_spot": sleep_spot, "hostel_paid_day": hostel_paid_day, "hostel_paid_until": hostel_paid_until, "sim_credit": sim_credit, "snap_rides": snap_rides, "jobs_done": jobs_done,
 		"snap_earned": snap_earned, "tutorial_step": tutorial_step, "tips_seen": tips_seen,
 		"messages": messages, "pos": [last_pos.x, last_pos.y, last_pos.z],
 		"owned": owned, "hometown": hometown, "energy": energy, "thirst": thirst,
 		"cash": cash, "inventory": inventory, "held": held, "ammo": ammo, "mag": mag, "wanted": wanted,
 		"fridge": fridge, "fridge_day": fridge_day, "photos": photos, "console_best": console_best,
+		"age": age, "grade": grade, "track": track, "graduated": graduated, "marks": marks, "retake": retake, "homework": homework, "university": university, "konkur_rank": konkur_rank,
+		"absences": absences, "attended": attended, "school_year_start": school_year_start, "books_given": books_given,
 	}
 
 func save_game() -> bool:
@@ -237,7 +273,10 @@ func load_game() -> bool:
 	phone_model = str(d.get("phone_model", "basic"))
 	sleep_spot = str(d.get("sleep_spot", "bus"))
 	hostel_paid_day = int(d.get("hostel_paid_day", -1))
+	hostel_paid_until = int(d.get("hostel_paid_until", -1))
+	sim_credit = int(d.get("sim_credit", 10))
 	snap_rides = int(d.get("snap_rides", 0))
+	jobs_done = int(d.get("jobs_done", 0))
 	snap_earned = int(d.get("snap_earned", 0))
 	tutorial_step = int(d.get("tutorial_step", 0))
 	tips_seen = d.get("tips_seen", {})
@@ -251,6 +290,19 @@ func load_game() -> bool:
 	fridge = _int_dict(d.get("fridge", {"bread": 2, "water": 1}))
 	fridge_day = int(d.get("fridge_day", day))
 	photos = int(d.get("photos", 0))
+	age = int(d.get("age", 19))
+	grade = int(d.get("grade", 0))
+	track = str(d.get("track", ""))
+	graduated = bool(d.get("graduated", false))
+	marks = d.get("marks", {})
+	homework = d.get("homework", {})
+	university = str(d.get("university", ""))
+	konkur_rank = int(d.get("konkur_rank", 0))
+	retake = d.get("retake", [])
+	absences = int(d.get("absences", 0))
+	attended = d.get("attended", {})
+	school_year_start = int(d.get("school_year_start", 1))
+	books_given = bool(d.get("books_given", false))
 	console_best = int(d.get("console_best", 0))
 	var p = d.get("pos", [0, 0, 0])
 	last_pos = Vector3(p[0], p[1], p[2])
@@ -320,3 +372,8 @@ func use_account(user: String) -> void:
 func own(id: String) -> void:
 	if id != "" and not id in owned:
 		owned.append(id)
+
+
+## v0.4: true when the inn bed is paid for this night (single night or weekly rent).
+func has_room(night: int) -> bool:
+	return hostel_paid_day == night or (hostel_paid_until >= night and hostel_paid_until >= 0)

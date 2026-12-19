@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://cn1ip2837gsqv"
+path="res://.godot/imported/sangak_oven_b_darkbrick.png-fcb6173b371bc4d0292127894c555d42.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "7ed4bcc34c6ca907615f5f462883b5ed"
+}
+
+[deps]
+
+source_file="res://assets/v3/items/sangak_oven_b_darkbrick.png"
+dest_files=["res://.godot/imported/sangak_oven_b_darkbrick.png-fcb6173b371bc4d0292127894c555d42.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

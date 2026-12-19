@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://bn85o6to1i7qs"
+path="res://.godot/imported/interior_k12_k_floor.png-22637da1d46a27a0a2f0053f6ea364da.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "defa853c1fb602993b23923218920118"
+}
+
+[deps]
+
+source_file="res://assets/v3/buildings/interior_k12_k_floor.png"
+dest_files=["res://.godot/imported/interior_k12_k_floor.png-22637da1d46a27a0a2f0053f6ea364da.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

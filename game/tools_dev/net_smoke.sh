@@ -1,7 +1,7 @@
 #!/bin/sh
 # Local online smoke test: 1 headless dedicated server + 2 headless clients on ws://127.0.0.1:7860.
 cd "$(dirname "$0")/.."
-G=/workspace/tools/godot
+G=${GODOT:-godot}
 rm -f /tmp/net_srv.log /tmp/net_a.log /tmp/net_b.log
 timeout 100 $G --headless res://scenes/Main.tscn -- --server > /tmp/net_srv.log 2>&1 &
 S=$!

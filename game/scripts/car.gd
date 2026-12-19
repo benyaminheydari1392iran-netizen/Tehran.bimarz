@@ -20,6 +20,7 @@ var interior: Node3D
 var doors := {}            # "door_l" / "door_r" -> pivot Node3D (GLB node or placeholder)
 var door_placeholder := false
 var door_anim_count := 0
+var is_bike := false       # v0.5: a motorbike has no doors/cabin; the rider sits on top, visible
 var steering_node: Node3D
 var speed_label: Label3D
 var v3_id := ""            # id of the Blender car (res://assets/v3/cars/<id>.glb) if one exists
@@ -28,6 +29,8 @@ var is_v3 := false
 var paint_color := Color(0, 0, 0, 0)
 var lightbar: Node3D
 var _steer_base := Basis()
+var fuel := 100.0           # v0.7: percent; refuel at the gas station (main._fuel_tick)
+var _empty_warned := false
 signal crashed(impact)
 
 func setup(mname: String, dname := "ماشین", p_v3 := "", p_role := "", p_paint := Color(0, 0, 0, 0)) -> void:
@@ -115,6 +118,7 @@ func _ready() -> void:
 	cs.position = (body_aabb.position + body_aabb.size * 0.5) + Vector3(0, 0.08, 0)
 	add_child(cs)
 	var bike := wheels.size() == 2
+	is_bike = bike
 	if bike:
 		mass = 260.0
 		max_engine = 1100.0
@@ -148,7 +152,8 @@ func _ready() -> void:
 				wm.transform = Transform3D(wx.basis, Vector3(-offs[0], 0, 0))
 				wm.scale = Vector3.ONE * sc
 				w.add_child(wm)
-	_setup_doors(body_aabb, 1.0)
+	if not bike:
+		_setup_doors(body_aabb, 1.0)
 	# headlights (spot lights, only on while driven at night)
 	for sx in [-0.45, 0.45]:
 		var sl := SpotLight3D.new()
@@ -185,6 +190,8 @@ func _setup_doors(aabb: AABB, sc: float) -> void:
 
 ## Swings a door open (true) or shut (false). Returns the tween.
 func swing_door(side: String, open: bool, dur := 0.35) -> Tween:
+	if is_bike:
+		return null
 	var d: Node3D = doors.get(side, null)
 	if d == null:
 		return null
@@ -200,6 +207,8 @@ func swing_door(side: String, open: bool, dur := 0.35) -> Tween:
 
 func door_world_pos(side := "door_l") -> Vector3:
 	var sx := 1.0 if side in ["door_l", "door_rl"] else -1.0
+	if is_bike:
+		return global_transform * Vector3(sx * 0.85, 0.0, 0.0)
 	var d: Node3D = doors.get(side, null)
 	if is_v3 and d:
 		# outside the open door: a step out from the hinge and half a door back
@@ -266,7 +275,7 @@ func _build_interior(aabb: AABB) -> void:
 	interior.visible = false
 
 func set_interior_view(on: bool) -> void:
-	if is_v3:
+	if is_v3 or is_bike:
 		return      # the Blender cabin is real: seen through the windows from the driver's seat
 	if body_mesh:
 		body_mesh.visible = not on
@@ -281,7 +290,7 @@ func wheels_count() -> int:
 	for c in get_children():
 		if c is VehicleWheel3D:
 			n += 1
-	return 2 if n == 4 and mass < 300.0 else n
+	return 2 if is_bike else n
 
 func set_headlights(on: bool) -> void:
 	for l in lights:
@@ -293,7 +302,13 @@ func speed_kmh() -> float:
 func _physics_process(delta: float) -> void:
 	var fwd_speed := linear_velocity.dot(global_transform.basis.z)
 	if driver != null:
-		var t := throttle
+		fuel = maxf(0.0, fuel - absf(fwd_speed) * delta * (0.004 if is_bike else 0.007))
+		var t := throttle if fuel > 0.0 else minf(throttle, 0.0)
+		if fuel <= 0.0 and not _empty_warned:
+			_empty_warned = true
+			GameState.toast.emit("بنزین تمام شد! ماشین را تا پمپ بنزین (انتهای شرقی خیابان) هل بده یا پیاده برو.")
+		elif fuel > 0.0:
+			_empty_warned = false
 		# reverse when braking at (almost) standstill
 		if t < 0.0 and fwd_speed > 1.0:
 			engine_force = 0.0
@@ -334,3 +349,6 @@ func _physics_process(delta: float) -> void:
 
 func _on_body_entered(_b: Node) -> void:
 	pass
+
+## Where a rider sits on a motorbike, in the bike's local space (rider's feet origin).
+const BIKE_SEAT := Vector3(0.0, 0.3, -0.12)
