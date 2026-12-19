@@ -419,20 +419,27 @@ func _small_shop(n: Node3D, shop: Array, w: float, d: float, gh: float, ext: Mat
 			in_wall = Mat.tex("brick_4", Color(1.0, 0.86, 0.74), 1.6)
 			floor_m = Mat.tex("blue_floor_tiles_01", Color(0.9, 0.82, 0.72), 1.2, 0.4)
 		"bakery":
-			in_wall = Mat.col(Color(0.95, 0.9, 0.8), 0.9)
+			in_wall = Mat.tex("painted_plaster_wall", Color(1.0, 0.94, 0.84), 1.4, 0.9)
 			floor_m = Mat.tex("concrete_floor_02", Color(0.85, 0.8, 0.72), 1.5, 0.6)
-		"pharmacy", "bank", "tech":
-			in_wall = Mat.col(Color(0.94, 0.96, 0.97), 0.8)
+		"pharmacy", "bank", "tech", "jewel":
+			in_wall = Mat.tex("painted_plaster_wall", Color(0.97, 0.98, 1.0), 1.4, 0.8)
 			floor_m = Mat.tex("marble_01", Color(0.92, 0.93, 0.95), 1.6, 0.25)
-		"barber", "clothes":
-			in_wall = Mat.col(Color(0.9, 0.86, 0.82), 0.85)
+		"barber", "clothes", "books", "flowers":
+			in_wall = Mat.tex("painted_plaster_wall", Color(0.96, 0.9, 0.82), 1.4, 0.85)
 			floor_m = Mat.tex("wood_floor", Color(0.82, 0.72, 0.6), 1.6, 0.5)
 		_:
-			in_wall = Mat.col(Color(0.93, 0.93, 0.9), 0.9)
+			in_wall = Mat.tex("painted_plaster_wall", Color(0.95, 0.95, 0.92), 1.4, 0.9)
 			floor_m = Mat.tex("marble_01", Color(0.9, 0.9, 0.88), 1.6, 0.35)
 	# shell
 	Mat.box(n, Vector3(w - 0.1, 0.06, depth), Vector3(0, 0.03, -depth / 2.0), floor_m)
 	Mat.box(n, Vector3(w - 0.1, 0.06, depth), Vector3(0, gh - 0.05, -depth / 2.0), Mat.col(Color(0.96, 0.96, 0.94), 0.9))
+	# v0.8: crown moulding where walls meet the ceiling, and a skirting board
+	var crown := Mat.col(Color(0.97, 0.96, 0.92), 0.6)
+	var skirt := Mat.col(Color(0.22, 0.18, 0.15), 0.5)
+	for sx in [-1.0, 1.0]:
+		Mat.box(n, Vector3(0.1, 0.14, depth - 0.3), Vector3(sx * (w / 2.0 - t - 0.06), gh - 0.15, -depth / 2.0), crown)
+		Mat.box(n, Vector3(0.03, 0.1, depth - 0.3), Vector3(sx * (w / 2.0 - t - 0.025), 0.11, -depth / 2.0), skirt)
+	Mat.box(n, Vector3(w - 0.6, 0.14, 0.1), Vector3(0, gh - 0.15, -depth + t + 0.06), crown)
 	for sx in [-1.0, 1.0]:
 		Mat.box(n, Vector3(t, gh, depth), Vector3(sx * (w / 2.0 - t / 2.0), gh / 2.0, -depth / 2.0), ext, true)
 		Mat.box(n, Vector3(0.02, gh - 0.1, depth - 0.3), Vector3(sx * (w / 2.0 - t - 0.011), gh / 2.0, -depth / 2.0), in_wall)
@@ -681,7 +688,6 @@ func _small_interior(n: Node3D, sid: String, cat: String, shop: Array, w: float,
 			while z3 - 0.8 > -depth + 1.2:
 				_fit(n, "jewel_case", Vector3(-w / 2.0 + 0.3 + 0.35, 0, z3), PI / 2, Vector3(1.6, 1.85, 0.62), Vector3(0, 0.92, 0))
 				z3 -= 2.0
-			_fit(n, "jewel_case", cpos + Vector3(0, 0, 0.75), 0.0, Vector3(1.6, 1.85, 0.62), Vector3(0, 0.92, 0))
 			# a small chandelier (the refs' classical gold shops)
 			for k in 6:
 				var a := TAU * k / 6.0
@@ -1739,7 +1745,7 @@ func refresh_home_rug() -> void:
 		home_rug.visible = int(GameState.inventory.get("carpet", 0)) > 0
 	# v0.7: flowers from the flower shop stand in a vase on the coffee table
 	if home_vase != null:
-		home_vase.visible = int(GameState.inventory.get("gol", 0)) > 0
+		home_vase.visible = int(GameState.inventory.get("gol", 0)) > 0 and not (yalda_node != null and yalda_node.visible)
 
 ## v0.7 gas station (Blender, from NIOPDC station photos): forecourt on the main street, canopy over
 ## two pump islands, a shop behind. Stop a car under the canopy to refuel (main._fuel_tick).
@@ -1983,6 +1989,14 @@ func _trees_and_lamps() -> void:
 			var near_x := false
 			for zr in ZROADS:
 				if abs(x - zr[0]) < 9.0:
+					near_x = true
+			# v0.8: keep the sidewalk clear in front of the school sign, the gas station forecourt and metro mouths
+			if side < 0 and x > 101.0 and x < 119.0:
+				near_x = true
+			if side > 0 and x > 97.0:
+				near_x = true
+			for me in METRO:
+				if int(me[2]) == int(side) and abs(x - float(me[1])) < 5.0:
 					near_x = true
 			if not near_x:
 				var z: float = side * 8.3

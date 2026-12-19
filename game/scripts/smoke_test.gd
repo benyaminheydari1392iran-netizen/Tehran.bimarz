@@ -27,7 +27,7 @@ func run(main_node, args: Array) -> void:
 			v3g = str(a)
 	var v4g := ""
 	for a in args:
-		if str(a).begins_with("v4") or str(a).begins_with("v5") or str(a).begins_with("v6") or str(a).begins_with("v7"):
+		if str(a).begins_with("v4") or str(a).begins_with("v5") or str(a).begins_with("v6") or str(a).begins_with("v7") or str(a).begins_with("v8"):
 			v4g = str(a)
 	if "netclient" in args:
 		await net_client(args)
@@ -1312,6 +1312,43 @@ func shots_v4(g: String) -> void:
 	GameState.tips_seen = {"all": true}
 	m.hud._tip_queue.clear()
 	m.hud.tip_panel.visible = false
+	if g == "v8b":
+		var mt0: Node3D = m.city.get_node_or_null("Metro_0")
+		if mt0 != null:
+			var fm0: Vector3 = mt0.global_transform.basis * Vector3(0.3, 0, -1)
+			await _view(mt0.to_global(Vector3(-2.0, 0.2, 6.0)), atan2(fm0.x, fm0.z), 0.15, true)
+			await _snap("99_metro_entrance")
+		m.hud.open_map()
+		await wait(0.6)
+		await _snap("103_map")
+		return
+	if g == "v8":
+		m.city.set_yalda(true)
+		var yn: Node3D = m.city.yalda_node
+		if yn != null:
+			var pv: Vector3 = yn.global_position + Vector3(0, 1.25, 0) + yn.get_parent().global_transform.basis * Vector3(0, 0, 1.9)
+			var fy: Vector3 = (yn.global_position - pv)
+			await _view(pv - Vector3(0, 1.0, 0), atan2(fy.x, fy.z), -0.55, true)
+			await _snap("100_yalda_home")
+		m.city.set_yalda(false)
+		for e in m.city.small_shops:
+			if e["id"] == "ketab":
+				var sn: Node3D = e["node"]
+				var f: Vector3 = sn.global_transform.basis * Vector3(-0.45, 0, -1)
+				await _view(sn.to_global(Vector3(1.6, 0.2, -0.9)), atan2(f.x, f.z), -0.1, true)
+				await _snap("101_ketab_walls")
+				break
+		m.hud.toggle_phone()
+		await wait(0.3)
+		m.hud._app_jobs()
+		await wait(0.4)
+		await _snap("102_jobs_app")
+		m.hud.toggle_phone()
+		await wait(0.3)
+		m.hud.open_map()
+		await wait(0.6)
+		await _snap("103_map")
+		return
 	if g.begins_with("v7"):
 		var done := {}
 		for e in (m.city.small_shops if g == "v7" else []):
