@@ -17,6 +17,19 @@ const MARK := {
 	"phone": ["موبایل", "phone", Color("#5B6EE1")], "rest": ["کبابی", "eat", Color("#D9483B")],
 	"clothes": ["پوشاک", "shirt", Color("#B4549E")], "hospital": ["بیمارستان", "plus", Color("#E04848")],
 	"hostel": ["مسافرخانه", "bed", Color("#2E8FA3")], "bus": ["ایستگاه", "job", Color("#6B7280")],
+	"k12": ["مدرسه", "book", Color("#2F855A")], "mosque": ["مسجد", "dome", Color("#1E88A8")],
+	"bazaar": ["بازار", "cart", Color("#B7791F")], "gas": ["پمپ بنزین", "fuel", Color("#C8161D")],
+	"park": ["پارک لاله", "tree", Color("#4C9A3A")],
+	"metro0": ["مترو ترمینال", "metro", Color("#D23A2E")], "metro1": ["مترو بازار", "metro", Color("#D23A2E")],
+	"metro2": ["مترو لاله", "metro", Color("#D23A2E")],
+}
+## v0.8: small walk-in shops as coloured dots, by category (name used by the routing chips too)
+const CAT_MARK := {
+	"food": ["غذا", Color("#D9483B")], "cafe": ["کافه و بستنی", Color("#2F8F83")], "bakery": ["نانوایی", Color("#A86B32")],
+	"grocery": ["سوپری", Color("#3FA66B")], "pharmacy": ["داروخانه", Color("#16A34A")], "bank": ["بانک", Color("#1D4ED8")],
+	"barber": ["آرایشگاه", Color("#7C3AED")], "clothes": ["پوشاک", Color("#B4549E")], "tech": ["موبایل", Color("#5B6EE1")],
+	"books": ["کتاب", Color("#283E6B")], "flowers": ["گل", Color("#DB2777")], "jewel": ["طلا", Color("#CA8A04")],
+	"goods": ["لوازم", Color("#0F766E")], "bazaar": ["حجره", Color("#B7791F")],
 }
 var labels := true
 
@@ -54,8 +67,14 @@ func _draw() -> void:
 		for z in City.STREET_Z:
 			var p := _w2m(Vector3(-City.LIMX + 8, 0, z), center, scale)
 			draw_string(f, p + Vector2(0, 5), City.STREET_Z[z], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.12, 0.12, 0.12))
-	# places: coloured round icons with a name tag
 	var big := not zoom_follow
+	for sh in main.city.small_shops:
+		var sq := _w2m((sh.node as Node3D).global_position, center, scale)
+		var cm: Array = CAT_MARK.get(str(sh.cat), ["", Color(0.7, 0.7, 0.7)])
+		var sr := 4.5 if big else 3.0
+		draw_circle(sq, sr + 1.2, Color(0, 0, 0, 0.55))
+		draw_circle(sq, sr, cm[1])
+	# places: coloured round icons with a name tag
 	for k in main.map_markers:
 		var mp: Vector3 = main.map_markers[k]
 		var q := _w2m(mp, center, scale)
@@ -106,5 +125,22 @@ func _glyph(kind: String, c: Vector2, k: float) -> void:
 				c + Vector2(k, -k * 0.6), c + Vector2(k * 0.6, -k * 0.2), c + Vector2(k * 0.5, k), c + Vector2(-k * 0.5, k), c + Vector2(-k * 0.6, -k * 0.2)]), w)
 		"eat":
 			draw_circle(c, k * 0.8, w)
+		"dome":
+			draw_circle(c + Vector2(0, k * 0.1), k * 0.7, w)
+			draw_rect(Rect2(c + Vector2(-k * 0.8, k * 0.1), Vector2(k * 1.6, k * 0.8)), w)
+			draw_rect(Rect2(c + Vector2(k * 0.85, -k * 0.9), Vector2(k * 0.2, k * 1.8)), w)
+		"metro":
+			draw_rect(Rect2(c + Vector2(-k * 0.8, -k * 0.7), Vector2(k * 0.3, k * 1.4)), w)
+			draw_rect(Rect2(c + Vector2(k * 0.5, -k * 0.7), Vector2(k * 0.3, k * 1.4)), w)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-k * 0.5, -k * 0.7), c + Vector2(-k * 0.2, -k * 0.7), c + Vector2(0, -k * 0.1), c + Vector2(k * 0.2, -k * 0.7), c + Vector2(k * 0.5, -k * 0.7), c + Vector2(0, k * 0.35)]), w)
+		"fuel":
+			draw_rect(Rect2(c + Vector2(-k * 0.6, -k * 0.8), Vector2(k * 0.9, k * 1.7)), w)
+			draw_rect(Rect2(c + Vector2(k * 0.4, -k * 0.4), Vector2(k * 0.25, k * 0.9)), w)
+		"tree":
+			draw_circle(c + Vector2(0, -k * 0.25), k * 0.7, w)
+			draw_rect(Rect2(c + Vector2(-k * 0.15, k * 0.3), Vector2(k * 0.3, k * 0.7)), w)
+		"book":
+			draw_rect(Rect2(c + Vector2(-k * 0.9, -k * 0.6), Vector2(k * 0.85, k * 1.3)), w)
+			draw_rect(Rect2(c + Vector2(k * 0.05, -k * 0.6), Vector2(k * 0.85, k * 1.3)), w)
 		_:
 			draw_rect(Rect2(c + Vector2(-k * 0.8, -k * 0.5), Vector2(k * 1.6, k)), w)

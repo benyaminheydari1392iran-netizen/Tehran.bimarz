@@ -36,6 +36,7 @@ var hostel_paid_day := -1
 var hostel_paid_until := -1     # v0.4: weekly rent at the inn (last night id covered)
 var sim_credit := 10            # v0.4: text messages left on the SIM (phone shop sells top-ups)
 var snap_rides := 0
+var jobs_done := 0          # v0.8 courier deliveries + shifts
 var snap_earned := 0
 var tutorial_step := 0
 var tips_seen := {}
@@ -187,6 +188,7 @@ func reset_new_game() -> void:
 	hostel_paid_until = -1
 	sim_credit = 10
 	snap_rides = 0
+	jobs_done = 0
 	snap_earned = 0
 	tutorial_step = 0
 	tips_seen = {}
@@ -222,7 +224,7 @@ func to_dict() -> Dictionary:
 		"v": 1, "name": player_name, "appearance": appearance, "money": money, "day": day,
 		"minutes": minutes, "hunger": hunger, "health": health, "has_license": has_license,
 		"theory_passed": theory_passed, "school_paid": school_paid, "phone_model": phone_model,
-		"sleep_spot": sleep_spot, "hostel_paid_day": hostel_paid_day, "hostel_paid_until": hostel_paid_until, "sim_credit": sim_credit, "snap_rides": snap_rides,
+		"sleep_spot": sleep_spot, "hostel_paid_day": hostel_paid_day, "hostel_paid_until": hostel_paid_until, "sim_credit": sim_credit, "snap_rides": snap_rides, "jobs_done": jobs_done,
 		"snap_earned": snap_earned, "tutorial_step": tutorial_step, "tips_seen": tips_seen,
 		"messages": messages, "pos": [last_pos.x, last_pos.y, last_pos.z],
 		"owned": owned, "hometown": hometown, "energy": energy, "thirst": thirst,
@@ -274,6 +276,7 @@ func load_game() -> bool:
 	hostel_paid_until = int(d.get("hostel_paid_until", -1))
 	sim_credit = int(d.get("sim_credit", 10))
 	snap_rides = int(d.get("snap_rides", 0))
+	jobs_done = int(d.get("jobs_done", 0))
 	snap_earned = int(d.get("snap_earned", 0))
 	tutorial_step = int(d.get("tutorial_step", 0))
 	tips_seen = d.get("tips_seen", {})

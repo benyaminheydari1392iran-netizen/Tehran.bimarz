@@ -67,6 +67,7 @@ func smoke_part2() -> void:
 	await smoke_v6()
 	await smoke_mods()
 	await smoke_v7()
+	await smoke_v8()
 	await smoke_online_local()
 	_summary()
 
@@ -1722,6 +1723,40 @@ func smoke_v6() -> void:
 	m.city.refresh_school()
 
 ## v0.6 mods: the shipped example mod loads, adds an item, shop goods, questions and a stand.
+func smoke_v8() -> void:
+	var mk: Dictionary = m.map_markers
+	ok("v8 map shows every landmark", mk.has("mosque") and mk.has("bazaar") and mk.has("k12") and mk.has("gas") and mk.has("park") and mk.has("metro0"), str(mk.keys()))
+	ok("v8 nearest shop routing", m.nearest_shop("bakery") != null and m.nearest_shop("books") != null)
+	# courier job: pick up, deliver, get paid
+	GameState.money = 1000000
+	m.jobs.start_courier()
+	ok("v8 courier job started", m.jobs.active() and m.target_pos != null)
+	m.player.teleport(m.jobs.job.pick, 0.0)
+	await wait(0.3)
+	ok("v8 courier picked up the order", str(m.jobs.job.get("stage", "")) == "drop")
+	var mb: int = GameState.money
+	m.player.teleport(m.jobs.job.drop, 0.0)
+	await wait(0.3)
+	ok("v8 courier delivered and paid", not m.jobs.active() and GameState.money > mb, str(GameState.money - mb))
+	# bakery shift
+	GameState.energy = 100.0
+	var mins: float = GameState.minutes
+	var mb2: int = GameState.money
+	m.jobs.work_shift("bakery")
+	ok("v8 bakery shift pays and takes 2 hours", GameState.money == mb2 + 70000 and GameState.count("bread") > 0, str(GameState.minutes - mins))
+	# metro
+	ok("v8 three metro entrances", m.city.metro_points.size() == 3)
+	m._metro_ride({"id": "1"}, 0)
+	ok("v8 metro ride arrives at the other station", m.player.global_position.distance_to(m.city.metro_points[1].pos) < 3.0)
+	# yalda
+	m.city.set_yalda(true)
+	ok("v8 Yalda spread on the coffee table", m.city.yalda_node != null and m.city.yalda_node.visible)
+	GameState.hunger = 20.0
+	m._yalda_pick({"id": "eat"})
+	ok("v8 Yalda fruit eaten", GameState.hunger >= 59.0)
+	m.city.set_yalda(false)
+	m.hud.close_menu()
+
 func smoke_v7() -> void:
 	var cats := {}
 	var fits := 0

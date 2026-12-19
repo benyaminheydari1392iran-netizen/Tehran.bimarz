@@ -654,6 +654,7 @@ func _phone_home() -> void:
 	var apps := [
 		["پیام‌ها", _app_messages, Color("#2E9D5B"), "chat", GameState.unread_count()],
 		["اسنپ", _app_snap, Color("#13B26B"), "car", 0],
+		["کار", _app_jobs, Color("#B7791F"), "job", 0],
 		["بانک", _app_bank, Color("#2F5FB3"), "cash", 0],
 		["نقشه", _app_map, Color("#D07B22"), "map", 0],
 		["دوربین", _app_camera, Color("#3A3A44"), "camera", 0],
@@ -736,6 +737,33 @@ func _app_snap() -> void:
 	phone_content.add_child(UiKit.btn("آفلاین شو" if online else "آنلاین شو", func(): main.snap_toggle(); _app_snap(), 24, "red"))
 	phone_content.add_child(UiKit.lbl("سفرها: " + GameState.fa_num(GameState.snap_rides) + "   درآمد: " + GameState.fa_money(GameState.snap_earned), 20))
 	phone_content.add_child(UiKit.lbl("راهنما: سوار یک ماشین شو، آنلاین شو، برو سراغ مسافر (ستون سبز)، کنارش توقف کن تا سوار شود، بعد ببرش به مقصد (ستون زرد).", 18, UiKit.CREAM_DIM))
+
+## v0.8 jobs board: courier, shifts, and a pointer to Snapp (taxi).
+func _app_jobs() -> void:
+	_clear_phone("کار و درآمد")
+	if main == null:
+		return
+	if main.jobs.active():
+		phone_content.add_child(UiKit.lbl("کار فعلی: " + main.jobs.status_text(), 22, UiKit.GOLD))
+		phone_content.add_child(UiKit.btn("لغو کار فعلی", func(): main.jobs.cancel(); _app_jobs(), 20, "red"))
+	phone_content.add_child(UiKit.lbl("کارهای انجام‌شده: " + GameState.fa_num(GameState.jobs_done), 18, UiKit.CREAM_DIM))
+	var rows := [
+		["پیک غذا", "سفارش را از یک رستوران بگیر و سر وقت به مشتری برسان (پیاده، موتور یا ماشین). زود برسی انعام هم می‌گیری.", func(): main.jobs.start_courier(); toggle_phone()],
+		["شاگرد نانوایی", "۲ ساعت کار، ۷۰ هزار تومان + یک نان سنگک.", func(): main.jobs.start_shift("bakery"); toggle_phone()],
+		["فروشندهٔ سوپرمارکت", "۳ ساعت کار، ۹۵ هزار تومان.", func(): main.jobs.start_shift("super"); toggle_phone()],
+		["رانندهٔ اسنپ", "با ماشین مسافر جابه‌جا کن (گواهینامه لازم است).", _app_snap],
+	]
+	for r in rows:
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", UiKit.sb(Color(1, 1, 1, 0.06), 18, 14, Color(1, 1, 1, 0.12), 1))
+		phone_content.add_child(card)
+		var v := UiKit.vcol(6)
+		card.add_child(v)
+		v.add_child(UiKit.lbl(r[0], 24, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+		v.add_child(UiKit.lbl(r[1], 17, UiKit.CREAM_DIM))
+		var b := UiKit.btn("شروع", r[2], 20, "gold")
+		b.custom_minimum_size = Vector2(0, 50)
+		v.add_child(b)
 
 func _app_bank() -> void:
 	_clear_phone("بانک ملی · کیف پول")
@@ -1141,6 +1169,39 @@ func open_map() -> void:
 			close_menu()
 			show_toast("مسیر " + d[0] + " روی نقشه سبز شد"))
 		fl.add_child(chipb)
+	# v0.8: route to the nearest shop of a kind (the dots on the map)
+	body.add_child(UiKit.lbl("نزدیک‌ترین مغازه", 18, UiKit.CREAM_DIM))
+	var fl2 := HFlowContainer.new()
+	fl2.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	fl2.add_theme_constant_override("h_separation", 8)
+	fl2.add_theme_constant_override("v_separation", 8)
+	body.add_child(fl2)
+	var have := {}
+	for sh in main.city.small_shops:
+		have[str(sh.cat)] = true
+	for ck in MapView.CAT_MARK:
+		if not have.has(ck):
+			continue
+		var cm: Array = MapView.CAT_MARK[ck]
+		var cb := Button.new()
+		cb.text = "● " + cm[0]
+		cb.add_theme_font_override("font", Mat.font_bold)
+		cb.add_theme_font_size_override("font_size", 16)
+		cb.add_theme_color_override("font_color", Color(1, 0.96, 0.88))
+		cb.add_theme_stylebox_override("normal", UiKit.sb((cm[1] as Color).darkened(0.45), 20, 12, (cm[1] as Color), 1))
+		cb.add_theme_stylebox_override("hover", UiKit.sb((cm[1] as Color).darkened(0.25), 20, 12, (cm[1] as Color), 1))
+		cb.add_theme_stylebox_override("pressed", UiKit.sb((cm[1] as Color), 20, 12))
+		cb.custom_minimum_size = Vector2(0, 44)
+		var ckey: String = ck
+		var cname: String = cm[0]
+		cb.pressed.connect(func():
+			var tp = main.nearest_shop(ckey)
+			if tp == null:
+				return
+			main.set_target(tp)
+			close_menu()
+			show_toast("مسیر نزدیک‌ترین " + cname + " روی نقشه سبز شد"))
+		fl2.add_child(cb)
 
 func open_game_menu() -> void:
 	if GameState.ui_blocking and menu_panel == null:

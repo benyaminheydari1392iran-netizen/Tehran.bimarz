@@ -52,6 +52,8 @@ const DEFS := {
 	"copper":  {"name": "دیزی‌پز مسی", "kind": "goods", "price": 120000, "pose": "hold"},
 	"china":   {"name": "سرویس چینی گل‌سرخی", "kind": "goods", "price": 180000, "pose": "hold"},
 	"fabric":  {"name": "طاقهٔ پارچهٔ ترمه", "kind": "goods", "price": 90000, "pose": "hold"},
+	"hendevane": {"name": "هندوانه", "kind": "food", "food": 30, "drink": 40, "price": 35000, "pose": "hold"},
+	"anar":    {"name": "انار", "kind": "food", "food": 15, "drink": 10, "price": 12000, "pose": "hold"},
 	# v0.7 new shops
 	"mahi":    {"name": "ماهی سرخ‌کرده", "kind": "food", "food": 75, "price": 48000, "pose": "hold", "dish": "plate"},
 	"meygoo":  {"name": "میگو سوخاری", "kind": "food", "food": 60, "price": 55000, "pose": "hold", "dish": "plate"},

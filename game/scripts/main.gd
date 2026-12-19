@@ -6,6 +6,7 @@ var env: Environment
 var sun: DirectionalLight3D
 var city: City
 var npcs: NPCs
+var jobs: Jobs
 var player: Player
 var hud: HUD
 var cars: Array = []
@@ -135,6 +136,9 @@ func _ready() -> void:
 		await get_tree().process_frame
 	npcs = NPCs.new()
 	add_child(npcs)
+	jobs = Jobs.new()
+	jobs.main = self
+	add_child(jobs)
 	npcs.spawn(city, 14, 13)
 	npcs.player_hit.connect(func(d): injure(d, "یک ماشین بهت زد!"))
 	_spawn_cars()
@@ -147,7 +151,14 @@ func _ready() -> void:
 		"school": Vector3(0, 0, -12), "super": Vector3(-8, 0, 12), "phone": Vector3(10, 0, 12),
 		"rest": Vector3(-70, 0, -12), "clothes": Vector3(-50, 0, -12), "hospital": Vector3(60, 0, 12),
 		"hostel": Vector3(50, 0, -12), "bus": Vector3(-60, 0, 12),
+		"k12": Vector3(110, 0, -12), "gas": Vector3(112, 0, 12),
 	}
+	# v0.8: every landmark the city actually built goes on the map
+	for pk in [["mosque", "mosque_in"], ["bazaar", "bazaar_in"], ["park", "park"]]:
+		if city.points.has(pk[1]):
+			map_markers[pk[0]] = city.points[pk[1]]
+	for mi in city.metro_points.size():
+		map_markers["metro%d" % mi] = city.metro_points[mi].pos
 	player = Player.new()
 	player.name = "Player"
 	add_child(player)
@@ -526,6 +537,9 @@ func _process(delta: float) -> void:
 	_update_tutorial()
 	_update_exam(delta)
 	_update_snap(delta)
+	if jobs:
+		jobs.tick(delta)
+	_yalda_tick(delta)
 	if target_pos != null:
 		var d: float = player.global_position.distance_to(target_pos)
 		target_beam.scale = Vector3.ONE * clamp(d / 40.0, 0.6, 3.0)
@@ -534,6 +548,10 @@ func _process(delta: float) -> void:
 	if _autosave_t > 60.0:
 		_autosave_t = 0.0
 		save_now(false)
+
+## v0.8: skip game time (work shifts); hunger/thirst/energy and midnight roll over as usual.
+func advance_minutes(m: float) -> void:
+	_advance_time(m / maxf(0.01, GameState.time_scale))
 
 func _advance_time(delta: float) -> void:
 	var prev := GameState.minutes
@@ -817,6 +835,9 @@ func _interact(kind: String) -> void:
 	if kind.begins_with("s:"):
 		_interact_small(kind.substr(2))
 		return
+	if kind.begins_with("metro:"):
+		_metro_menu(int(kind.substr(6)))
+		return
 	match kind:
 		"clothes":
 			hud.open_wardrobe("shop", "پوشاک آریا", _on_wardrobe_done)
@@ -836,7 +857,10 @@ func _interact(kind: String) -> void:
 		"k12_bufe":
 			_interact_small("bufe")
 		"homework":
-			_do_homework()
+			if is_yalda():
+				_yalda_menu()
+			else:
+				_do_homework()
 		"fuel":
 			_refuel()
 		"hostel_bed":
@@ -914,6 +938,20 @@ func _buy(it: Dictionary, kind: String) -> void:
 	save_now(false)
 
 # ------------------------------------------------------------ v0.5 walk-in small shops
+## v0.8: nearest walk-in shop of a category (map routing chips).
+func nearest_shop(cat: String) -> Variant:
+	var best = null
+	var bd := INF
+	for sh in city.small_shops:
+		if str(sh.cat) != cat:
+			continue
+		var p: Vector3 = (sh.node as Node3D).global_position
+		var d := p.distance_squared_to(player.global_position)
+		if d < bd:
+			bd = d
+			best = p
+	return best
+
 func _small_title(sid: String) -> String:
 	for sh in City.CHENAR_SHOPS:
 		if sh[0] == sid:
@@ -2269,6 +2307,96 @@ func install_mod_url(url: String) -> void:
 		hud.show_toast("دانلود شروع نشد.")
 
 # ------------------------------------------------------------ v0.6 homework + konkur
+# ------------------------------------------------------------ v0.8 metro
+const METRO_FARE := 5000
+
+func _metro_menu(from: int) -> void:
+	var items := []
+	for i in city.metro_points.size():
+		if i == from:
+			continue
+		var mp: Dictionary = city.metro_points[i]
+		var d: float = (mp.pos as Vector3).distance_to(city.metro_points[from].pos)
+		items.append({"id": str(i), "name": "ایستگاه " + str(mp.name), "price": METRO_FARE,
+			"desc": GameState.fa_num(int(3 + d / 60.0)) + " دقیقه با قطار", "button": "سوار شو"})
+	hud.open_menu("مترو تهران — ایستگاه " + str(city.metro_points[from].name), "بلیت تک‌سفره: " + GameState.fa_money(METRO_FARE), items, _metro_ride.bind(from))
+
+func _metro_ride(it: Dictionary, from: int) -> void:
+	if not GameState.pay(METRO_FARE, "بلیت مترو"):
+		return
+	hud.close_menu()
+	var to: Dictionary = city.metro_points[int(it.id)]
+	var mins := 3.0 + (to.pos as Vector3).distance_to(city.metro_points[from].pos) / 60.0
+	advance_minutes(mins)
+	player.teleport(to.pos, to.yaw)
+	hud.show_toast("🚇 با مترو رسیدی به ایستگاه " + str(to.name) + ".")
+	save_now(false)
+
+# ------------------------------------------------------------ v0.8 Yalda night (شب یلدا)
+const HAFEZ := [
+	"یوسف گم‌گشته بازآید به کنعان غم مخور\nکلبهٔ احزان شود روزی گلستان غم مخور",
+	"درخت دوستی بنشان که کام دل به بار آرد\nنهال دشمنی برکن که رنج بی‌شمار آرد",
+	"ستاره‌ای بدرخشید و ماه مجلس شد\nدل رمیدهٔ ما را انیس و مونس شد",
+	"اگر آن ترک شیرازی به دست آرد دل ما را\nبه خال هندویش بخشم سمرقند و بخارا را",
+	"دوش دیدم که ملائک در میخانه زدند\nگل آدم بسرشتند و به پیمانه زدند",
+	"صبا به لطف بگو آن غزال رعنا را\nکه سر به کوه و بیابان تو داده‌ای ما را",
+	"حال دل با تو گفتنم هوس است\nخبر دل شنفتنم هوس است",
+]
+var _yalda_t := 0.0
+var _yalda_on := false
+var yalda_ate_day := -1
+
+## Yalda: the last night of Azar on the game calendar, or the real Yalda nights (20-22 Dec).
+func is_yalda() -> bool:
+	var night: bool = GameState.minutes >= 17.0 * 60.0 or GameState.minutes < 3.0 * 60.0
+	if not night:
+		return false
+	var d := Time.get_date_dict_from_system()
+	var real: bool = int(d.month) == 12 and int(d.day) >= 20 and int(d.day) <= 22
+	return real or School.year_day() == 11
+
+func _yalda_tick(delta: float) -> void:
+	_yalda_t -= delta
+	if _yalda_t > 0.0 or city == null:
+		return
+	_yalda_t = 3.0
+	var on := is_yalda()
+	if on != _yalda_on:
+		_yalda_on = on
+		city.set_yalda(on)
+		if on:
+			GameState.send_message("مامان", "امشب شب یلداست! سفره رو توی هال چیدیم؛ هندونه و انار و فال حافظ. زود بیا خونه ❤️")
+			hud.show_toast("🍉 امشب شب یلداست! سفرهٔ یلدا در هال خانه‌ات چیده شده.")
+
+func _yalda_menu() -> void:
+	var items := [
+		{"id": "fal", "name": "فال حافظ", "price": 0, "desc": "نیت کن و دیوان را باز کن", "button": "باز کن"},
+		{"id": "eat", "name": "هندوانه و انار و آجیل", "price": 0, "desc": ("امشب خوردی" if yalda_ate_day == GameState.day else "+۴۰ سیری، +۳۰ آب، +۱۵ انرژی"), "button": "بخور"},
+	]
+	if School.is_student() and not GameState.homework.is_empty():
+		items.append({"id": "hw", "name": "انجام تکلیف", "price": 0, "desc": "تکلیف شب", "button": "بنویس"})
+	hud.open_menu("شب یلدا", "«بلندترین شب سال؛ دور هم، با فال حافظ.»", items, _yalda_pick)
+
+func _yalda_pick(it: Dictionary) -> void:
+	match str(it.id):
+		"fal":
+			hud.close_menu()
+			var v: String = HAFEZ[randi() % HAFEZ.size()]
+			hud.confirm("فال حافظ\n\n" + v, "ان‌شاءالله خیر است", func(): pass, "")
+		"eat":
+			if yalda_ate_day == GameState.day:
+				hud.show_toast("امشب حسابی خوردی!")
+				return
+			yalda_ate_day = GameState.day
+			GameState.hunger = minf(100.0, GameState.hunger + 40.0)
+			GameState.thirst = minf(100.0, GameState.thirst + 30.0)
+			GameState.energy = minf(100.0, GameState.energy + 15.0)
+			hud.close_menu()
+			hud.show_toast("هندوانهٔ شیرین و انار دون‌شده… یلدا مبارک!")
+		"hw":
+			hud.close_menu()
+			_do_homework()
+
 ## v0.7 gas station: 900 toman per percent of the tank.
 const FUEL_PRICE := 900
 var _fuel_asked := 0.0

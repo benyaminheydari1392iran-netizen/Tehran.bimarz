@@ -1920,6 +1920,125 @@ def build_gas_station():
     gs.box((0, by0 - 0.6, 2.75), (14.4, 1.2, 0.08), white)   # entrance canopy
     export(os.path.join(OUT, "gas_station.glb"), [gs.obj()])
 
+# ============================================================ metro entrance (ورودی مترو)
+# References (2026-12-19, /workspace/work/ref/metro: Tajrish and Navvab-Safavi entrances, Shahid
+# Beheshti, Boostan-e Laleh, Mahdiyeh): a stone-clad kiosk with a deep stepped arch in red-brown
+# stone rings over the stair mouth, the yellow square Tehran Metro logo top-right, the station name
+# in Persian above the arch (added in Godot), grey granite paving, stainless handrails down the stairs.
+# Output: $TB_OUT/metro_entrance.glb, 6 x 4.5 x 5 m, front (arch) at Blender y = 0, body toward +Y.
+def build_metro_entrance():
+    reset(); B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
+    stone = mat("me_stone", img=image("me_stone", B.tex_stone(256, '#B9AA95', 4, 2, 3)), rough=0.8)
+    ring = [mat("me_r%d" % i, color=hexc(c), rough=0.6) for i, c in enumerate(['#8E4A33', '#A45A3E', '#B9694A'])]
+    gran = mat("me_gran", img=image("me_gran", B.tex_stone(256, '#8E8C88', 3, 1, 5)), rough=0.5)
+    dark = mat("me_dark", color=hexc('#0B0B0D'), rough=1.0)
+    steel = mat("me_steel", color=hexc('#C9CDD1'), rough=0.25, metal=0.9)
+    yel = mat("me_yel", color=hexc('#F2C230'), rough=0.4, emit=(hexc('#F2C230'), 0.6))
+    blk = mat("me_blk", color=hexc('#111111'), rough=0.5)
+    lamp = mat("me_lamp", color=hexc('#FFFFFF'), rough=0.2, emit=(hexc('#FFF2D6'), 2.5))
+    me = MB("metro_entrance")
+    W, D, H = 6.0, 4.5, 5.0
+    ow, oh = 2.6, 3.0           # opening
+    me.box((0, D / 2, H / 2), (W, D, H), stone, tile=1.5, skip=('front',))
+    # front with the opening (pointed-ish round arch), as quads around it
+    me.face([(-W / 2, 0, 0), (-ow / 2 - 0.9, 0, 0), (-ow / 2 - 0.9, 0, H), (-W / 2, 0, H)], stone, tile=1.5)
+    me.face([(ow / 2 + 0.9, 0, 0), (W / 2, 0, 0), (W / 2, 0, H), (ow / 2 + 0.9, 0, H)], stone, tile=1.5)
+    me.face([(-ow / 2 - 0.9, 0, oh + 0.9), (ow / 2 + 0.9, 0, oh + 0.9), (ow / 2 + 0.9, 0, H), (-ow / 2 - 0.9, 0, H)], stone, tile=1.5)
+    # three stepped rings, each 0.3 deep, outer one flush with the facade
+    for k in range(3):
+        r_out = ow / 2 + 0.9 - k * 0.3
+        r_in = r_out - 0.3
+        y0, y1 = k * 0.3, (k + 1) * 0.3
+        spring = oh + 0.9 - r_out
+        seg = 14
+        for i in range(seg):
+            a0 = math.pi * i / seg; a1 = math.pi * (i + 1) / seg
+            P = lambda r, a, y: (math.cos(a) * r, y, spring + math.sin(a) * r)
+            me.face([P(r_out, a0, y0), P(r_out, a1, y0), P(r_in, a1, y0), P(r_in, a0, y0)][::-1], ring[k])
+            me.face([P(r_in, a0, y0), P(r_in, a1, y0), P(r_in, a1, y1), P(r_in, a0, y1)], ring[k])
+        for sx in (-1, 1):
+            me.face([(sx * r_out, y0, 0), (sx * r_in, y0, 0), (sx * r_in, y0, spring), (sx * r_out, y0, spring)][::sx], ring[k])
+            me.face([(sx * r_in, y0, 0), (sx * r_in, y1, 0), (sx * r_in, y1, spring), (sx * r_in, y0, spring)][::-sx], ring[k])
+    # stairs going down into the dark
+    sw = ow - 0.2
+    for k in range(7):
+        y = 0.9 + k * 0.35
+        z = -k * 0.18
+        me.box((0, y + 0.175, z + 0.05), (sw, 0.35, 0.1), gran, tile=0.8)
+    me.box((0, D - 0.2, 1.0), (sw + 0.2, 0.1, 3.0), dark)                       # black depth
+    me.face([(-sw / 2, 0.9, 3.2), (sw / 2, 0.9, 3.2), (sw / 2, D - 0.2, 3.2), (-sw / 2, D - 0.2, 3.2)][::-1], dark)
+    for sx in (-1, 1):
+        me.face([(sx * sw / 2, 0.9, -1.4), (sx * sw / 2, D - 0.2, -1.4), (sx * sw / 2, D - 0.2, 3.2), (sx * sw / 2, 0.9, 3.2)][::-sx], stone, tile=1.5)
+        me.box((sx * (sw / 2 - 0.12), 2.0, 0.6), (0.05, 2.6, 0.05), steel)          # handrails
+    me.box((0, 0.6, 0.03), (sw, 1.2, 0.06), gran, tile=0.8)                         # landing
+    # yellow metro logo square, top right of the arch
+    lx, lz = 1.95, 4.15
+    me.box((lx, -0.03, lz), (0.75, 0.06, 0.75), yel)
+    me.face([(lx - 0.25, -0.07, lz - 0.22), (lx + 0.25, -0.07, lz - 0.22), (lx + 0.25, -0.07, lz + 0.05), (lx - 0.25, -0.07, lz + 0.05)], blk)
+    me.face([(lx - 0.25, -0.07, lz + 0.05), (lx + 0.05, -0.07, lz + 0.05), (lx - 0.05, -0.07, lz + 0.24), (lx - 0.25, -0.07, lz + 0.24)], blk)
+    me.box((0, 1.5, 3.15), (1.6, 0.3, 0.04), lamp)
+    me.box((0, D / 2, H + 0.08), (W + 0.2, D + 0.2, 0.16), stone, tile=1.5)
+    export(os.path.join(OUT, "metro_entrance.glb"), [me.obj()])
+
+# ============================================================ Yalda spread (سفرهٔ شب یلدا)
+# References (2026-12-19, /workspace/work/ref/yalda: Digikala/Denzo Yalda table photos): a red
+# termeh cloth with paisley, a halved watermelon cut into red wedges with green rind, split
+# pomegranates and a bowl of arils, a bowl of mixed nuts, a Divan of Hafez, small candles in gold cups.
+# Output: items/yalda_sofreh.glb sized for the 1.0 x 0.6 coffee table top (origin at table top).
+def tex_termeh(n=256, seed=331):
+    rng = np.random.default_rng(seed)
+    img = np.zeros((n, n, 3), np.float32); img[:] = hexc('#8E1B22')
+    yy, xx = np.mgrid[0:n, 0:n]
+    for _ in range(26):
+        cx, cy = rng.integers(0, n, 2); r = rng.integers(10, 20)
+        d = np.hypot(xx - cx, (yy - cy) * 1.4)
+        img[(d < r) & (d > r - 3)] = hexc('#D9A441')
+        img[d < r * 0.35] = hexc('#1F4E5A')
+    img[:6] = img[-6:] = hexc('#D9A441'); img[:, :6] = img[:, -6:] = hexc('#D9A441')
+    return img
+
+def build_yalda():
+    reset(); B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
+    termeh = mat("y_termeh", img=image("y_termeh", tex_termeh()), rough=0.9)
+    rind = mat("y_rind", color=hexc('#2E6B2A'), rough=0.6)
+    flesh = mat("y_flesh", color=hexc('#E0313B'), rough=0.6)
+    anar = mat("y_anar", color=hexc('#9E1B2A'), rough=0.45)
+    aril = mat("y_aril", color=hexc('#C8102E'), rough=0.2, emit=(hexc('#5A0010'), 0.3))
+    brass = mat("y_brass", color=hexc('#C9A043'), rough=0.3, metal=0.9)
+    nut = mat("y_nut", color=hexc('#B07A45'), rough=0.8)
+    book = mat("y_book", color=hexc('#5A2A1A'), rough=0.6)
+    page = mat("y_page", color=hexc('#EFE6CF'), rough=0.9)
+    flame = mat("y_flame", color=hexc('#FFC24A'), rough=0.2, emit=(hexc('#FF9A2A'), 4.0))
+    wax = mat("y_wax", color=hexc('#F4EEE2'), rough=0.6)
+    y = MB("yalda_sofreh")
+    y.box((0, 0, 0.004), (1.04, 0.64, 0.008), termeh, tile=0.5)
+    y.box((0, -0.33, -0.06), (1.04, 0.01, 0.12), termeh, tile=0.5)        # cloth hanging over the front
+    # watermelon half (dome) + 3 wedges
+    y.lathe([(0.0, 0.0), (0.15, 0.0), (0.145, 0.04), (0.12, 0.09), (0.07, 0.125), (0.0, 0.135)], rind, seg=18, c=(-0.28, 0.08, 0.008))
+    y.face([( -0.28 + 0.15 * math.cos(a), 0.08 + 0.15 * math.sin(a), 0.0105) for a in np.linspace(0, 2 * math.pi, 19)[:-1]], flesh)
+    for k in range(3):
+        x = -0.05 + k * 0.09
+        y.face([(x, -0.17, 0.01), (x + 0.07, -0.17, 0.01), (x + 0.035, -0.17, 0.09)], flesh)
+        y.face([(x + 0.035, -0.15, 0.09), (x + 0.07, -0.15, 0.01), (x, -0.15, 0.01)], flesh)
+        y.box((x + 0.035, -0.16, 0.012), (0.075, 0.025, 0.006), rind)
+    # pomegranates and a brass bowl of arils
+    for (px, py) in ((0.2, 0.15), (0.3, 0.05)):
+        y.lathe([(0.0, 0.0), (0.045, 0.006), (0.055, 0.04), (0.04, 0.08), (0.015, 0.09), (0.02, 0.105), (0.0, 0.1)], anar, seg=12, c=(px, py, 0.008))
+    y.lathe([(0.0, 0.0), (0.03, 0.0), (0.03, 0.02), (0.09, 0.06), (0.0, 0.06)], brass, seg=16, c=(0.33, -0.15, 0.008))
+    y.lathe([(0.085, 0.055), (0.05, 0.07), (0.0, 0.075)], aril, seg=16, c=(0.33, -0.15, 0.008))
+    # nuts bowl
+    y.lathe([(0.0, 0.0), (0.04, 0.0), (0.08, 0.05), (0.0, 0.05)], brass, seg=16, c=(0.05, 0.17, 0.008))
+    y.lathe([(0.075, 0.045), (0.04, 0.065), (0.0, 0.07)], nut, seg=16, c=(0.05, 0.17, 0.008))
+    # Divan of Hafez
+    y.box((-0.38, -0.17, 0.028), (0.16, 0.22, 0.04), book)
+    y.box((-0.375, -0.17, 0.028), (0.15, 0.21, 0.034), page, skip=('top', 'bottom'))
+    # candles in brass cups
+    for (cx, cy) in ((-0.12, 0.2), (0.43, 0.22), (-0.45, 0.18)):
+        y.lathe([(0.0, 0.0), (0.03, 0.0), (0.03, 0.03), (0.0, 0.03)], brass, seg=12, c=(cx, cy, 0.008))
+        y.lathe([(0.0, 0.0), (0.02, 0.0), (0.02, 0.07), (0.0, 0.07)], wax, seg=10, c=(cx, cy, 0.03))
+        y.lathe([(0.0, 0.0), (0.008, 0.01), (0.0, 0.035)], flame, seg=8, c=(cx, cy, 0.1))
+    export(os.path.join(ITEMS, "yalda_sofreh.glb"), [y.obj()])
+
 if WHAT in ("all", "kababi"):
     build_kababi()
 if WHAT in ("all", "supermarket"):
@@ -1939,6 +2058,10 @@ if WHAT in ("all", "shopitems"):
     build_shop_items()
 if WHAT in ("all", "gas"):
     build_gas_station()
+if WHAT in ("all", "metro"):
+    build_metro_entrance()
+if WHAT in ("all", "yalda"):
+    build_yalda()
 if WHAT in ("all", "chair"):
     build_chair()
 print("DONE interiors")

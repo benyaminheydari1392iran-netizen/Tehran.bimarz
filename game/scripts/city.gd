@@ -54,6 +54,8 @@ var light_mats := {}         # same keys -> StandardMaterial3D (shared, so all s
 var xings: Array = []        # intersection centres (Vector3)
 var home_rug: MeshInstance3D
 var home_vase: Node3D
+var home_hw_zone: Area3D
+var yalda_node: Node3D     # v0.8 Yalda spread on the home coffee table (visible on Yalda night)
 var gas_zone := AABB()     # v0.7 forecourt under the canopy (world space): stop a car here to refuel
 var school_sign: Label3D
 var school_node: Node3D
@@ -103,6 +105,8 @@ func _reserve_specials() -> void:
 	reserved.append(Rect2(35, 65, 50, 30))    # Laleh park
 	reserved.append(Rect2(62, -57, 20, 35))   # covered bazaar (v0.5)
 	reserved.append(Rect2(98, 7, 27, 21))     # gas station (v0.7)
+	for me in METRO:                          # metro entrances (v0.8)
+		reserved.append(Rect2(me[1] - 4.0, (11.0 if me[2] > 0 else -11.0 - 6.0), 8.0, 6.0))
 	reserved.append(_foot(110, 14, 12, -1))   # v0.6 school (دبستان / دبیرستان)
 
 func _foot(cx: float, w: float, d: float, side: int) -> Rect2:
@@ -230,6 +234,9 @@ const CHENAR_SHOPS := [
 	["labaniat", "لبنیات محلی", Color("#a16207"), Color("#fefce8")],
 	["tamirgah", "تعمیرگاه و لوازم یدکی", Color("#3f3f46"), Color("#fde047")],
 ]
+## v0.8 metro entrances: name, x, side (+1 south / -1 north). Fast travel between them.
+const METRO := [["ترمینال غرب", -45.0, 1], ["بازار تهران", 40.0, -1], ["بوستان لاله", 20.0, 1]]
+var metro_points := []     # [{name, pos (street-side exit), yaw}]
 var _shop_i := 0
 const SMALL_SHOPS := ["نانوایی سنگک", "آرایشگاه", "قنادی", "عطاری", "داروخانه", "میوه‌فروشی", "لوازم‌التحریر", "کافه", "بانک", "کفش", "ابزارفروشی", "آژانس املاک", "خشکشویی", "کتاب‌فروشی"]
 const SIGN_COLS := [Color(0.1, 0.35, 0.6), Color(0.6, 0.1, 0.12), Color(0.08, 0.45, 0.25), Color(0.75, 0.55, 0.05), Color(0.35, 0.15, 0.45), Color(0.15, 0.15, 0.15)]
@@ -783,6 +790,7 @@ func _specials() -> void:
 	_mosque()
 	_bazaar()
 	_gas_station()
+	_metro()
 
 func _shop_root(cx: float, side: int) -> Node3D:
 	var n := Node3D.new()
@@ -1715,6 +1723,17 @@ func set_board(text: String) -> void:
 	if board_label:
 		board_label.text = text
 
+## v0.8: Yalda spread on the coffee table (and the table's prompt) on Yalda night.
+func set_yalda(on: bool) -> void:
+	if yalda_node != null:
+		yalda_node.visible = on
+	if home_vase != null and on:
+		home_vase.visible = false
+	elif not on:
+		refresh_home_rug()
+	if home_hw_zone != null:
+		home_hw_zone.set_meta("prompt", "شب یلدا" if on else "انجام تکلیف")
+
 func refresh_home_rug() -> void:
 	if home_rug != null:
 		home_rug.visible = int(GameState.inventory.get("carpet", 0)) > 0
@@ -1782,6 +1801,42 @@ func _gas_station() -> void:
 	pz.set_meta("prompt", "سوخت‌گیری")
 	n.add_child(pz)
 	interactables.append(pz)
+
+func _metro() -> void:
+	for i in METRO.size():
+		var me: Array = METRO[i]
+		var g := AssetHook.instance("building", "metro_entrance")
+		var n := Node3D.new()
+		n.name = "Metro_%d" % i
+		n.position = Vector3(me[1], SLAB, 11.2 if me[2] > 0 else -11.2)
+		n.rotation.y = PI if me[2] > 0 else 0.0
+		add_child(n)
+		if g != null:
+			n.add_child(g)
+		for sx in [-1.0, 1.0]:
+			Mat.add_box_collider(n, Vector3(1.7, 5.0, 4.5), Vector3(sx * 2.15, 2.5, -2.25))
+		Mat.add_box_collider(n, Vector3(2.6, 0.6, 3.6), Vector3(0, 0.3, -2.5))     # stair well: can't walk down into the void
+		Mat.label3d(n, "مترو  " + str(me[0]), Vector3(-0.3, 4.15, 0.08), 56, Color(0.98, 0.95, 0.88), 0, 3)
+		var ol := OmniLight3D.new()
+		ol.position = Vector3(0, 3.0, -0.8)
+		ol.light_color = Color(1, 0.92, 0.8)
+		ol.light_energy = 0.9
+		ol.omni_range = 5.0
+		n.add_child(ol)
+		var zone := Area3D.new()
+		zone.collision_layer = 0
+		zone.collision_mask = 2
+		var zcs := CollisionShape3D.new()
+		var zb := BoxShape3D.new()
+		zb.size = Vector3(3.0, 2.4, 2.0)
+		zcs.shape = zb
+		zone.add_child(zcs)
+		zone.position = Vector3(0, 1.2, 0.2)
+		zone.set_meta("shop", "metro:%d" % i)
+		zone.set_meta("prompt", "سوار مترو شو")
+		n.add_child(zone)
+		interactables.append(zone)
+		metro_points.append({"name": me[0], "pos": n.to_global(Vector3(0, 0.2, 2.2)), "yaw": n.global_rotation.y + PI})
 
 func _bazaar() -> void:
 	var g := AssetHook.instance("building", "bazaar")
@@ -2371,6 +2426,7 @@ func _hostel_home(n: Node3D, W: float, D: float) -> void:
 	hw.position = Vector3(-3.3, 1.0, zb + 2.0)
 	hw.set_meta("shop", "homework")
 	hw.set_meta("prompt", "انجام تکلیف")
+	home_hw_zone = hw
 	n.add_child(hw)
 	interactables.append(hw)
 	home_rug.name = "HomeRug"
@@ -2384,6 +2440,12 @@ func _hostel_home(n: Node3D, W: float, D: float) -> void:
 		var a := TAU * k / 5.0
 		Mat.sphere(home_vase, 0.06, Vector3(cos(a) * 0.12, 0.42, sin(a) * 0.12), Mat.col(Color(0.98, 0.85, 0.3), 0.7), Vector3.ONE, 6)
 	refresh_home_rug()
+	yalda_node = AssetHook.instance("item", "yalda_sofreh")
+	if yalda_node != null:
+		yalda_node.name = "YaldaSofreh"
+		yalda_node.position = Vector3(-3.3, 0.4, zb + 2.0)
+		n.add_child(yalda_node)
+		yalda_node.visible = false
 	# floor lamp + shelf
 	Mat.cyl(n, 0.02, 0.02, 1.6, Vector3(xl + 0.4, 0.8, zb + 0.4), Mat.col(Color(0.2, 0.2, 0.2), 0.4, 0.7))
 	Mat.cyl(n, 0.15, 0.25, 0.3, Vector3(xl + 0.4, 1.65, zb + 0.4), Mat.col(Color(1, 0.92, 0.75), 0.6, 0, Color(1, 0.85, 0.6), 1.0))
