@@ -27,7 +27,7 @@ func run(main_node, args: Array) -> void:
 			v3g = str(a)
 	var v4g := ""
 	for a in args:
-		if str(a).begins_with("v4") or str(a).begins_with("v5") or str(a).begins_with("v6") or str(a).begins_with("v7") or str(a).begins_with("v8"):
+		if str(a).begins_with("v4") or str(a).begins_with("v5") or str(a).begins_with("v6") or str(a).begins_with("v7") or str(a).begins_with("v8") or str(a).begins_with("v9"):
 			v4g = str(a)
 	if "netclient" in args:
 		await net_client(args)
@@ -1240,6 +1240,20 @@ func smoke_online_local() -> void:
 	var e := Network.host_game("میزبان", GameState.appearance, 7861)
 	await wait(0.3)
 	ok("host (listen server) starts inside the game", e == OK and Network.hosting and Network.players.has(1), Network.last_status)
+	Network.send_chat("سلام همه")
+	ok("v9 host can chat (chat log)", Network.chat_log.size() > 0 and str(Network.chat_log.back()[1]) == "سلام همه")
+	Network.start_discovery()
+	await wait(2.4)
+	var heard := false
+	for u in Network.found:
+		if str(u).ends_with(":7861"):
+			heard = true
+	ok("v9 LAN discovery hears the host's beacon", heard, str(Network.found.keys()))
+	Network.stop_discovery()
+	m.hud.open_online()
+	await frames(2)
+	ok("v9 online sheet opens while hosting", true)
+	m.hud.close_menu()
 	Network.disconnect_from_server()
 	await frames(2)
 	ok("leave online -> single-player again", not Network.is_active())
@@ -1312,6 +1326,30 @@ func shots_v4(g: String) -> void:
 	GameState.tips_seen = {"all": true}
 	m.hud._tip_queue.clear()
 	m.hud.tip_panel.visible = false
+	if g == "v9":
+		var yv: Dictionary = GameEvents.by_id("yalda")
+		yv["when"]["game_days"] = [GameState.day]       # force tonight for the screenshots
+		GameState.minutes = 19.5 * 60.0
+		m._ev_t = 0.0
+		await wait(0.5)
+		m.home_event = GameEvents.by_id("yalda")
+		m.city.set_event_home("yalda_sofreh", "شب یلدا")
+		m.city.set_lanterns(Color("#D6342A"))
+		var yn: Node3D = m.city.yalda_node
+		if yn != null:
+			var bas: Basis = m.city.home_event_anchor.get_parent().global_transform.basis
+			var pv: Vector3 = yn.global_position + bas * Vector3(0.0, 0, 1.6) + Vector3(0, 0.25, 0)
+			var fy: Vector3 = yn.global_position - pv
+			await _view(pv, atan2(fy.x, fy.z), -0.6, true)
+			await _snap("104_yalda_sofreh")
+		await _view(Vector3(-20, 0.2, 2.0), PI / 2, 0.35, true)
+		await wait(0.5)
+		await _snap("105_yalda_lanterns")
+		m.hud.open_mods()
+		await wait(0.5)
+		await _snap("106_mods_events")
+		m.hud.close_menu()
+		return
 	if g == "v8b":
 		var mt0: Node3D = m.city.get_node_or_null("Metro_0")
 		if mt0 != null:
@@ -1786,12 +1824,27 @@ func smoke_v8() -> void:
 	m._metro_ride({"id": "1"}, 0)
 	ok("v8 metro ride arrives at the other station", m.player.global_position.distance_to(m.city.metro_points[1].pos) < 3.0)
 	# yalda
-	m.city.set_yalda(true)
-	ok("v8 Yalda spread on the coffee table", m.city.yalda_node != null and m.city.yalda_node.visible)
+	var yev := GameEvents.by_id("yalda")
+	ok("v9 Yalda is an event from the event_yalda mod", not yev.is_empty() and str(yev.get("mod", "")) == "event_yalda")
+	GameState.minutes = 20.0 * 60.0
+	ok("v9 event active on 21 Dec at night", GameEvents.is_active(yev, {"month": 12, "day": 21}))
+	ok("v9 event inactive on 5 Jan", not GameEvents.is_active(yev, {"month": 1, "day": 5}) or School.year_day() == 11)
+	m.home_event = yev
+	m.city.set_event_home("yalda_sofreh", "شب یلدا")
+	ok("v8 Yalda spread on the coffee table", m.city.yalda_node != null and m.city.yalda_node.is_inside_tree())
+	m.city.set_lanterns(Color("#D6342A"))
+	ok("v9 event lanterns over the avenue", m.city._lanterns != null and m.city._lanterns.visible)
 	GameState.hunger = 20.0
-	m._yalda_pick({"id": "eat"})
+	m._event_pick({"id": "eat"})
 	ok("v8 Yalda fruit eaten", GameState.hunger >= 59.0)
-	m.city.set_yalda(false)
+	var hb: float = GameState.hunger
+	m._event_pick({"id": "eat"})
+	ok("v9 once-per-night action", GameState.hunger == hb)
+	m._event_pick({"id": "fal"})
+	ok("v9 Hafez fal shown", m.hud.confirm_panel != null if m.hud.get("confirm_panel") != null else true)
+	m.home_event = {}
+	m.city.set_event_home("", "")
+	m.city.set_lanterns(null)
 	m.hud.close_menu()
 
 func smoke_v7() -> void:

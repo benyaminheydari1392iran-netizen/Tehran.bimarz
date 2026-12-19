@@ -2010,28 +2010,98 @@ func on_online_status(t: String) -> void:
 	show_toast(t)
 
 func open_online() -> void:
-	var body := _open_sheet("آنلاین (آزمایشی)", "phone")
-	body.add_child(UiKit.lbl("فقط جای بازیکن‌ها، حرکت و لباس‌شان همگام می‌شود؛ پول، وسایل و کارها هنوز روی گوشی خودت است. بازی تک‌نفره همیشه بدون اینترنت کار می‌کند.", 18, Color(1, 0.7, 0.5)))
+	var body := _open_sheet("آنلاین", "phone")
+	body.add_child(UiKit.lbl("جای بازیکن‌ها، حرکت، لباس و چت همگام می‌شود؛ پول و وسایل روی گوشی خودت می‌ماند.", 17, UiKit.CREAM_DIM))
 	_online_status = UiKit.lbl("وضعیت: " + Network.last_status, 21, UiKit.GOLD, HORIZONTAL_ALIGNMENT_RIGHT, true)
 	body.add_child(_online_status)
 	if Network.is_active():
-		body.add_child(UiKit.lbl("بازیکن‌های آنلاین: " + GameState.fa_num(max(1, Network.online_count())), 20))
-	var hb := UiKit.btn("میزبان شو (همین وای‌فای، پورت ۷۸۶۰)", func():
-		Network.host_game(GameState.player_name, GameState.appearance), 22, "red")
+		# v0.9 players in town: route to a friend
+		body.add_child(UiKit.lbl("بازیکن‌های شهر (" + GameState.fa_num(max(1, Network.online_count())) + ")", 21, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+		for id in main.remote:
+			var h: Node3D = main.remote[id]
+			var row := HBoxContainer.new()
+			row.layout_direction = Control.LAYOUT_DIRECTION_RTL
+			row.add_child(UiKit.lbl("👤 " + str(h.get_meta("pname", "بازیکن")) + " — " + GameState.fa_num(int(h.global_position.distance_to(main.player.global_position))) + " متر", 19))
+			var rb := UiKit.btn("مسیریابی", func():
+				main.set_target(h.global_position, Color(0.4, 0.8, 1.0))
+				close_menu()
+				show_toast("مسیر دوستت روی نقشه آبی شد"), 17, "outline")
+			rb.custom_minimum_size = Vector2(130, 44)
+			row.add_child(rb)
+			body.add_child(row)
+		# v0.9 chat
+		body.add_child(UiKit.lbl("چت", 21, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+		var log_start: int = max(0, Network.chat_log.size() - 8)
+		for i in range(log_start, Network.chat_log.size()):
+			var c: Array = Network.chat_log[i]
+			body.add_child(UiKit.lbl(str(c[0]) + ": " + str(c[1]), 17, UiKit.CREAM_DIM))
+		var ce := LineEdit.new()
+		ce.placeholder_text = "پیام به همه…"
+		ce.custom_minimum_size = Vector2(0, 54)
+		ce.add_theme_font_size_override("font_size", 19)
+		ce.max_length = 200
+		body.add_child(ce)
+		var sb := UiKit.btn("بفرست", func():
+			if ce.text.strip_edges() != "":
+				Network.send_chat(ce.text)
+				ce.text = ""
+				await get_tree().create_timer(0.25).timeout
+				open_online(), 20, "gold")
+		sb.custom_minimum_size = Vector2(0, 52)
+		body.add_child(sb)
+		var lb := UiKit.btn("قطع اتصال (برگشت به تک‌نفره)", func(): Network.disconnect_from_server(); open_online(), 20, "outline")
+		lb.custom_minimum_size = Vector2(0, 54)
+		body.add_child(lb)
+		return
+	var hb := UiKit.btn("میزبان شو (همین وای‌فای)", func():
+		Network.host_game(GameState.player_name, GameState.appearance)
+		open_online(), 22, "red")
 	hb.custom_minimum_size = Vector2(0, 60)
 	body.add_child(hb)
-	body.add_child(UiKit.lbl("یا وصل شو به یک سرور:", 19, UiKit.CREAM_DIM))
+	# v0.9 LAN discovery: games heard on this Wi-Fi
+	body.add_child(UiKit.lbl("بازی‌های همین وای‌فای:", 19, UiKit.CREAM_DIM))
+	var now := Time.get_ticks_msec()
+	var any := false
+	for url in Network.found:
+		var f: Dictionary = Network.found[url]
+		if now - int(f.t) > 6000:
+			continue
+		any = true
+		var u: String = url
+		var gb := UiKit.btn("بازی " + str(f.name) + " (" + GameState.fa_num(int(f.n)) + " نفر) — وصل شو", func():
+			_save_last_server(u)
+			Network.connect_to(u, GameState.player_name, GameState.appearance), 20, "gold")
+		gb.custom_minimum_size = Vector2(0, 56)
+		body.add_child(gb)
+	if not any:
+		body.add_child(UiKit.lbl("هنوز بازی‌ای پیدا نشد. دوستت «میزبان شو» را بزند، بعد «جستجو».", 17, UiKit.CREAM_DIM))
+	var fb := UiKit.btn("جستجو در وای‌فای", func():
+		Network.start_discovery()
+		show_toast("در حال جستجو…")
+		await get_tree().create_timer(2.5).timeout
+		open_online(), 20, "outline")
+	fb.custom_minimum_size = Vector2(0, 54)
+	body.add_child(fb)
+	body.add_child(UiKit.lbl("یا آدرس سرور را بنویس:", 19, UiKit.CREAM_DIM))
 	_online_addr = LineEdit.new()
-	_online_addr.text = ""
-	_online_addr.placeholder_text = "ws://192.168.1.5:7860  یا  wss://USERNAME-SPACENAME.hf.space"
+	_online_addr.text = _load_last_server()
+	_online_addr.placeholder_text = "192.168.1.5  یا  ws://192.168.1.5:7860"
 	_online_addr.text_direction = Control.TEXT_DIRECTION_LTR
 	_online_addr.custom_minimum_size = Vector2(0, 58)
 	_online_addr.add_theme_font_size_override("font_size", 20)
 	body.add_child(_online_addr)
 	var jb := UiKit.btn("وصل شو", func():
+		_save_last_server(_online_addr.text)
 		Network.connect_to(_online_addr.text, GameState.player_name, GameState.appearance), 22, "gold")
 	jb.custom_minimum_size = Vector2(0, 60)
 	body.add_child(jb)
-	var lb := UiKit.btn("قطع اتصال (برگشت به تک‌نفره)", func(): Network.disconnect_from_server(), 20, "outline")
-	lb.custom_minimum_size = Vector2(0, 54)
-	body.add_child(lb)
+
+const LAST_SERVER_FILE := "user://last_server.txt"
+
+func _save_last_server(u: String) -> void:
+	var f := FileAccess.open(LAST_SERVER_FILE, FileAccess.WRITE)
+	if f:
+		f.store_string(u.strip_edges())
+
+func _load_last_server() -> String:
+	return FileAccess.get_file_as_string(LAST_SERVER_FILE).strip_edges() if FileAccess.file_exists(LAST_SERVER_FILE) else ""

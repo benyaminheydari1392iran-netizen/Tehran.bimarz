@@ -55,7 +55,9 @@ var xings: Array = []        # intersection centres (Vector3)
 var home_rug: MeshInstance3D
 var home_vase: Node3D
 var home_hw_zone: Area3D
-var yalda_node: Node3D     # v0.8 Yalda spread on the home coffee table (visible on Yalda night)
+var yalda_node: Node3D     # model of the active event on the home table (e.g. Yalda spread)
+var home_event_anchor: Node3D
+var _lanterns: Node3D     # v0.8 Yalda spread on the home coffee table (visible on Yalda night)
 var gas_zone := AABB()     # v0.7 forecourt under the canopy (world space): stop a car here to refuel
 var school_sign: Label3D
 var school_node: Node3D
@@ -1729,16 +1731,64 @@ func set_board(text: String) -> void:
 	if board_label:
 		board_label.text = text
 
-## v0.8: Yalda spread on the coffee table (and the table's prompt) on Yalda night.
-func set_yalda(on: bool) -> void:
+## v0.9: an event's model on the home coffee table ("" removes it) and the table's prompt.
+func set_event_home(model_id: String, prompt: String) -> void:
 	if yalda_node != null:
-		yalda_node.visible = on
-	if home_vase != null and on:
-		home_vase.visible = false
-	elif not on:
-		refresh_home_rug()
+		yalda_node.queue_free()
+		yalda_node = null
+	if model_id != "" and home_event_anchor != null:
+		yalda_node = AssetHook.instance("item", model_id)
+		if yalda_node != null:
+			yalda_node.name = "EventModel"
+			home_event_anchor.add_child(yalda_node)
+	refresh_home_rug()
 	if home_hw_zone != null:
-		home_hw_zone.set_meta("prompt", "شب یلدا" if on else "انجام تکلیف")
+		home_hw_zone.set_meta("prompt", prompt if model_id != "" and prompt != "" else "انجام تکلیف")
+
+func set_yalda(on: bool) -> void:
+	set_event_home("yalda_sofreh" if on else "", "شب یلدا" if on else "")
+
+## v0.9 event decor: strings of coloured lights across the avenue between the lamp posts (null = off).
+func set_lanterns(col) -> void:
+	if col == null:
+		if _lanterns != null:
+			_lanterns.visible = false
+		return
+	if _lanterns == null:
+		_lanterns = Node3D.new()
+		_lanterns.name = "EventLanterns"
+		add_child(_lanterns)
+		var xforms := []
+		var cols := []
+		var x := -114.0
+		while x < 114.0:
+			var near := false
+			for zr in ZROADS:
+				if abs(x - zr[0]) < 9.0:
+					near = true
+			if not near:
+				for k in 23:
+					var t := float(k) / 22.0
+					var z: float = lerp(-8.1, 8.1, t)
+					var y: float = 6.2 - 1.1 * 4.0 * t * (1.0 - t)
+					xforms.append(Transform3D(Basis(), Vector3(x, SLAB + y, z)))
+			x += 12.0
+		var sm := SphereMesh.new()
+		sm.radius = 0.17
+		sm.height = 0.34
+		sm.radial_segments = 8
+		sm.rings = 4
+		var lm := StandardMaterial3D.new()
+		lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		lm.emission_enabled = true
+		var mmi := Mat.multimesh(_lanterns, sm, xforms, [], lm)
+		_lantern_mat = mmi.material_override as StandardMaterial3D
+	_lantern_mat.albedo_color = col
+	_lantern_mat.emission = col
+	_lantern_mat.emission_energy_multiplier = 3.0
+	_lanterns.visible = true
+
+var _lantern_mat: StandardMaterial3D
 
 func refresh_home_rug() -> void:
 	if home_rug != null:
@@ -2454,12 +2504,10 @@ func _hostel_home(n: Node3D, W: float, D: float) -> void:
 		var a := TAU * k / 5.0
 		Mat.sphere(home_vase, 0.06, Vector3(cos(a) * 0.12, 0.42, sin(a) * 0.12), Mat.col(Color(0.98, 0.85, 0.3), 0.7), Vector3.ONE, 6)
 	refresh_home_rug()
-	yalda_node = AssetHook.instance("item", "yalda_sofreh")
-	if yalda_node != null:
-		yalda_node.name = "YaldaSofreh"
-		yalda_node.position = Vector3(-3.3, 0.4, zb + 2.0)
-		n.add_child(yalda_node)
-		yalda_node.visible = false
+	home_event_anchor = Node3D.new()
+	home_event_anchor.name = "HomeEventAnchor"
+	home_event_anchor.position = Vector3(-3.3, 0.4, zb + 2.0)
+	n.add_child(home_event_anchor)
 	# floor lamp + shelf
 	Mat.cyl(n, 0.02, 0.02, 1.6, Vector3(xl + 0.4, 0.8, zb + 0.4), Mat.col(Color(0.2, 0.2, 0.2), 0.4, 0.7))
 	Mat.cyl(n, 0.15, 0.25, 0.3, Vector3(xl + 0.4, 1.65, zb + 0.4), Mat.col(Color(1, 0.92, 0.75), 0.6, 0, Color(1, 0.85, 0.6), 1.0))

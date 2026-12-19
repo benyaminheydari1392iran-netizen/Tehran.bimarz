@@ -57,6 +57,7 @@ const FLAG_HIDDEN := 4
 
 # ============================================================ راه‌اندازی
 func _ready() -> void:
+	chat_received.connect(_log_chat)
 	status_changed.connect(func(t): last_status = t)
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
@@ -98,6 +99,7 @@ func host_game(pname: String, look: Dictionary, port := PORT) -> Error:
 		status_changed.emit("ساخت سرور ممکن نشد (پورت %d اشغال است؟): %s" % [port, error_string(err)])
 		return err
 	hosting = true
+	host_port = port
 	my_name = _clean(pname, MAX_NAME)
 	my_look = _clean_look(look)
 	players[1] = {"name": my_name if my_name != "" else "میزبان", "look": my_look, "pos": _local_state[0], "yaw": 0.0, "spd": 0.0, "flags": 0, "t": Time.get_ticks_msec()}
@@ -198,14 +200,73 @@ func set_local_state(pos: Vector3, yaw: float, spd: float, flags := 0) -> void:
 
 
 func send_chat(text: String) -> void:
-	if is_online() and not is_server:
+	if hosting:                                   # v0.9: the host can chat too
+		text = _clean(text, MAX_CHAT)
+		if text == "":
+			return
+		var nm: String = players[1].name if players.has(1) else my_name
+		s_chat.rpc(nm, text)
+		chat_received.emit(nm, text)
+	elif is_online() and not is_server:
 		c_chat.rpc_id(1, text)
+
+# ============================================================ v0.9 LAN discovery (same Wi-Fi)
+# The host shouts a small UDP beacon every second; the Online sheet listens for a few seconds and
+# lists the games it heard, so friends join with one tap instead of typing an IP.
+const DISCOVERY_PORT := 7862
+var _beacon: PacketPeerUDP = null
+var host_port := PORT
+var _beacon_t := 0.0
+var _listen: PacketPeerUDP = null
+var found := {}            # url -> {"name", "n", "t"}
+var chat_log: Array = []   # [[from, text], ...] newest last (max 30)
+
+func _beacon_tick(delta: float) -> void:
+	if not hosting:
+		return
+	_beacon_t -= delta
+	if _beacon_t > 0.0:
+		return
+	_beacon_t = 1.0
+	if _beacon == null:
+		_beacon = PacketPeerUDP.new()
+		_beacon.set_broadcast_enabled(true)
+		_beacon.set_dest_address("255.255.255.255", DISCOVERY_PORT)
+	var msg := JSON.stringify({"g": "tbm", "v": PROTOCOL, "name": str(players[1].name) if players.has(1) else my_name, "port": host_port, "n": players.size()})
+	_beacon.put_packet(msg.to_utf8_buffer())
+
+func start_discovery() -> void:
+	found.clear()
+	if _listen != null:
+		_listen.close()
+	_listen = PacketPeerUDP.new()
+	if _listen.bind(DISCOVERY_PORT) != OK:
+		_listen = null
+
+func stop_discovery() -> void:
+	if _listen != null:
+		_listen.close()
+	_listen = null
+
+func _listen_tick() -> void:
+	if _listen == null:
+		return
+	while _listen.get_available_packet_count() > 0:
+		var pkt := _listen.get_packet()
+		var ip := _listen.get_packet_ip()
+		var d = JSON.parse_string(pkt.get_string_from_utf8())
+		if typeof(d) != TYPE_DICTIONARY or str(d.get("g", "")) != "tbm" or int(d.get("v", 0)) != PROTOCOL:
+			continue
+		var url := "ws://%s:%d" % [ip, int(d.get("port", PORT))]
+		found[url] = {"name": _clean(str(d.get("name", "")), MAX_NAME), "n": int(d.get("n", 1)), "t": Time.get_ticks_msec()}
 
 
 # ============================================================ حلقه
 func _process(delta: float) -> void:
+	_listen_tick()
 	if peer == null:
 		return
+	_beacon_tick(delta)
 	if _connect_deadline > 0 and not is_server and Time.get_ticks_msec() > _connect_deadline:
 		if peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
 			disconnect_from_server(false)
@@ -396,6 +457,11 @@ func s_snapshot(states: Dictionary) -> void:
 @rpc("authority", "call_remote", "reliable")
 func s_chat(from_name: String, text: String) -> void:
 	chat_received.emit(from_name, text)
+
+func _log_chat(from_name: String, text: String) -> void:
+	chat_log.append([from_name, text])
+	if chat_log.size() > 30:
+		chat_log.pop_front()
 
 
 # ============================================================ کمکی

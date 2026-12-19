@@ -106,3 +106,11 @@ func _on_new_day(day: int) -> void:         # نیمه‌شب
 ---
 
 *English summary:* a mod is a folder with `mod.json` in `res://mods/` (shipped) or `user://mods/` (installed). Data keys: `items`, `shop_items`, `questions`, `tips`, `messages`; `script` points at a GDScript with optional `_mod_ready(api)`, `_on_game_start(api)`, `_on_new_day(day)`; `pck` loads a resource pack that can replace game files. Install from a zip URL in Menu → Mods. Script mods have full access — install only trusted mods. API reference: `game/scripts/mod_api.gd`; loader: `game/scripts/mod_loader.gd`; example: `game/mods/example_balal/`.
+
+## رویدادها (v0.9) — `events`
+هر ماد می‌تواند رویداد زمان‌دار بسازد (نمونهٔ کامل: `game/mods/event_yalda/mod.json`):
+- `when`: `real_dates` (بازهٔ ماه/روز تقویم میلادی گوشی، مثل `[[12,20],[12,22]]`)، `game_year_day` (روزهای سال تحصیلی بازی ۰ تا ۳۴)، `game_days` (روز مطلق بازی)، `hours` (مثل `[17,3]` یعنی ۱۷ تا ۳ بامداد).
+- `toast` و `message` (یک بار در هر شب رویداد).
+- `home_model`: شناسهٔ مدل GLB در `assets/v3/items/` که روی میز هال خانه چیده می‌شود (با .pck می‌توانی مدل خودت را بیاوری).
+- `decor.lanterns`: رنگ ریسه‌های چراغ بالای خیابان.
+- `menu.actions`: کارهای کنار سفره؛ `effects` (hunger/thirst/energy/health/money)، `give` (وسیله به کیف)، `once_per_night`، `texts` (یک متن تصادفی، مثل فال)، `share_online` (متن در چت آنلاین هم فرستاده می‌شود).

@@ -16,6 +16,7 @@ extends RefCounted
 ##    "questions": {"<subject><stage>": [["question", "right", "wrong", "wrong", "wrong"]]},
 ##    "tips": {"<building kind>": "text shown the first time you enter"},
 ##    "messages": [["from", "text"]]          -> delivered to the phone when a new game starts
+##    "events": [{...}]                       -> v0.9 timed events (see GameEvents / docs/MODDING.md)
 ##   }
 ## See docs/MODDING.md. GDScript mods run with full access to the game: only install mods you trust.
 
@@ -91,6 +92,9 @@ static func _apply(m: Dictionary) -> void:
 					(extra_questions[str(key)] as Array).append(q)
 	for k in man.get("tips", {}):
 		extra_tips[str(k)] = str(man.tips[k])
+	for ev in man.get("events", []):              # v0.9 events (GameEvents)
+		if typeof(ev) == TYPE_DICTIONARY:
+			GameEvents.add(ev, str(m.id))
 	for msg in man.get("messages", []):
 		if typeof(msg) == TYPE_ARRAY and msg.size() == 2:
 			start_messages.append(msg)

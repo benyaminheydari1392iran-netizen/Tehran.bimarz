@@ -1994,49 +1994,120 @@ def tex_termeh(n=256, seed=331):
         d = np.hypot(xx - cx, (yy - cy) * 1.4)
         img[(d < r) & (d > r - 3)] = hexc('#D9A441')
         img[d < r * 0.35] = hexc('#1F4E5A')
-    img[:6] = img[-6:] = hexc('#D9A441'); img[:, :6] = img[:, -6:] = hexc('#D9A441')
+    # (no border: the cloth tiles)
+    return img
+
+def tex_specks(base, speck, n=128, cnt=120, r=(1, 3), seed=341, bg_noise=0.15):
+    rng = np.random.default_rng(seed)
+    img = np.zeros((n, n, 3), np.float32); img[:] = hexc(base)
+    img *= (1 - bg_noise + bg_noise * fbm(n, n, 4, 3, seed))[..., None]
+    yy, xx = np.mgrid[0:n, 0:n]
+    for _ in range(cnt):
+        cx, cy = rng.integers(0, n, 2); rr = rng.integers(r[0], r[1] + 1)
+        img[np.hypot(xx - cx, (yy - cy) * 1.6) < rr] = hexc(speck if isinstance(speck, str) else speck[int(rng.integers(len(speck)))])
     return img
 
 def build_yalda():
+    # v0.9 richer spread (refs above): termeh draped to the floor like a korsi quilt, carved watermelon
+    # (flesh up, zigzag rim) on a brass platter + wedges, whole and split pomegranates + a bowl of arils,
+    # persimmons and oranges, mixed nuts, a plate of ghotab, a tea tray with two estekans and a qandan,
+    # an open Divan of Hafez, tall red candles in brass holders, a small vase of red flowers.
     reset(); B._IMG_CACHE.clear(); B._MAT_CACHE.clear()
     termeh = mat("y_termeh", img=image("y_termeh", tex_termeh()), rough=0.9)
-    rind = mat("y_rind", color=hexc('#2E6B2A'), rough=0.6)
-    flesh = mat("y_flesh", color=hexc('#E0313B'), rough=0.6)
-    anar = mat("y_anar", color=hexc('#9E1B2A'), rough=0.45)
-    aril = mat("y_aril", color=hexc('#C8102E'), rough=0.2, emit=(hexc('#5A0010'), 0.3))
+    rind = mat("y_rind", img=image("y_rind", tex_specks('#2E6B2A', '#5E9B3E', cnt=60, r=(2, 5), seed=342)), rough=0.5)
+    flesh = mat("y_flesh", img=image("y_flesh", tex_specks('#E0313B', '#1A1210', cnt=70, r=(1, 2), seed=343)), rough=0.5)
+    white = mat("y_white", color=hexc('#F1EAD0'), rough=0.6)
+    anar = mat("y_anar", color=hexc('#9E1B2A'), rough=0.4)
+    arils = mat("y_arils", img=image("y_arils", tex_specks('#7A0C1C', ['#D3112E', '#E8334A', '#B00D24'], cnt=260, r=(2, 4), seed=344)), rough=0.2, emit=(hexc('#3A0008'), 0.25))
     brass = mat("y_brass", color=hexc('#C9A043'), rough=0.3, metal=0.9)
-    nut = mat("y_nut", color=hexc('#B07A45'), rough=0.8)
+    nuts = mat("y_nuts", img=image("y_nuts", tex_specks('#9A6A3A', ['#C89B5E', '#6E4423', '#E2C48E', '#7CA04A'], cnt=220, r=(3, 6), seed=345)), rough=0.8)
+    persim = mat("y_persim", color=hexc('#E9781F'), rough=0.45)
+    orange = mat("y_orange", color=hexc('#F39A1E'), rough=0.6)
+    leaf = mat("y_leaf", color=hexc('#3D6B2C'), rough=0.6)
+    ghotab = mat("y_ghotab", color=hexc('#D9B27A'), rough=0.8)
+    sugar = mat("y_sugar", color=hexc('#FFFFFF'), rough=0.9)
+    glass = mat("y_glass", color=hexc('#E8F0F2'), rough=0.05, alpha=0.35)
+    tea = mat("y_tea", color=hexc('#8A2E0B'), rough=0.1)
     book = mat("y_book", color=hexc('#5A2A1A'), rough=0.6)
     page = mat("y_page", color=hexc('#EFE6CF'), rough=0.9)
-    flame = mat("y_flame", color=hexc('#FFC24A'), rough=0.2, emit=(hexc('#FF9A2A'), 4.0))
-    wax = mat("y_wax", color=hexc('#F4EEE2'), rough=0.6)
+    flame = mat("y_flame", color=hexc('#FFC24A'), rough=0.2, emit=(hexc('#FF9A2A'), 5.0))
+    redwax = mat("y_redwax", color=hexc('#B3121F'), rough=0.5)
+    flower = mat("y_flower", color=hexc('#C8102E'), rough=0.7)
     y = MB("yalda_sofreh")
-    y.box((0, 0, 0.004), (1.04, 0.64, 0.008), termeh, tile=0.5)
-    y.box((0, -0.33, -0.06), (1.04, 0.01, 0.12), termeh, tile=0.5)        # cloth hanging over the front
-    # watermelon half (dome) + 3 wedges
-    y.lathe([(0.0, 0.0), (0.15, 0.0), (0.145, 0.04), (0.12, 0.09), (0.07, 0.125), (0.0, 0.135)], rind, seg=18, c=(-0.28, 0.08, 0.008))
-    y.face([( -0.28 + 0.15 * math.cos(a), 0.08 + 0.15 * math.sin(a), 0.0105) for a in np.linspace(0, 2 * math.pi, 19)[:-1]], flesh)
-    for k in range(3):
-        x = -0.05 + k * 0.09
-        y.face([(x, -0.17, 0.01), (x + 0.07, -0.17, 0.01), (x + 0.035, -0.17, 0.09)], flesh)
-        y.face([(x + 0.035, -0.15, 0.09), (x + 0.07, -0.15, 0.01), (x, -0.15, 0.01)], flesh)
-        y.box((x + 0.035, -0.16, 0.012), (0.075, 0.025, 0.006), rind)
-    # pomegranates and a brass bowl of arils
-    for (px, py) in ((0.2, 0.15), (0.3, 0.05)):
-        y.lathe([(0.0, 0.0), (0.045, 0.006), (0.055, 0.04), (0.04, 0.08), (0.015, 0.09), (0.02, 0.105), (0.0, 0.1)], anar, seg=12, c=(px, py, 0.008))
-    y.lathe([(0.0, 0.0), (0.03, 0.0), (0.03, 0.02), (0.09, 0.06), (0.0, 0.06)], brass, seg=16, c=(0.33, -0.15, 0.008))
-    y.lathe([(0.085, 0.055), (0.05, 0.07), (0.0, 0.075)], aril, seg=16, c=(0.33, -0.15, 0.008))
-    # nuts bowl
-    y.lathe([(0.0, 0.0), (0.04, 0.0), (0.08, 0.05), (0.0, 0.05)], brass, seg=16, c=(0.05, 0.17, 0.008))
-    y.lathe([(0.075, 0.045), (0.04, 0.065), (0.0, 0.07)], nut, seg=16, c=(0.05, 0.17, 0.008))
-    # Divan of Hafez
-    y.box((-0.38, -0.17, 0.028), (0.16, 0.22, 0.04), book)
-    y.box((-0.375, -0.17, 0.028), (0.15, 0.21, 0.034), page, skip=('top', 'bottom'))
-    # candles in brass cups
-    for (cx, cy) in ((-0.12, 0.2), (0.43, 0.22), (-0.45, 0.18)):
-        y.lathe([(0.0, 0.0), (0.03, 0.0), (0.03, 0.03), (0.0, 0.03)], brass, seg=12, c=(cx, cy, 0.008))
-        y.lathe([(0.0, 0.0), (0.02, 0.0), (0.02, 0.07), (0.0, 0.07)], wax, seg=10, c=(cx, cy, 0.03))
-        y.lathe([(0.0, 0.0), (0.008, 0.01), (0.0, 0.035)], flame, seg=8, c=(cx, cy, 0.1))
+    W, D, T = 1.3, 0.9, 0.4               # cloth size and the table height it drapes down
+    y.box((0, 0, 0.004), (W, D, 0.008), termeh, tile=0.6)
+    for sy in (-1, 1):
+        y.face([(-W / 2, sy * D / 2, 0.0), (W / 2, sy * D / 2, 0.0), (W / 2 + 0.02, sy * (D / 2 + 0.06), -T + 0.02), (-W / 2 - 0.02, sy * (D / 2 + 0.06), -T + 0.02)][::-sy], termeh, tile=0.6)
+    for sx in (-1, 1):
+        y.face([(sx * W / 2, -D / 2, 0.0), (sx * W / 2, D / 2, 0.0), (sx * (W / 2 + 0.06), D / 2 + 0.02, -T + 0.02), (sx * (W / 2 + 0.06), -D / 2 - 0.02, -T + 0.02)][::sx], termeh, tile=0.6)
+    # brass platter + carved watermelon half, flesh up, zigzag rind rim
+    cx, cy = -0.3, 0.12
+    y.lathe([(0.0, 0.0), (0.2, 0.0), (0.22, 0.02), (0.0, 0.02)], brass, seg=24, c=(cx, cy, 0.008))
+    R = 0.15
+    y.lathe([(0.0, 0.0), (0.06, 0.005), (0.11, 0.03), (0.14, 0.07), (R, 0.11)], rind, seg=20, c=(cx, cy, 0.03))
+    y.lathe([(R - 0.012, 0.11), (0.0, 0.112)], flesh, seg=20, c=(cx, cy, 0.03))
+    for k in range(20):
+        a0 = 2 * math.pi * k / 20; a1 = 2 * math.pi * (k + 1) / 20; am = (a0 + a1) / 2
+        y.face([(cx + R * math.cos(a0), cy + R * math.sin(a0), 0.14), (cx + R * math.cos(a1), cy + R * math.sin(a1), 0.14),
+                (cx + R * math.cos(am), cy + R * math.sin(am), 0.175)], rind)
+        y.face([(cx + R * math.cos(am), cy + R * math.sin(am), 0.175), (cx + R * math.cos(a1), cy + R * math.sin(a1), 0.14),
+                (cx + R * math.cos(a0), cy + R * math.sin(a0), 0.14)], rind)
+    # wedges on a plate
+    y.lathe([(0.0, 0.0), (0.13, 0.0), (0.14, 0.012), (0.0, 0.012)], white, seg=20, c=(-0.05, -0.22, 0.008))
+    for k in range(4):
+        a = -0.6 + k * 0.4
+        ox, oy = -0.05 + 0.03 * math.cos(a), -0.22 + 0.03 * math.sin(a)
+        dx, dy = math.cos(a), math.sin(a)
+        px, py = -dy, dx
+        Lw, Hw, Tw = 0.1, 0.07, 0.022
+        p0 = (ox, oy, 0.022); p1 = (ox + dx * Lw, oy + dy * Lw, 0.022); p2 = (ox + dx * Lw / 2, oy + dy * Lw / 2, 0.022 + Hw)
+        off = lambda p, s: (p[0] + px * s, p[1] + py * s, p[2])
+        y.face([off(p0, -Tw / 2), off(p1, -Tw / 2), off(p2, -Tw / 2)], flesh)
+        y.face([off(p2, Tw / 2), off(p1, Tw / 2), off(p0, Tw / 2)], flesh)
+        y.face([off(p0, -Tw / 2), off(p0, Tw / 2), off(p1, Tw / 2), off(p1, -Tw / 2)], rind)
+    # pomegranates (whole, split) + bowl of arils
+    for (px_, py_) in ((0.22, 0.25), (0.31, 0.17)):
+        y.lathe([(0.0, 0.0), (0.045, 0.006), (0.057, 0.04), (0.042, 0.08), (0.016, 0.09), (0.022, 0.108), (0.0, 0.1)], anar, seg=14, c=(px_, py_, 0.008))
+    y.lathe([(0.0, 0.0), (0.05, 0.004), (0.058, 0.03), (0.05, 0.045)], anar, seg=14, c=(0.13, 0.3, 0.008))
+    y.lathe([(0.05, 0.045), (0.0, 0.047)], arils, seg=14, c=(0.13, 0.3, 0.008))
+    y.lathe([(0.0, 0.0), (0.035, 0.0), (0.035, 0.03), (0.1, 0.07), (0.0, 0.07)], brass, seg=18, c=(0.42, -0.2, 0.008))
+    y.lathe([(0.095, 0.066), (0.06, 0.085), (0.0, 0.09)], arils, seg=18, c=(0.42, -0.2, 0.008), urep=3, vscale=3)
+    # persimmons + oranges
+    for k, (fx, fy) in enumerate(((0.03, 0.31), (0.09, 0.22), (-0.02, 0.23))):
+        y.lathe([(0.0, 0.0), (0.04, 0.004), (0.048, 0.025), (0.04, 0.045), (0.0, 0.05)], persim, seg=12, c=(fx, fy, 0.008))
+        y.box((fx, fy, 0.06), (0.03, 0.03, 0.008), leaf)
+    for (fx, fy) in ((0.5, 0.3), (0.55, 0.2)):
+        y.lathe([(0.0, 0.0), (0.03, 0.004), (0.042, 0.035), (0.03, 0.068), (0.0, 0.072)], orange, seg=12, c=(fx, fy, 0.008))
+    # nuts bowl + ghotab plate
+    y.lathe([(0.0, 0.0), (0.04, 0.0), (0.09, 0.055), (0.0, 0.055)], brass, seg=18, c=(0.17, -0.03, 0.008))
+    y.lathe([(0.085, 0.05), (0.05, 0.075), (0.0, 0.08)], nuts, seg=18, c=(0.17, -0.03, 0.008), urep=3, vscale=3)
+    y.lathe([(0.0, 0.0), (0.1, 0.0), (0.11, 0.01), (0.0, 0.01)], white, seg=18, c=(0.22, -0.26, 0.008))
+    for k in range(7):
+        a = k * 2 * math.pi / 7
+        y.box((0.22 + 0.06 * math.cos(a), -0.26 + 0.06 * math.sin(a), 0.03), (0.035, 0.025, 0.022), ghotab)
+    # tea tray: two estekans + qandan
+    y.box((-0.47, -0.22, 0.012), (0.24, 0.16, 0.01), brass)
+    for k in range(2):
+        gx = -0.53 + k * 0.1
+        y.lathe([(0.0, 0.0), (0.02, 0.0), (0.016, 0.03), (0.022, 0.065), (0.0, 0.065)], glass, seg=10, c=(gx, -0.23, 0.017))
+        y.lathe([(0.0, 0.0), (0.017, 0.002), (0.014, 0.028), (0.0, 0.028)], tea, seg=10, c=(gx, -0.23, 0.02))
+    y.lathe([(0.0, 0.0), (0.025, 0.0), (0.04, 0.04), (0.0, 0.04)], brass, seg=12, c=(-0.43, -0.17, 0.017))
+    for k in range(4):
+        y.box((-0.43 + (k % 2 - 0.5) * 0.02, -0.17 + (k // 2 - 0.5) * 0.02, 0.06), (0.016, 0.016, 0.016), sugar)
+    # open Divan of Hafez
+    for sx in (-1, 1):
+        y.face([(-0.52 + sx * 0.0, 0.2, 0.02), (-0.52 + sx * 0.12, 0.2, 0.012), (-0.52 + sx * 0.12, 0.36, 0.012), (-0.52, 0.36, 0.02)][::sx], page)
+    y.box((-0.52, 0.28, 0.006), (0.26, 0.18, 0.008), book)
+    # tall red candles in brass holders + a vase of red flowers
+    for (qx, qy) in ((-0.12, 0.32), (0.58, -0.02), (-0.6, 0.05)):
+        y.lathe([(0.0, 0.0), (0.04, 0.0), (0.012, 0.03), (0.012, 0.09), (0.035, 0.1), (0.0, 0.1)], brass, seg=12, c=(qx, qy, 0.008))
+        y.lathe([(0.0, 0.0), (0.015, 0.0), (0.015, 0.17), (0.0, 0.17)], redwax, seg=10, c=(qx, qy, 0.108))
+        y.lathe([(0.0, 0.0), (0.008, 0.01), (0.0, 0.035)], flame, seg=8, c=(qx, qy, 0.28))
+    y.lathe([(0.0, 0.0), (0.035, 0.0), (0.045, 0.06), (0.02, 0.13), (0.025, 0.16), (0.0, 0.16)], brass, seg=12, c=(0.46, 0.06, 0.008))
+    for k in range(6):
+        a = k * 2 * math.pi / 6
+        fx, fy = 0.46 + 0.04 * math.cos(a), 0.06 + 0.04 * math.sin(a)
+        y.lathe([(0.0, 0.0), (0.03, 0.01), (0.028, 0.035), (0.0, 0.045)], flower, seg=8, c=(fx, fy, 0.2 + 0.02 * (k % 2)))
     export(os.path.join(ITEMS, "yalda_sofreh.glb"), [y.obj()])
 
 if WHAT in ("all", "kababi"):

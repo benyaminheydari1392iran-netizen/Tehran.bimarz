@@ -539,7 +539,7 @@ func _process(delta: float) -> void:
 	_update_snap(delta)
 	if jobs:
 		jobs.tick(delta)
-	_yalda_tick(delta)
+	_events_tick(delta)
 	if target_pos != null:
 		var d: float = player.global_position.distance_to(target_pos)
 		target_beam.scale = Vector3.ONE * clamp(d / 40.0, 0.6, 3.0)
@@ -857,8 +857,8 @@ func _interact(kind: String) -> void:
 		"k12_bufe":
 			_interact_small("bufe")
 		"homework":
-			if is_yalda():
-				_yalda_menu()
+			if not home_event.is_empty():
+				_event_menu()
 			else:
 				_do_homework()
 		"fuel":
@@ -1909,6 +1909,7 @@ func _online_hook() -> void:
 	Network.player_left.connect(_on_remote_left)
 	Network.snapshot_received.connect(_on_snapshot)
 	Network.status_changed.connect(func(t): if hud: hud.on_online_status(t))
+	Network.chat_received.connect(func(fn, tx): if hud: hud.show_toast("💬 " + str(fn) + ": " + str(tx)))
 
 func _on_remote_joined(id: int, pname: String, look: Dictionary) -> void:
 	var h: Humanoid = remote.get(id, null)
@@ -2332,70 +2333,65 @@ func _metro_ride(it: Dictionary, from: int) -> void:
 	hud.show_toast("🚇 با مترو رسیدی به ایستگاه " + str(to.name) + ".")
 	save_now(false)
 
-# ------------------------------------------------------------ v0.8 Yalda night (شب یلدا)
-const HAFEZ := [
-	"یوسف گم‌گشته بازآید به کنعان غم مخور\nکلبهٔ احزان شود روزی گلستان غم مخور",
-	"درخت دوستی بنشان که کام دل به بار آرد\nنهال دشمنی برکن که رنج بی‌شمار آرد",
-	"ستاره‌ای بدرخشید و ماه مجلس شد\nدل رمیدهٔ ما را انیس و مونس شد",
-	"اگر آن ترک شیرازی به دست آرد دل ما را\nبه خال هندویش بخشم سمرقند و بخارا را",
-	"دوش دیدم که ملائک در میخانه زدند\nگل آدم بسرشتند و به پیمانه زدند",
-	"صبا به لطف بگو آن غزال رعنا را\nکه سر به کوه و بیابان تو داده‌ای ما را",
-	"حال دل با تو گفتنم هوس است\nخبر دل شنفتنم هوس است",
-]
-var _yalda_t := 0.0
-var _yalda_on := false
-var yalda_ate_day := -1
+# ------------------------------------------------------------ v0.9 events (mods: "events", see GameEvents)
+var _ev_t := 0.0
+var _ev_on := {}          # event id -> true while active (for the once-a-night toast/message)
+var home_event: Dictionary = {}   # the active event that decorates the home table
 
-## Yalda: the last night of Azar on the game calendar, or the real Yalda nights (20-22 Dec).
 func is_yalda() -> bool:
-	var night: bool = GameState.minutes >= 17.0 * 60.0 or GameState.minutes < 3.0 * 60.0
-	if not night:
-		return false
-	var d := Time.get_date_dict_from_system()
-	var real: bool = int(d.month) == 12 and int(d.day) >= 20 and int(d.day) <= 22
-	return real or School.year_day() == 11
+	return not GameEvents.by_id("yalda").is_empty() and GameEvents.is_active(GameEvents.by_id("yalda"))
 
-func _yalda_tick(delta: float) -> void:
-	_yalda_t -= delta
-	if _yalda_t > 0.0 or city == null:
+func _events_tick(delta: float) -> void:
+	_ev_t -= delta
+	if _ev_t > 0.0 or city == null:
 		return
-	_yalda_t = 3.0
-	var on := is_yalda()
-	if on != _yalda_on:
-		_yalda_on = on
-		city.set_yalda(on)
-		if on:
-			GameState.send_message("مامان", "امشب شب یلداست! سفره رو توی هال چیدیم؛ هندونه و انار و فال حافظ. زود بیا خونه ❤️")
-			hud.show_toast("🍉 امشب شب یلداست! سفرهٔ یلدا در هال خانه‌ات چیده شده.")
+	_ev_t = 3.0
+	var act := GameEvents.active()
+	var ids := {}
+	var home := {}
+	var lantern = null
+	for e in act:
+		ids[str(e.id)] = true
+		if home.is_empty() and str(e.get("home_model", "")) != "":
+			home = e
+		if lantern == null and e.get("decor", {}).has("lanterns"):
+			lantern = Color(str(e.decor.lanterns))
+		if not _ev_on.has(str(e.id)):
+			if str(e.get("toast", "")) != "":
+				hud.show_toast(str(e.toast))
+			var msg = e.get("message", [])
+			if typeof(msg) == TYPE_ARRAY and msg.size() == 2:
+				GameState.send_message(str(msg[0]), str(msg[1]))
+	_ev_on = ids
+	if str(home.get("id", "")) != str(home_event.get("id", "")):
+		home_event = home
+		city.set_event_home(str(home.get("home_model", "")), str(home.get("menu", {}).get("prompt", "")))
+	city.set_lanterns(lantern)
 
-func _yalda_menu() -> void:
-	var items := [
-		{"id": "fal", "name": "فال حافظ", "price": 0, "desc": "نیت کن و دیوان را باز کن", "button": "باز کن"},
-		{"id": "eat", "name": "هندوانه و انار و آجیل", "price": 0, "desc": ("امشب خوردی" if yalda_ate_day == GameState.day else "+۴۰ سیری، +۳۰ آب، +۱۵ انرژی"), "button": "بخور"},
-	]
+func _event_menu() -> void:
+	var e := home_event
+	var items := GameEvents.menu_items(e)
 	if School.is_student() and not GameState.homework.is_empty():
-		items.append({"id": "hw", "name": "انجام تکلیف", "price": 0, "desc": "تکلیف شب", "button": "بنویس"})
-	hud.open_menu("شب یلدا", "«بلندترین شب سال؛ دور هم، با فال حافظ.»", items, _yalda_pick)
+		items.append({"id": "_hw", "name": "انجام تکلیف", "price": 0, "desc": "تکلیف شب", "button": "بنویس"})
+	var mn: Dictionary = e.get("menu", {})
+	hud.open_menu(str(mn.get("title", e.get("name", ""))), str(mn.get("subtitle", "")), items, _event_pick)
 
-func _yalda_pick(it: Dictionary) -> void:
-	match str(it.id):
-		"fal":
-			hud.close_menu()
-			var v: String = HAFEZ[randi() % HAFEZ.size()]
-			hud.confirm("فال حافظ\n\n" + v, "ان‌شاءالله خیر است", func(): pass, "")
-		"eat":
-			if yalda_ate_day == GameState.day:
-				hud.show_toast("امشب حسابی خوردی!")
-				return
-			yalda_ate_day = GameState.day
-			GameState.hunger = minf(100.0, GameState.hunger + 40.0)
-			GameState.thirst = minf(100.0, GameState.thirst + 30.0)
-			GameState.energy = minf(100.0, GameState.energy + 15.0)
-			hud.close_menu()
-			hud.show_toast("هندوانهٔ شیرین و انار دون‌شده… یلدا مبارک!")
-		"hw":
-			hud.close_menu()
-			_do_homework()
+func _event_pick(it: Dictionary) -> void:
+	if str(it.id) == "_hw":
+		hud.close_menu()
+		_do_homework()
+		return
+	var r := GameEvents.run_action(home_event, str(it.id))
+	if r.has("text"):
+		hud.close_menu()
+		hud.confirm(str(r.text_title) + "\n\n" + str(r.text), str(r.ok), func(): pass, "")
+		if bool(r.get("share", false)) and Network.is_active():
+			Network.send_chat("«" + str(r.text_title) + "» گرفت:  " + str(r.text).replace("\n", " / "))
+	else:
+		if str(r.get("toast", "")) != "":
+			hud.show_toast(str(r.toast))
+		hud.open_menu(str(home_event.get("menu", {}).get("title", "")), str(home_event.get("menu", {}).get("subtitle", "")), GameEvents.menu_items(home_event), _event_pick)
+	save_now(false)
 
 ## v0.7 gas station: 900 toman per percent of the tank.
 const FUEL_PRICE := 900
