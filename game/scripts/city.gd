@@ -2646,6 +2646,7 @@ func _flush_batches() -> void:
 	var lamp_heads := Mat.multibox(self, Vector3(0.35, 0.15, 1.9), lamp_head_t, [], Mat.col(Color(0.9, 0.85, 0.7), 0.4, 0, Color(1, 0.85, 0.6), 0.2))
 	lamp_heads.set_meta("lamp_heads", true)
 	night_nodes.append(lamp_heads)
+	night_nodes.append(Graphics.light_cones(self, lamp_head_t))     # v0.10 volumetric light
 	Mat.multibox(self, Vector3(3.0, 0.02, 0.15), dash_t, [], Mat.col(Color(0.92, 0.92, 0.9), 0.7))
 	Mat.multibox(self, Vector3(3.0, 0.02, 0.12), yellow_t, [], Mat.col(Color(0.95, 0.75, 0.1), 0.7))
 	Mat.multibox(self, Vector3(4.0, 0.02, 1.0), zebra_t, [], Mat.col(Color(0.92, 0.92, 0.9), 0.7))

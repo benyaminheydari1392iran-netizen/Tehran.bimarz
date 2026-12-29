@@ -807,7 +807,7 @@ func _app_settings() -> void:
 func _settings_into(box: VBoxContainer) -> void:
 	box.add_child(_menu_row("star", Color("#3FA66B"), "ذخیره بازی", "پیشرفتت روی گوشی ذخیره می‌شود", func(): main.save_now()))
 	box.add_child(_menu_row("camera", Color("#5B6EE1"), "دوربین", "اول‌شخص یا سوم‌شخص", func(): main.player.toggle_camera()))
-	box.add_child(_menu_row("gear", Color("#6B7280"), "کیفیت گرافیک", "بالا یا پایین، برای گوشی‌های ضعیف", func(): main.toggle_gfx()))
+	box.add_child(_menu_row("gear", Color("#6B7280"), "گرافیک", "کیفیت: " + Graphics.PRESET_NAMES[Graphics.preset] + " — بافت، سایه، نور، بازتاب، رنگ", func(): open_graphics()))
 	box.add_child(_menu_row("chat", Color("#E9A93A"), "آنلاین (آزمایشی)", "با دوستانت در یک شهر بازی کن", open_online))
 	box.add_child(_menu_row("dice", Color("#8E5BD6"), "مادها", "افزونه‌های ساخت بازیکن‌ها — " + ModLoader.summary(), open_mods))
 	box.add_child(_menu_row("close", Color("#D9483B"), "بازی جدید", "ذخیرهٔ فعلی پاک می‌شود", func(): main.new_game_confirm()))
@@ -816,6 +816,52 @@ func _settings_into(box: VBoxContainer) -> void:
 # ------------------------------------------------------------ v0.6 mods
 const MODDING_DOC := "https://github.com/benyaminheydari1392iran-netizen/Tehran.bimarz/blob/main/docs/MODDING.md"
 var _mod_url: LineEdit
+
+## v0.10 graphics sheet: four presets + a switch per effect (Graphics.FEATURES).
+func open_graphics() -> void:
+	var body := _open_sheet("گرافیک", "menu")
+	var fp := Graphics.forward_plus()
+	body.add_child(UiKit.lbl("موتور رندر فعلی: " + ("Forward+ (Vulkan) — همهٔ افکت‌ها" if fp else "سازگار (GLES3) — برای همهٔ گوشی‌ها") , 18, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+	var row := UiKit.hrow(8)
+	row.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	body.add_child(row)
+	for i in 4:
+		var pi := i
+		var b := UiKit.btn(Graphics.PRESET_NAMES[i], func():
+			var restart := Graphics.set_preset(pi)
+			Graphics.apply(main)
+			if restart:
+				show_toast("برای " + ("روشن" if pi == 3 else "خاموش") + " شدن موتور Forward+ بازی را ببند و دوباره باز کن.")
+			else:
+				show_toast("گرافیک: " + Graphics.PRESET_NAMES[pi])
+			open_graphics(), 20, "chip_on" if Graphics.preset == i else "chip")
+		b.custom_minimum_size = Vector2(0, 56)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(b)
+	body.add_child(UiKit.lbl("«اولترا» موتور Forward+ را روشن می‌کند (بازتاب صفحه‌ای SSR، SSAO، پوست زیرسطحی، مه حجمی). گوشی باید Vulkan داشته باشد؛ اگر دو بار اجرا نشد، بازی خودش به حالت قبلی برمی‌گردد.", 17, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+	for f in Graphics.FEATURES:
+		var id: String = f[0]
+		var on := Graphics.on(id)
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", UiKit.sb(Color(0.2, 0.15, 0.13, 0.92), 18, 12, UiKit.LINE, 1))
+		body.add_child(card)
+		var h := UiKit.hrow(10)
+		h.layout_direction = Control.LAYOUT_DIRECTION_RTL
+		card.add_child(h)
+		var v := UiKit.vcol(2)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(v)
+		var title: String = f[1] + ("  ✦ اولترا" if f[3] and not fp else "")
+		v.add_child(UiKit.lbl(title, 21, UiKit.GOLD if on else UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+		v.add_child(UiKit.lbl(f[2], 16, UiKit.CREAM_DIM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+		var t := UiKit.btn("روشن" if on else "خاموش", func():
+			Graphics.set_flag(id, not on)
+			Graphics.apply(main)
+			open_graphics(), 18, "chip_on" if on else "chip")
+		t.name = "gfx_" + id
+		t.custom_minimum_size = Vector2(110, 50)
+		t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(t)
 
 func open_mods() -> void:
 	var body := _open_sheet("مادها", "menu")

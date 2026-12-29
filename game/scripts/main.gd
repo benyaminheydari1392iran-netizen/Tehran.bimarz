@@ -32,6 +32,12 @@ var _cam_toggles := 0
 var _is_night := false
 var playing := false
 var low_gfx := false
+var post_fx: ColorRect
+var ambient_fx: Node3D
+var sky_shader: ShaderMaterial
+var sky_pano: PanoramaSkyMaterial
+var _ultra_t := 0.0
+var _golden := 0.0
 var sleeping := false
 # v3
 var weapons: Weapons
@@ -115,6 +121,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var auto := "smoke" in args or "shots" in args
 	_setup_input()
+	Graphics.load_cfg()
 	_setup_environment()
 	hud = HUD.new()
 	hud.main = self
@@ -173,6 +180,10 @@ func _ready() -> void:
 	player.teleport(city.points["bus"], city.points["bus_yaw"])
 	ModLoader.ready(self)
 	_online_hook()
+	# v0.10 graphics: post pass, ambient particles, every switch from the graphics menu
+	post_fx = Graphics.make_post(self)
+	ambient_fx = Graphics.ambient_particles(self)
+	Graphics.apply(self)
 	hud.minimap.main = self
 	if auto:
 		print("MAIN ready msec ", Time.get_ticks_msec())
@@ -327,7 +338,11 @@ func _setup_environment() -> void:
 	var sky := Sky.new()
 	var psm := PanoramaSkyMaterial.new()
 	psm.panorama = load("res://assets/sky/sky.hdr")
-	sky.sky_material = psm
+	sky_pano = psm
+	sky_shader = ShaderMaterial.new()
+	sky_shader.shader = load("res://shaders/physical_sky.gdshader")
+	sky.sky_material = sky_shader if Graphics.on("sky") else psm
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	sky.radiance_size = Sky.RADIANCE_SIZE_64
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -496,6 +511,26 @@ func new_game_confirm() -> void:
 		_new_game())
 
 func toggle_gfx() -> void:
+	hud.open_graphics()
+
+## Called by Graphics.apply after the menu changed something.
+func _gfx_applied() -> void:
+	low_gfx = Graphics.preset == 0
+	player.camera.far = 220.0 if low_gfx else 900.0
+	env.glow_enabled = not low_gfx
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if low_gfx else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 50.0 if low_gfx else 90.0
+	env.sky.sky_material = sky_shader if Graphics.on("sky") else sky_pano
+	if ambient_fx:
+		for c in ambient_fx.get_children():
+			c.emitting = Graphics.on("particles")
+		ambient_fx.visible = Graphics.on("particles")
+	for n in city.night_nodes:
+		if n.has_meta("volumetric"):
+			n.visible = _is_night and Graphics.on("volumetric")
+	_env_t = 0.0
+
+func _old_toggle_gfx() -> void:
 	low_gfx = not low_gfx
 	player.camera.far = 220.0 if low_gfx else 900.0
 	env.glow_enabled = not low_gfx
@@ -524,6 +559,7 @@ func _process(delta: float) -> void:
 	_update_menu_camera(delta)
 	_update_online(delta)
 	_update_env(delta)
+	_update_gfx(delta)
 	_fuel_tick(delta)
 	hud.refresh_status()
 	_face_shopkeepers()
@@ -587,6 +623,27 @@ func _advance_time(delta: float) -> void:
 	if h >= 2.0 and h < 5.0 and not sleeping:
 		go_to_sleep(true)
 
+func _update_gfx(delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	var kmh := 0.0
+	if player and player.vehicle:
+		kmh = player.vehicle.linear_velocity.length() * 3.6
+	var df: float = smoothstep(-0.14, 0.12, sin((GameState.minutes / 1440.0 - 0.25) * TAU))
+	Graphics.update_post(post_fx, cam, delta, kmh, df, _golden)
+	if ambient_fx and cam:
+		ambient_fx.global_position = cam.global_position
+		var leaves := ambient_fx.get_node_or_null("Leaves") as CPUParticles3D
+		var dust := ambient_fx.get_node_or_null("Dust") as CPUParticles3D
+		var outside: bool = current_zone == null
+		if leaves:
+			leaves.emitting = Graphics.on("particles") and outside
+		if dust:
+			dust.emitting = Graphics.on("particles") and df > 0.5
+	if Graphics.forward_plus() and _ultra_t < 20.0:
+		_ultra_t += delta
+		if _ultra_t >= 20.0:
+			Graphics.ultra_ok()
+
 func _update_env(delta: float) -> void:
 	_env_t -= delta
 	if _env_t > 0.0:
@@ -611,8 +668,20 @@ func _update_env(delta: float) -> void:
 		sun.light_color = Color(1.0, 0.96, 0.9).lerp(Color(1.0, 0.55, 0.3), warm)
 		sun.shadow_enabled = not low_gfx
 	var sky_e: float = lerp(0.05, 1.0, df)
-	env.background_energy_multiplier = sky_e
-	if df < 0.15:
+	_golden = clamp(1.0 - abs(elev - 0.12) / 0.2, 0.0, 1.0) * df
+	var phys: bool = Graphics.on("sky") and sky_shader != null
+	if phys:
+		var sd := Vector3(sin(az) * cos(asin(elev)), elev, cos(az) * cos(asin(elev)))
+		sky_shader.set_shader_parameter("sun_dir", sd)
+		sky_shader.set_shader_parameter("day", df)
+		env.background_energy_multiplier = 1.0
+	else:
+		env.background_energy_multiplier = sky_e
+	if phys:
+		env.background_mode = Environment.BG_SKY
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.ambient_light_energy = lerp(1.6, 0.85, df)
+	elif df < 0.15:
 		env.background_mode = Environment.BG_COLOR
 		env.background_color = Color(0.02, 0.03, 0.07)
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -633,6 +702,8 @@ func _update_env(delta: float) -> void:
 			if n.has_meta("lamp_heads"):
 				var mat: StandardMaterial3D = n.material_override
 				mat.emission_energy_multiplier = 4.0 if night else 0.2
+			elif n.has_meta("volumetric"):
+				n.visible = night and Graphics.on("volumetric")
 			else:
 				n.visible = night
 		env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if night else Environment.REFLECTION_SOURCE_SKY

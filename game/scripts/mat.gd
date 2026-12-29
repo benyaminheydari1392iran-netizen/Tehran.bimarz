@@ -23,6 +23,14 @@ static func tex(name: String, tint := Color.WHITE, tile := 2.0, rough := 0.85, n
 		m.normal_texture = nt
 		m.normal_scale = normal_strength
 	m.roughness = rough
+	# v0.10: roughness + AO maps (asset_tools/textures/make_pbr_maps.py), procedural grime; the
+	# graphics menu switches each on/off (Graphics.dress_material)
+	m.set_meta("tex", name)
+	m.set_meta("nt", nt)
+	m.set_meta("rt", load("res://assets/tex/%s_rough.jpg" % name) if ResourceLoader.exists("res://assets/tex/%s_rough.jpg" % name) else null)
+	m.set_meta("at", load("res://assets/tex/%s_ao.jpg" % name) if ResourceLoader.exists("res://assets/tex/%s_ao.jpg" % name) else null)
+	m.set_meta("grime", not name.begins_with("marble"))
+	Graphics.dress_material(m)
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE / tile
@@ -92,7 +100,7 @@ static func cyl(parent: Node, r_top: float, r_bot: float, h: float, pos: Vector3
 	cm.top_radius = r_top
 	cm.bottom_radius = r_bot
 	cm.height = h
-	cm.radial_segments = segs
+	cm.radial_segments = Graphics.seg(segs)
 	cm.rings = 1
 	mi.mesh = cm
 	mi.material_override = mat
@@ -105,8 +113,8 @@ static func sphere(parent: Node, r: float, pos: Vector3, mat: Material, scale :=
 	var sm := SphereMesh.new()
 	sm.radius = r
 	sm.height = r * 2.0
-	sm.radial_segments = segs
-	sm.rings = int(segs / 2.0)
+	sm.radial_segments = Graphics.seg(segs)
+	sm.rings = int(Graphics.seg(segs) / 2.0)
 	mi.mesh = sm
 	mi.material_override = mat
 	mi.position = pos

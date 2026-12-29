@@ -117,6 +117,8 @@ func _ready() -> void:
 	cs.shape = bs
 	cs.position = (body_aabb.position + body_aabb.size * 0.5) + Vector3(0, 0.08, 0)
 	add_child(cs)
+	# v0.10 exhaust smoke (graphics switch «ذرات»)
+	_exhaust = Graphics.exhaust(self, Vector3(body_aabb.position.x + body_aabb.size.x * 0.28, body_aabb.position.y + 0.12, body_aabb.position.z - 0.05))
 	var bike := wheels.size() == 2
 	is_bike = bike
 	if bike:
@@ -299,8 +301,12 @@ func set_headlights(on: bool) -> void:
 func speed_kmh() -> float:
 	return linear_velocity.length() * 3.6
 
+var _exhaust: CPUParticles3D
+
 func _physics_process(delta: float) -> void:
 	var fwd_speed := linear_velocity.dot(global_transform.basis.z)
+	if _exhaust:
+		_exhaust.emitting = (driver != null or absf(fwd_speed) > 1.0) and Graphics.on("particles")
 	if driver != null:
 		fuel = maxf(0.0, fuel - absf(fwd_speed) * delta * (0.004 if is_bike else 0.007))
 		var t := throttle if fuel > 0.0 else minf(throttle, 0.0)

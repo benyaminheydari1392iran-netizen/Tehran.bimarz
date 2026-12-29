@@ -27,7 +27,7 @@ func run(main_node, args: Array) -> void:
 			v3g = str(a)
 	var v4g := ""
 	for a in args:
-		if str(a).begins_with("v4") or str(a).begins_with("v5") or str(a).begins_with("v6") or str(a).begins_with("v7") or str(a).begins_with("v8") or str(a).begins_with("v9"):
+		if str(a).begins_with("v4") or str(a).begins_with("v5") or str(a).begins_with("v6") or str(a).begins_with("v7") or str(a).begins_with("v8") or str(a).begins_with("v9") or str(a).begins_with("v10"):
 			v4g = str(a)
 	if "netclient" in args:
 		await net_client(args)
@@ -1326,6 +1326,42 @@ func shots_v4(g: String) -> void:
 	GameState.tips_seen = {"all": true}
 	m.hud._tip_queue.clear()
 	m.hud.tip_panel.visible = false
+	if g == "v10":
+		var vp := Vector3(-30.0, 0.2, 9.0)
+		var yaw := atan2(-1.0, -0.15)
+		for pr in [[0, "111_gfx_low"], [2, "112_gfx_high"]]:
+			Graphics.set_preset(pr[0])
+			Graphics.apply(m)
+			GameState.minutes = 10.0 * 60.0
+			m._env_t = 0.0
+			await _view(vp, yaw, 0.05, true)
+			await wait(0.6)
+			await _snap(pr[1])
+		GameState.minutes = 17.6 * 60.0
+		m._env_t = 0.0
+		await _view(vp, yaw, 0.12, true)
+		await wait(0.6)
+		await _snap("113_gfx_golden")
+		return
+	if g == "v10b":
+		Graphics.set_preset(2)
+		Graphics.apply(m)
+		var vp := Vector3(-30.0, 0.2, 9.0)
+		var yaw := atan2(-1.0, -0.15)
+		GameState.minutes = 21.0 * 60.0
+		m._env_t = 0.0
+		await _view(Vector3(20.0, 0.2, 8.0), atan2(-1.0, 0.1), 0.1, true)
+		await wait(0.8)
+		await _snap("114_gfx_night")
+		GameState.minutes = 12.0 * 60.0
+		m._env_t = 0.0
+		await _view(vp, yaw, 0.45, true)
+		await wait(0.6)
+		await _snap("115_gfx_sky")
+		m.hud.open_graphics()
+		await wait(0.5)
+		await _snap("116_gfx_menu")
+		return
 	if g == "v9s":
 		GameState.minutes = 10.5 * 60.0
 		var c: Node3D = m.city.get_node("SchoolCampus")
