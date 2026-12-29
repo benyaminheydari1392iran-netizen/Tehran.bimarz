@@ -90,7 +90,17 @@ func _m(c: Color, r: float, t: String) -> StandardMaterial3D:
 	if t != "":
 		m.albedo_texture = tex(t)
 		m.uv1_scale = Vector3(6, 6, 1) if t != "skin" else Vector3(2, 2, 1)
+		# v0.11 cloth folds: tileable fold/crease normal map per fabric (asset_tools/textures/make_fold_normals.py)
+		var fold: String = FOLDS.get(t, "")
+		if fold != "" and Graphics.on("normal"):
+			m.normal_enabled = true
+			m.normal_texture = tex(fold)
+			m.normal_scale = 0.8
 	return m
+
+const FOLDS := {"weave": "fold_cotton", "jersey": "fold_cotton", "check": "fold_cotton", "plaid": "fold_cotton",
+	"stripes": "fold_cotton", "dots": "fold_cotton", "track": "fold_cotton", "camo": "fold_cotton",
+	"denim": "fold_denim", "leather": "fold_leather", "quilt": "fold_leather", "knit": "fold_knit"}
 
 func _ready() -> void:
 	if _model == null:
@@ -101,6 +111,11 @@ func _ready() -> void:
 		apply_appearance(p)
 
 func _build(g: String) -> void:
+	# v0.11 painted face + skin in the MakeHuman UV layout (asset_tools/chars/bake_skin*.py)
+	var sf = tex("skin_face_" + ("f" if g == "f" else "m"))
+	if sf:
+		skin_mat.albedo_texture = sf
+		skin_mat.uv1_scale = Vector3.ONE
 	if _model:
 		_model.queue_free()
 		_model = null
