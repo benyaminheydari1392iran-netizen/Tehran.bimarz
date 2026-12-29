@@ -132,7 +132,7 @@ func _ready() -> void:
 	_tip = _label(TIPS[_tip_i], 19, false)
 	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_center.add_child(_tip)
-	_foot = _label("نسخهٔ " + str(ProjectSettings.get_setting("application/config/version", "")) + " · " + Graphics.PRESET_NAMES[clampi(Graphics.preset, 0, 3)] + " · " + ("Vulkan" if Graphics.forward_plus() else "GLES3"), 15, false)
+	_foot = _label("نسخهٔ " + str(ProjectSettings.get_setting("application/config/version", "")) + " · " + Graphics.PRESET_NAMES[clampi(Graphics.preset, 0, 3)] + " · " + Graphics.renderer_name(), 15, false)
 	_foot.modulate.a = 0.6
 	add_child(_foot)
 	resized.connect(_layout)

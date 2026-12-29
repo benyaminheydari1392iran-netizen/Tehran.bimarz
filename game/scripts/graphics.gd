@@ -66,6 +66,10 @@ static func load_cfg() -> void:
 		save_cfg()
 		_write_override(true)
 	_check_ultra_probe()
+	if OS.has_feature("mobile") and FileAccess.file_exists(OVERRIDE):
+		var o := FileAccess.get_file_as_string(OVERRIDE)
+		if "forward_plus" in o:
+			_write_override(true)
 
 static func save_cfg() -> void:
 	var c := ConfigFile.new()
@@ -83,6 +87,14 @@ static func _preset_flags(p: int) -> void:
 static func on(id: String) -> bool:
 	load_cfg()
 	return bool(flags.get(id, false))
+
+static func vulkan() -> bool:
+	return RenderingServer.get_rendering_device() != null
+
+static func renderer_name() -> String:
+	if not vulkan():
+		return "GLES3"
+	return "Vulkan " + str(ProjectSettings.get_setting_with_override("rendering/renderer/rendering_method"))
 
 static func forward_plus() -> bool:
 	return RenderingServer.get_rendering_device() != null and str(ProjectSettings.get_setting_with_override("rendering/renderer/rendering_method")) == "forward_plus"
@@ -109,7 +121,10 @@ static func _write_override(fp: bool) -> void:
 	var f := FileAccess.open(OVERRIDE, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string("[rendering]\n\nrenderer/rendering_method=\"forward_plus\"\nrenderer/rendering_method.mobile=\"forward_plus\"\nrendering_device/driver.android=\"vulkan\"\nrendering_device/fallback_to_opengl3=true\n")
+	# v0.14: Forward+ is Godot's desktop renderer; on phones its frames get dropped and old frames are
+	# shown again (loader and menu flicker in turns). Phones use Godot's Vulkan "mobile" renderer.
+	var method := "mobile" if OS.has_feature("mobile") else "forward_plus"
+	f.store_string("[rendering]\n\nrenderer/rendering_method=\"%s\"\nrenderer/rendering_method.mobile=\"%s\"\nrendering_device/driver.android=\"vulkan\"\nrendering_device/fallback_to_opengl3=true\n" % [method, method])
 	var p := FileAccess.open(PROBE, FileAccess.WRITE)
 	if p:
 		p.store_string("0")
