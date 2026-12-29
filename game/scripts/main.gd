@@ -219,7 +219,7 @@ func _ready() -> void:
 		if "shots" in args:
 			add_child(load("res://tools_dev/fps_probe.gd").new())
 		if "aerial" in args:
-			add_child(load("res://tools_dev/aerial_probe.gd" if "probe" in args else "res://tools_dev/aerial.gd").new())
+			add_child(load("res://tools_dev/frame_probe.gd" if "frame" in args else ("res://tools_dev/aerial_probe.gd" if "probe" in args else "res://tools_dev/aerial.gd")).new())
 			return
 		if "tris" in args:
 			add_child(load("res://tools_dev/tri_report.gd").new())
@@ -249,6 +249,7 @@ func _ready() -> void:
 			await get_tree().process_frame
 		var per_frame := (Time.get_ticks_msec() - t0) / 6.0
 		print("[boot] preset %d: %.0f ms per frame" % [Graphics.preset, per_frame])
+		hud.set_splash_progress(99, "اندازه‌گیری سرعت: %d ms (%s)" % [int(per_frame), Graphics.PRESET_NAMES[Graphics.preset]])
 		if per_frame < 330.0 or Graphics.preset == 0:
 			break
 		Graphics.set_preset(Graphics.preset - 1)
