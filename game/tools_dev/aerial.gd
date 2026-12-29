@@ -8,7 +8,9 @@ func _ready() -> void:
 	cam.far = 2000
 	get_parent().add_child(cam)
 	cam.current = true
-	var views := [["a1_overview", Vector3(0, 420, 420), Vector3(0, 0, -40)],
+	var views := [["a7_core_street", Vector3(-30, 1.7, 11.5), Vector3(10, 1.2, 11.0)],
+		["a8_core_side", Vector3(0, 1.7, -40), Vector3(0, 1.0, -70)],
+		["a1_overview", Vector3(0, 420, 420), Vector3(0, 0, -40)],
 		["a2_north", Vector3(-60, 60, -110), Vector3(-60, 20, -230)],
 		["a3_street", Vector3(-200, 2.0, 100), Vector3(-200, 4.0, 40)],
 		["a4_azadi", Vector3(-280, 8, 0), Vector3(-345, 20, 0)],

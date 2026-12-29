@@ -199,6 +199,8 @@ func set_progress(p: float, text := "") -> void:
 		_stall_t = 0.0
 	_real = max(_real, p)
 	target = max(target, p)
+	if text != "" and text != status_text:
+		print("[loader] %d%% %s" % [int(p), text])
 	if text != "":
 		status_text = text
 		_status.text = text

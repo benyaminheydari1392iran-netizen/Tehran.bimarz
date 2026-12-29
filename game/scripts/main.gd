@@ -32,6 +32,7 @@ var _cam_toggles := 0
 var _is_night := false
 var playing := false
 var _dev_run := false
+var sfx: Sfx
 var low_gfx := false
 var post_fx: ColorRect
 var ambient_fx: Node3D
@@ -114,7 +115,12 @@ const SHOP_ITEMS := {
 	],
 }
 
+static var _booted := false
 func _ready() -> void:
+	if _booted:
+		push_warning("Main._ready called twice; ignored")
+		return
+	_booted = true
 	if Network.is_server_mode():
 		# dedicated server: the Network autoload already listens; no city, HUD or graphics here
 		print("[server] تهران بی‌مرز dedicated server, protocol ", Network.PROTOCOL)
@@ -199,6 +205,11 @@ func _ready() -> void:
 	ModLoader.ready(self)
 	_online_hook()
 	# v0.10 graphics: post pass, ambient particles, every switch from the graphics menu
+	if not auto:
+		sfx = Sfx.new()
+		sfx.name = "Sfx"
+		sfx.main = self
+		add_child(sfx)
 	post_fx = Graphics.make_post(self)
 	ambient_fx = Graphics.ambient_particles(self)
 	Graphics.apply(self)
@@ -220,16 +231,30 @@ func _ready() -> void:
 	# v0.11.4: warm up the renderer in small bites. The first frame of the whole city compiles every
 	# shader variant at once and can stall a phone's GPU driver for a long time; growing the view
 	# distance step by step spreads that work over many short frames.
-	var cam: Camera3D = player.camera
+	# warm up with the camera the menu will actually use (it sees the whole city from above)
+	_start_menu_camera()
+	var cam: Camera3D = menu_cam
 	var full_far := cam.far
-	var steps := [12.0, 25.0, 45.0, 70.0, 100.0, 150.0, 220.0, 400.0, full_far]
+	var steps := [20.0, 35.0, 50.0, 70.0, 95.0, 125.0, 160.0, 200.0, 260.0, 340.0, 450.0, 600.0, 800.0, full_far]
 	for i in steps.size():
 		cam.far = min(steps[i], full_far)
-		hud.set_splash_progress(88.0 + 11.0 * i / steps.size(), "آماده کردن گرافیک %s/%s…" % [GameState.fa_num(i + 1), GameState.fa_num(steps.size())])
-		await get_tree().process_frame
-		await get_tree().process_frame
+		hud.set_splash_progress(86.0 + 13.0 * i / steps.size(), "آماده کردن گرافیک %s/%s…" % [GameState.fa_num(i + 1), GameState.fa_num(steps.size())])
+		for k in 3:
+			await get_tree().process_frame
+	# v0.13: if the finished view still draws slower than ~3 frames a second, this phone cannot run
+	# the current preset: step one preset down now (and for the next start) until it can
+	for attempt in 3:
+		var t0 := Time.get_ticks_msec()
+		for k in 6:
+			await get_tree().process_frame
+		var per_frame := (Time.get_ticks_msec() - t0) / 6.0
+		print("[boot] preset %d: %.0f ms per frame" % [Graphics.preset, per_frame])
+		if per_frame < 330.0 or Graphics.preset == 0:
+			break
+		Graphics.set_preset(Graphics.preset - 1)
+		Graphics.apply(self)
+		hud.set_splash_progress(99, "سبک‌تر کردن گرافیک برای این گوشی…")
 	hud.set_splash_progress(100, "در حال چیدن شهر…")
-	_start_menu_camera()
 	await get_tree().create_timer(0.8).timeout
 	hud.hide_splash()
 	await hud.splash_done

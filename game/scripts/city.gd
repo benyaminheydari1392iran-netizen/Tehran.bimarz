@@ -28,6 +28,10 @@ var sill_t: Array = []
 var balc_t: Array = []
 var rail_t: Array = []
 var ac_t: Array = []
+var bin_t: Array = []
+var ubox_t: Array = []
+var manhole_t: Array = []
+var _lamp_n := 0
 var tank_t: Array = []
 var trunk_t: Array = []
 var leaf_t: Array = []
@@ -2295,6 +2299,20 @@ func _tree(p: Vector3) -> void:
 func _lamp(p: Vector3, toward: Vector3, light: bool) -> void:
 	lamp_pole_t.append(Transform3D(Basis(), p + Vector3(0, 3.5, 0)))
 	var b := Basis(Vector3.UP, atan2(toward.x, toward.z))
+	# v0.13: something on every stretch of kerb (a bin by every 2nd lamp, an electric cabinet by
+	# every 5th, a manhole cover in the road by every 3rd)
+	_lamp_n += 1
+	var along := Vector3(toward.z, 0, -toward.x)
+	if _lamp_n % 2 == 0:
+		var bp := p + along * 1.6 - toward * 0.3
+		bin_t.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(bp.x, p.y, bp.z)))
+	if _lamp_n % 5 == 0:
+		var up := p - along * 2.2 - toward * 1.4
+		ubox_t.append(Transform3D(b.rotated(Vector3.UP, PI), Vector3(up.x, p.y, up.z)))
+		Mat.add_box_collider(self, Vector3(0.6, 1.2, 0.5), Vector3(up.x, p.y + 0.6, up.z))
+	if _lamp_n % 3 == 0:
+		var mp := p + toward * 3.2 + along * 4.0
+		manhole_t.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(mp.x, 0.005, mp.z)))
 	lamp_head_t.append(Transform3D(b, p + Vector3(0, 7.0, 0) + toward * 0.9))
 	Mat.add_box_collider(self, Vector3(0.25, 7.0, 0.25), p + Vector3(0, 3.5, 0))
 	if light:
@@ -2789,7 +2807,15 @@ func _flush_batches() -> void:
 	Mat.multibox_chunked(self, Vector3(1.7, 0.12, 0.25), sill_t, [], Mat.col(Color(0.82, 0.8, 0.76), 0.8), 48.0, 120.0, false)
 	Mat.multibox_chunked(self, Vector3(2.4, 0.18, 1.1), balc_t, [], Mat.col(Color(0.78, 0.76, 0.72), 0.8), 48.0, 160.0)
 	Mat.multibox_chunked(self, Vector3(2.4, 0.9, 0.05), rail_t, [], Mat.col(Color(0.2, 0.22, 0.25), 0.4, 0.7), 48.0, 120.0, false)
-	Mat.multibox_chunked(self, Vector3(0.8, 0.55, 0.4), ac_t, [], Mat.col(Color(0.9, 0.9, 0.88), 0.5, 0.2), 48.0, 110.0, false)
+	# v0.13: scanned Poly Haven air-conditioner (CC0, decimated in Blender) instead of a plain box
+	if ResourceLoader.exists("res://assets/v3/buildings/ac_unit.glb"):
+		_mm_from_glb("ac_unit", ac_t, false, 110.0)
+	else:
+		Mat.multibox_chunked(self, Vector3(0.8, 0.55, 0.4), ac_t, [], Mat.col(Color(0.9, 0.9, 0.88), 0.5, 0.2), 48.0, 110.0, false)
+	# v0.13 street furniture (realism #53): bins, electric cabinets, manhole covers along every street
+	_mm_from_glb("trash_can", bin_t, true, 90.0)
+	_mm_from_glb("utility_box", ubox_t, true, 100.0)
+	_mm_from_glb("manhole", manhole_t, false, 70.0)
 	var tank := CylinderMesh.new()
 	tank.top_radius = 0.55
 	tank.bottom_radius = 0.55
