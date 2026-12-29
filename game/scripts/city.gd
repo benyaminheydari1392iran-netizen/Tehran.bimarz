@@ -136,7 +136,7 @@ func _ground_and_blocks() -> void:
 	far.material_override = Mat.col(Color(0.42, 0.40, 0.36), 1.0)
 	add_child(far)
 	var paving := Mat.tex("rectangular_paving", Color(0.85, 0.82, 0.78), 2.5, 0.8)
-	var curb := Mat.col(Color(0.72, 0.72, 0.70), 0.8)
+	var curb := Mat.tex("concrete_floor_02", Color(0.86, 0.86, 0.84), 1.0, 0.85)
 	for r: Rect2 in _block_ranges():
 		var c := Vector3(r.position.x + r.size.x / 2.0, SLAB / 2.0, r.position.y + r.size.y / 2.0)
 		Mat.box(self, Vector3(r.size.x, SLAB, r.size.y), c, paving, true)
