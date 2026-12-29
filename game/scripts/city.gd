@@ -74,6 +74,13 @@ func build() -> void:
 	for st in BUILD_STEPS:
 		call(st)
 
+## v0.11.2: same steps, one per frame, so the loading bar moves on slow phones instead of freezing.
+func build_async(progress: Callable) -> void:
+	for i in BUILD_STEPS.size():
+		call(BUILD_STEPS[i])
+		progress.call(i + 1, BUILD_STEPS.size())
+		await get_tree().process_frame
+
 ## Build in steps so the loader can animate between them.
 const BUILD_STEPS := ["_seed", "_reserve_specials", "_ground_and_blocks", "_road_markings", "_specials",
 	"_generic_buildings", "_alley", "_park", "_trees_and_lamps", "_jub", "_street_furniture", "_traffic_lights",
@@ -2727,19 +2734,9 @@ func _flush_bays() -> void:
 		inst.free()
 		if mesh == null:
 			continue
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh
-		mm.instance_count = arr.size()
-		for i in arr.size():
-			mm.set_instance_transform(i, arr[i])
-		var mmi := MultiMeshInstance3D.new()
-		mmi.name = "Bays_" + k
-		mmi.multimesh = mm
-		mmi.visibility_range_end = 140.0
 		# the building body already casts the shadow; skipping bay shadows halves their cost
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mmi)
+		var g := Mat.multimesh_chunked(self, mesh, arr, [], null, 48.0, 150.0, false, false)
+		g.name = "Bays_" + k
 
 func _mm_from_glb(glb: String, arr: Array, shadows: bool, vis_end: float) -> void:
 	if arr.is_empty():
@@ -2755,35 +2752,25 @@ func _mm_from_glb(glb: String, arr: Array, shadows: bool, vis_end: float) -> voi
 	inst.free()
 	if mesh == null:
 		return
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
-	mm.instance_count = arr.size()
-	for i in arr.size():
-		mm.set_instance_transform(i, arr[i])
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = "MM_" + glb
-	mmi.multimesh = mm
-	mmi.visibility_range_end = vis_end
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mmi)
+	var g := Mat.multimesh_chunked(self, mesh, arr, [], null, 48.0, vis_end, shadows, false)
+	g.name = "MM_" + glb
 
 func _flush_batches() -> void:
 	_flush_bays()
 	var glass := Mat.col(Color(0.12, 0.16, 0.2), 0.08, 0.7)
-	Mat.multibox(self, Vector3(1.4, 1.7, 0.08), win_t, [], glass)
-	var lit := Mat.multibox(self, Vector3(1.3, 1.6, 0.02), win_lit_t, [], Mat.col(Color(1, 0.85, 0.55), 0.8, 0, Color(1, 0.78, 0.45), 1.6))
+	Mat.multibox_chunked(self, Vector3(1.4, 1.7, 0.08), win_t, [], glass, 48.0, 170.0, false)
+	var lit := Mat.multibox_chunked(self, Vector3(1.3, 1.6, 0.02), win_lit_t, [], Mat.col(Color(1, 0.85, 0.55), 0.8, 0, Color(1, 0.78, 0.45), 1.6), 48.0, 400.0, false)
 	night_nodes.append(lit)
-	Mat.multibox(self, Vector3(1.7, 0.12, 0.25), sill_t, [], Mat.col(Color(0.82, 0.8, 0.76), 0.8))
-	Mat.multibox(self, Vector3(2.4, 0.18, 1.1), balc_t, [], Mat.col(Color(0.78, 0.76, 0.72), 0.8))
-	Mat.multibox(self, Vector3(2.4, 0.9, 0.05), rail_t, [], Mat.col(Color(0.2, 0.22, 0.25), 0.4, 0.7))
-	Mat.multibox(self, Vector3(0.8, 0.55, 0.4), ac_t, [], Mat.col(Color(0.9, 0.9, 0.88), 0.5, 0.2))
+	Mat.multibox_chunked(self, Vector3(1.7, 0.12, 0.25), sill_t, [], Mat.col(Color(0.82, 0.8, 0.76), 0.8), 48.0, 120.0, false)
+	Mat.multibox_chunked(self, Vector3(2.4, 0.18, 1.1), balc_t, [], Mat.col(Color(0.78, 0.76, 0.72), 0.8), 48.0, 160.0)
+	Mat.multibox_chunked(self, Vector3(2.4, 0.9, 0.05), rail_t, [], Mat.col(Color(0.2, 0.22, 0.25), 0.4, 0.7), 48.0, 120.0, false)
+	Mat.multibox_chunked(self, Vector3(0.8, 0.55, 0.4), ac_t, [], Mat.col(Color(0.9, 0.9, 0.88), 0.5, 0.2), 48.0, 110.0, false)
 	var tank := CylinderMesh.new()
 	tank.top_radius = 0.55
 	tank.bottom_radius = 0.55
 	tank.height = 1.4
 	tank.radial_segments = 10
-	Mat.multimesh(self, tank, tank_t, [], Mat.col(Color(0.75, 0.78, 0.8), 0.4, 0.6))
+	Mat.multimesh_chunked(self, tank, tank_t, [], Mat.col(Color(0.75, 0.78, 0.8), 0.4, 0.6), 48.0, 150.0, false)
 	var chenar := ResourceLoader.exists("res://assets/v3/buildings/tree_chenar.glb")
 	if chenar:
 		for vi in 2:
@@ -2796,13 +2783,13 @@ func _flush_batches() -> void:
 	trunk.bottom_radius = 0.2
 	trunk.height = 3.2
 	trunk.radial_segments = 7
-	Mat.multimesh(self, trunk, trunk_t, [], Mat.col(Color(0.35, 0.27, 0.2), 0.95))
+	Mat.multimesh_chunked(self, trunk, trunk_t, [], Mat.col(Color(0.35, 0.27, 0.2), 0.95), 48.0, 170.0)
 	var leaf := SphereMesh.new()
 	leaf.radius = 1.0
 	leaf.height = 2.0
 	leaf.radial_segments = 8
 	leaf.rings = 5
-	Mat.multimesh(self, leaf, leaf_t, leaf_c, Mat.col(Color.WHITE, 0.9))
+	Mat.multimesh_chunked(self, leaf, leaf_t, leaf_c, Mat.col(Color.WHITE, 0.9), 48.0, 170.0)
 	var pole := CylinderMesh.new()
 	pole.top_radius = 0.07
 	pole.bottom_radius = 0.12
@@ -2813,7 +2800,7 @@ func _flush_batches() -> void:
 	lamp_heads.set_meta("lamp_heads", true)
 	night_nodes.append(lamp_heads)
 	night_nodes.append(Graphics.light_cones(self, lamp_head_t))     # v0.10 volumetric light
-	Mat.multibox(self, Vector3(3.0, 0.02, 0.15), dash_t, [], Mat.col(Color(0.92, 0.92, 0.9), 0.7))
+	Mat.multibox_chunked(self, Vector3(3.0, 0.02, 0.15), dash_t, [], Mat.col(Color(0.92, 0.92, 0.9), 0.7), 64.0, 200.0, false)
 	Mat.multibox(self, Vector3(3.0, 0.02, 0.12), yellow_t, [], Mat.col(Color(0.95, 0.75, 0.1), 0.7))
 	Mat.multibox(self, Vector3(4.0, 0.02, 1.0), zebra_t, [], Mat.col(Color(0.92, 0.92, 0.9), 0.7))
 	var sil := BoxMesh.new()
@@ -2822,16 +2809,16 @@ func _flush_batches() -> void:
 	# v3 batches
 	Mat.multibox(self, Vector3(3.0, 0.02, 0.5), jub_w, [], Mat.col(Color(0.16, 0.24, 0.27), 0.05, 0.3))
 	Mat.multibox(self, Vector3(3.0, 0.1, 0.14), jub_e, [], Mat.col(Color(0.62, 0.6, 0.57), 0.9))
-	Mat.multibox(self, Vector3(1.6, 1.9, 0.04), frame_t, [], Mat.col(Color(0.92, 0.9, 0.86), 0.7))
+	Mat.multibox_chunked(self, Vector3(1.6, 1.9, 0.04), frame_t, [], Mat.col(Color(0.92, 0.9, 0.86), 0.7), 48.0, 120.0, false)
 	if band_t.size() > 0:
-		Mat.multibox(self, Vector3(1.0, 0.28, 0.16), band_t, band_c, Mat.col(Color.WHITE, 0.85))
-	Mat.multibox(self, Vector3(0.35, 0.4, 0.3), plant_t, [], Mat.col(Color(0.22, 0.45, 0.18), 0.9))
+		Mat.multibox_chunked(self, Vector3(1.0, 0.28, 0.16), band_t, band_c, Mat.col(Color.WHITE, 0.85), 48.0, 150.0, false)
+	Mat.multibox_chunked(self, Vector3(0.35, 0.4, 0.3), plant_t, [], Mat.col(Color(0.22, 0.45, 0.18), 0.9), 48.0, 90.0, false)
 	var dish := CylinderMesh.new()
 	dish.top_radius = 0.45
 	dish.bottom_radius = 0.05
 	dish.height = 0.2
 	dish.radial_segments = 10
-	Mat.multimesh(self, dish, dish_t, [], Mat.col(Color(0.88, 0.88, 0.86), 0.4, 0.3))
+	Mat.multimesh_chunked(self, dish, dish_t, [], Mat.col(Color(0.88, 0.88, 0.86), 0.4, 0.3), 48.0, 110.0, false)
 	var lamp_m := SphereMesh.new()
 	lamp_m.radius = 0.09
 	lamp_m.height = 0.18

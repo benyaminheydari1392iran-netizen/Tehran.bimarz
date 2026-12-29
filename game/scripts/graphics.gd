@@ -11,6 +11,8 @@ extends RefCounted
 const CFG := "user://graphics.cfg"
 const OVERRIDE := "user://override.cfg"
 const PROBE := "user://ultra_probe.txt"
+const BOOT := "user://boot_probe.txt"
+static var safe_mode := false
 
 ## id, Persian title, hint, needs Forward+ for the full effect
 const FEATURES := [
@@ -125,6 +127,27 @@ static func _check_ultra_probe() -> void:
 static func ultra_ok() -> void:
 	if FileAccess.file_exists(PROBE):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(PROBE))
+
+## v0.11.2 boot watchdog: written when the game starts, removed once the main menu is on screen.
+## If it is still there at the next launch, the last start never got past the loading screen
+## (a hang or a crash on this phone): drop to the «کم» preset and the Compatibility renderer.
+static func boot_begin() -> void:
+	if FileAccess.file_exists(BOOT):
+		safe_mode = true
+		_write_override(false)
+		if FileAccess.file_exists(PROBE):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(PROBE))
+		_loaded = true
+		preset = 0
+		_preset_flags(0)
+		save_cfg()
+	var f := FileAccess.open(BOOT, FileAccess.WRITE)
+	if f:
+		f.store_string("1")
+
+static func boot_ok() -> void:
+	if FileAccess.file_exists(BOOT):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(BOOT))
 
 static func seg(n: int) -> int:
 	return n * 2 if on("highpoly") else n

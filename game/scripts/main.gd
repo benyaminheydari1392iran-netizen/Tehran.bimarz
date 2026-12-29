@@ -119,8 +119,10 @@ func _ready() -> void:
 		print("[server] تهران بی‌مرز dedicated server, protocol ", Network.PROTOCOL)
 		return
 	var args := OS.get_cmdline_user_args()
-	var auto := "smoke" in args or "shots" in args
+	var auto := "smoke" in args or "shots" in args or "tris" in args
 	_setup_input()
+	if not auto:
+		Graphics.boot_begin()
 	Graphics.load_cfg()
 	_setup_environment()
 	hud = HUD.new()
@@ -137,7 +139,10 @@ func _ready() -> void:
 	city = City.new()
 	city.name = "City"
 	add_child(city)
-	city.build()
+	if auto:
+		city.build()
+	else:
+		await city.build_async(func(i, n): hud.set_splash_progress(18.0 + 37.0 * i / n, "در حال چیدن خیابان‌ها و مغازه‌ها…"))
 	hud.set_splash_progress(55, "در حال چیدن خیابان‌ها و مغازه‌ها…")
 	if not auto:
 		await get_tree().process_frame
@@ -189,6 +194,9 @@ func _ready() -> void:
 		print("MAIN ready msec ", Time.get_ticks_msec())
 		if "shots" in args:
 			add_child(load("res://tools_dev/fps_probe.gd").new())
+		if "tris" in args:
+			add_child(load("res://tools_dev/tri_report.gd").new())
+			return
 		var t = load("res://scripts/smoke_test.gd").new()
 		add_child(t)
 		t.run(self, args)
@@ -199,6 +207,9 @@ func _ready() -> void:
 	hud.hide_splash()
 	await hud.splash_done
 	hud.open_main_menu(GameState.has_save(), _continue_game, _new_game)
+	Graphics.boot_ok()
+	if Graphics.safe_mode:
+		hud.show_toast("بار قبل بازی روی بارگذاری گیر کرد؛ کیفیت گرافیک روی «کم» گذاشته شد.")
 	player.pitch = -0.12
 
 # ------------------------------------------------------------ menu camera (slow flyover behind the login card)
@@ -297,7 +308,7 @@ func _optimize(root_node: Node) -> void:
 			l.distance_fade_length = 10.0
 		elif n is MultiMeshInstance3D:
 			var mm := n as MultiMeshInstance3D
-			if mm.multimesh.instance_count < 400 and mm.get_aabb().size.length() < 30.0:
+			if mm.visibility_range_end == 0.0 and mm.multimesh.instance_count < 400 and mm.get_aabb().size.length() < 30.0:
 				mm.visibility_range_end = 45.0
 
 func _key(action: String, keys: Array) -> void:
