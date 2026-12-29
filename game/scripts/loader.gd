@@ -191,11 +191,13 @@ func _layout() -> void:
 	_foot.size = Vector2(vs.x, 24)
 
 var _stall_t := 0.0
+var _real := 0.0
 var _safe_btn: Button
 
 func set_progress(p: float, text := "") -> void:
 	if p > target or text != status_text:
 		_stall_t = 0.0
+	_real = max(_real, p)
 	target = max(target, p)
 	if text != "":
 		status_text = text
@@ -233,8 +235,8 @@ func _process(delta: float) -> void:
 			_status.text = "گیر کرده در: " + status_text
 	if progress < target:
 		progress = min(target, progress + max(0.4, (target - progress) * 0.08) * delta * 25.0)
-	elif target < 85.0:
-		target += 0.15 * delta * 25.0
+	elif target < 85.0 and progress < _real + 4.0:
+		target += 0.02 * delta * 25.0
 	var w := _bar_bg.size.x
 	_bar_fill.size = Vector2(w * progress / 100.0, 12)
 	_bar_fill.position = Vector2(w - _bar_fill.size.x, 0)     # fills right-to-left (RTL)

@@ -119,7 +119,7 @@ func _ready() -> void:
 		print("[server] تهران بی‌مرز dedicated server, protocol ", Network.PROTOCOL)
 		return
 	var args := OS.get_cmdline_user_args()
-	var auto := "smoke" in args or "shots" in args or "tris" in args
+	var auto := "smoke" in args or "shots" in args or "tris" in args or "aerial" in args
 	_setup_input()
 	if not auto:
 		Graphics.boot_begin()
@@ -132,10 +132,12 @@ func _ready() -> void:
 		hud.show_splash()
 		for i in 3:
 			await get_tree().process_frame
-	hud.set_splash_progress(18, "در حال بارگذاری فونت‌ها و نقشه…")
+	hud.set_splash_progress(3, "در حال بارگذاری فونت‌ها و نقشه…")
 	if not auto:
 		await get_tree().create_timer(0.4).timeout
 	ModLoader.scan()          # v0.6: mods (a .pck may replace assets, so before the city is built)
+	if not auto:
+		await Preloader.run(get_tree(), func(d, n): hud.set_splash_progress(4.0 + 14.0 * d / max(n, 1), "بارگذاری مدل‌ها %s از %s…" % [GameState.fa_num(d), GameState.fa_num(n)]))
 	city = City.new()
 	city.name = "City"
 	add_child(city)
@@ -160,7 +162,10 @@ func _ready() -> void:
 	if not auto:
 		hud.set_splash_progress(65, "یکی کردن مدل‌ها برای سرعت…")
 		await get_tree().process_frame
-	_merge_static(city)
+	if auto:
+		_merge_static(city)
+	else:
+		await _merge_static(city, func(d, n): hud.set_splash_progress(65.0 + 18.0 * d / max(n, 1), "یکی کردن مدل‌ها برای سرعت %s٪…" % GameState.fa_num(int(100.0 * d / max(n, 1)))))
 	_optimize(city)
 	_make_pickup_points()
 	_make_target_beam()
@@ -200,6 +205,9 @@ func _ready() -> void:
 		print("MAIN ready msec ", Time.get_ticks_msec())
 		if "shots" in args:
 			add_child(load("res://tools_dev/fps_probe.gd").new())
+		if "aerial" in args:
+			add_child(load("res://tools_dev/aerial_probe.gd" if "probe" in args else "res://tools_dev/aerial.gd").new())
+			return
 		if "tris" in args:
 			add_child(load("res://tools_dev/tri_report.gd").new())
 			return
@@ -207,8 +215,17 @@ func _ready() -> void:
 		add_child(t)
 		t.run(self, args)
 		return
-	hud.set_splash_progress(95, "آماده کردن گرافیک…")
-	await get_tree().process_frame
+	# v0.11.4: warm up the renderer in small bites. The first frame of the whole city compiles every
+	# shader variant at once and can stall a phone's GPU driver for a long time; growing the view
+	# distance step by step spreads that work over many short frames.
+	var cam: Camera3D = player.camera
+	var full_far := cam.far
+	var steps := [12.0, 25.0, 45.0, 70.0, 100.0, 150.0, 220.0, 400.0, full_far]
+	for i in steps.size():
+		cam.far = min(steps[i], full_far)
+		hud.set_splash_progress(88.0 + 11.0 * i / steps.size(), "آماده کردن گرافیک %s/%s…" % [GameState.fa_num(i + 1), GameState.fa_num(steps.size())])
+		await get_tree().process_frame
+		await get_tree().process_frame
 	hud.set_splash_progress(100, "در حال چیدن شهر…")
 	_start_menu_camera()
 	await get_tree().create_timer(0.8).timeout
@@ -227,7 +244,7 @@ var _menu_cam_t := 0.0
 func _start_menu_camera() -> void:
 	menu_cam = Camera3D.new()
 	menu_cam.fov = 60
-	menu_cam.far = 1300
+	menu_cam.far = 450.0 if Graphics.safe_mode else 1300.0
 	add_child(menu_cam)
 	menu_cam.current = true
 
@@ -249,7 +266,7 @@ func _update_menu_camera(delta: float) -> void:
 # ------------------------------------------------------------ setup
 ## Mobile perf: merge static props sharing a material into one mesh per 90 m cell
 ## (turns ~1500 draw calls into a few hundred).
-func _merge_static(root_node: Node3D) -> void:
+func _merge_static(root_node: Node3D, progress := Callable()) -> void:
 	var groups := {}
 	var stack: Array = [root_node]
 	while stack.size() > 0:
@@ -268,15 +285,35 @@ func _merge_static(root_node: Node3D) -> void:
 				groups[key] = []
 			groups[key].append(mi)
 	var merged := 0
+	var gi := 0
+	var t_frame := Time.get_ticks_msec()
 	for key in groups:
+		gi += 1
+		# v0.11.4: yield every ~40 ms so the loading bar moves on slow phones
+		if progress.is_valid() and Time.get_ticks_msec() - t_frame > 40:
+			progress.call(gi, groups.size())
+			await get_tree().process_frame
+			t_frame = Time.get_ticks_msec()
 		var list: Array = groups[key]
 		if list.size() < 2:
 			continue
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# v0.12: vertices relative to the group's centre, so the merged mesh's origin sits in the
+		# middle of its cell and its visibility range is measured from there
+		var ctr := Vector3.ZERO
 		for mi in list:
-			st.append_from(mi.mesh, 0, mi.global_transform)
+			ctr += mi.global_position
+		ctr /= list.size()
+		ctr.y = 0.0
+		for mi in list:
+			var gt: Transform3D = mi.global_transform
+			gt.origin -= ctr
+			st.append_from(mi.mesh, 0, gt)
 		var nm := MeshInstance3D.new()
+		nm.position = ctr
+		nm.visibility_range_end = 340.0
+		nm.visibility_range_end_margin = 20.0
 		nm.mesh = st.commit()
 		nm.material_override = list[0].material_override
 		nm.cast_shadow = list[0].cast_shadow
@@ -292,6 +329,8 @@ func _optimize(root_node: Node) -> void:
 	var stack: Array = [root_node]
 	while stack.size() > 0:
 		var n: Node = stack.pop_back()
+		if n.has_meta("far"):
+			continue
 		stack.append_array(n.get_children())
 		if n is MeshInstance3D:
 			var mi := n as MeshInstance3D
@@ -299,6 +338,12 @@ func _optimize(root_node: Node) -> void:
 				continue
 			var sz := mi.get_aabb().size * mi.global_transform.basis.get_scale()
 			var longest: float = max(sz.x, max(sz.y, sz.z))
+			# v0.12: the core's detailed buildings stop drawing past 340 m; the outer districts'
+			# cheap blocks (outer_city.gd) carry the skyline from there
+			if longest >= 6.0 and longest < 120.0:
+				mi.visibility_range_end = 340.0
+				mi.visibility_range_end_margin = 20.0
+				continue
 			if longest < 0.6:
 				mi.visibility_range_end = 28.0
 			elif longest < 2.5:
@@ -717,6 +762,9 @@ func _update_env(delta: float) -> void:
 		_is_night = night
 		for l in city.lamp_lights:
 			l.light_energy = 2.2 if night else 0.0
+		if city.outer:
+			for em in city.outer.emit_mats:
+				(em as StandardMaterial3D).emission_energy_multiplier = 1.3 if night else 0.0
 		for n in city.night_nodes:
 			if n.has_meta("lamp_heads"):
 				var mat: StandardMaterial3D = n.material_override

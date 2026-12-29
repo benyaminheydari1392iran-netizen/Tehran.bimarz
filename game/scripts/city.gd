@@ -78,7 +78,7 @@ func build() -> void:
 const STEP_FA := {"_seed": "آماده‌سازی", "_reserve_specials": "نقشه", "_ground_and_blocks": "زمین و پیاده‌رو",
 	"_road_markings": "خط‌کشی", "_specials": "مغازه‌ها و ساختمان‌های ویژه", "_generic_buildings": "آپارتمان‌ها",
 	"_alley": "کوچه", "_park": "پارک", "_trees_and_lamps": "درخت و چراغ", "_jub": "جوی آب",
-	"_street_furniture": "مبلمان شهری", "_traffic_lights": "چراغ راهنما", "_perimeter": "حاشیهٔ شهر",
+	"_street_furniture": "مبلمان شهری", "_traffic_lights": "چراغ راهنما", "_perimeter": "حاشیهٔ شهر", "_outer": "محله‌های اطراف و بزرگراه‌ها",
 	"_landmarks": "البرز و میلاد", "_flush_batches": "پنجره‌ها و نماها", "_make_loops": "مسیرها"}
 
 func build_async(progress: Callable) -> void:
@@ -88,10 +88,15 @@ func build_async(progress: Callable) -> void:
 		call(BUILD_STEPS[i])
 		await get_tree().process_frame
 
+var outer: OuterCity
+func _outer() -> void:
+	outer = OuterCity.new()
+	outer.build(self)
+
 ## Build in steps so the loader can animate between them.
 const BUILD_STEPS := ["_seed", "_reserve_specials", "_ground_and_blocks", "_road_markings", "_specials",
 	"_generic_buildings", "_alley", "_park", "_trees_and_lamps", "_jub", "_street_furniture", "_traffic_lights",
-	"_perimeter", "_landmarks", "_flush_batches", "_make_loops"]
+	"_perimeter", "_outer", "_landmarks", "_flush_batches", "_make_loops"]
 
 func _seed() -> void:
 	rng.seed = 1404
@@ -139,7 +144,7 @@ func _is_reserved(r: Rect2) -> bool:
 # ---------------------------------------------------------------- ground
 func _ground_and_blocks() -> void:
 	var asphalt := Mat.tex("asphalt_02", Color(0.62, 0.62, 0.64), 4.0, 0.9)
-	var g := Mat.box(self, Vector3(LIMX * 2 + 80, 0.2, LIMZ * 2 + 80), Vector3(0, -0.1, 0), asphalt, true)
+	var g := Mat.box(self, Vector3(OuterCity.LX * 2 + 80, 0.2, OuterCity.LZ * 2 + 80), Vector3(0, -0.1, 0), asphalt, true)
 	g.name = "Ground"
 	# far ground (no collision) to the horizon
 	var far := MeshInstance3D.new()
@@ -2292,24 +2297,20 @@ func _lamp(p: Vector3, toward: Vector3, light: bool) -> void:
 
 # ---------------------------------------------------------------- perimeter / landmarks
 func _perimeter() -> void:
-	# invisible walls at the edge of the playable area
-	Mat.add_box_collider(self, Vector3(2, 30, LIMZ * 2 + 4), Vector3(LIMX + 1, 15, 0))
-	Mat.add_box_collider(self, Vector3(2, 30, LIMZ * 2 + 4), Vector3(-LIMX - 1, 15, 0))
-	Mat.add_box_collider(self, Vector3(LIMX * 2 + 4, 30, 2), Vector3(0, 15, LIMZ + 1))
-	Mat.add_box_collider(self, Vector3(LIMX * 2 + 4, 30, 2), Vector3(0, 15, -LIMZ - 1))
-	# real buildings closing the road ends
-	for xr in XROADS:
-		_generic(Vector3(LIMX + 1.0, 0, xr[0]), -PI / 2, xr[1] + 2.0, 8.0, rng.randi_range(4, 8))
-		_generic(Vector3(-LIMX - 1.0, 0, xr[0]), PI / 2, xr[1] + 2.0, 8.0, rng.randi_range(4, 8))
-	for zr in ZROADS:
-		_generic(Vector3(zr[0], 0, LIMZ + 1.0), PI, zr[1] + 2.0, 8.0, rng.randi_range(4, 8))
-		_generic(Vector3(zr[0], 0, -LIMZ - 1.0), 0.0, zr[1] + 2.0, 8.0, rng.randi_range(4, 8))
+	# v0.12: invisible walls at the edge of the whole city (the core no longer has walls; its roads
+	# run on into the outer districts, see outer_city.gd)
+	var LX := OuterCity.LX + 12.0
+	var LZ := OuterCity.LZ + 12.0
+	Mat.add_box_collider(self, Vector3(2, 60, LZ * 2 + 4), Vector3(LX + 1, 30, 0))
+	Mat.add_box_collider(self, Vector3(2, 60, LZ * 2 + 4), Vector3(-LX - 1, 30, 0))
+	Mat.add_box_collider(self, Vector3(LX * 2 + 4, 60, 2), Vector3(0, 30, LZ + 1))
+	Mat.add_box_collider(self, Vector3(LX * 2 + 4, 60, 2), Vector3(0, 30, -LZ - 1))
 	# distant skyline silhouettes (one draw call)
 	for i in 260:
 		var ang := rng.randf() * TAU
-		var dist := rng.randf_range(170.0, 420.0)
+		var dist := rng.randf_range(470.0, 900.0)
 		var p := Vector3(cos(ang) * dist, 0, sin(ang) * dist)
-		if p.z < -150.0 and rng.randf() < 0.6:
+		if p.z < -280.0:
 			continue
 		var h := rng.randf_range(8.0, 45.0)
 		var w := rng.randf_range(10.0, 26.0)
@@ -2321,7 +2322,8 @@ func _landmarks() -> void:
 	# ridged noise + hydraulic droplet erosion, vertex colours by slope/height); cones as fallback
 	var alb: Node3D = null if Graphics.safe_mode else AssetHook.instance("building", "alborz")
 	if alb != null:
-		alb.position = Vector3(0, -6.0, -380.0)
+		alb.position = Vector3(0, -6.0, -650.0)     # v0.12: pushed north behind the bigger city
+		alb.set_meta("far", true)
 		add_child(alb)
 		for mi in alb.find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2339,11 +2341,15 @@ func _landmarks() -> void:
 		cap.rotation.y = m.rotation.y
 	# Milad tower (north-west)
 	var c := Mat.col(Color(0.75, 0.76, 0.78), 0.5, 0.3)
-	var mp := Vector3(-420, 0, -380)
-	Mat.cyl(self, 4.0, 9.0, 300, mp + Vector3(0, 150, 0), c, 12)
-	Mat.cyl(self, 22.0, 18.0, 30, mp + Vector3(0, 255, 0), Mat.col(Color(0.35, 0.4, 0.5), 0.3, 0.6), 16)
-	Mat.sphere(self, 23.0, mp + Vector3(0, 268, 0), c, Vector3(1, 0.4, 1), 16)
-	Mat.cyl(self, 0.5, 2.5, 110, mp + Vector3(0, 335, 0), c, 8)
+	var mp := Vector3(-470, 0, -150)
+	var milad := Node3D.new()
+	milad.name = "Milad"
+	milad.set_meta("far", true)
+	add_child(milad)
+	Mat.cyl(milad, 4.0, 9.0, 300, mp + Vector3(0, 150, 0), c, 12)
+	Mat.cyl(milad, 22.0, 18.0, 30, mp + Vector3(0, 255, 0), Mat.col(Color(0.35, 0.4, 0.5), 0.3, 0.6), 16)
+	Mat.sphere(milad, 23.0, mp + Vector3(0, 268, 0), c, Vector3(1, 0.4, 1), 16)
+	Mat.cyl(milad, 0.5, 2.5, 110, mp + Vector3(0, 335, 0), c, 8)
 
 # ---------------------------------------------------------------- v3: dead-end alley (gun seller)
 ## A narrow dead-end alley off Chenar street (x = -30). The browser version's tip says the gun
@@ -2782,7 +2788,7 @@ func _flush_batches() -> void:
 	var chenar := not Graphics.safe_mode and ResourceLoader.exists("res://assets/v3/buildings/tree_chenar.glb")
 	if chenar:
 		for vi in 2:
-			_mm_from_glb(["tree_chenar", "tree_chenar_b"][vi], tree_t[vi], true, 170.0)
+			_mm_from_glb(["tree_chenar", "tree_chenar_b"][vi], tree_t[vi], true, 120.0)
 		trunk_t.clear()
 		leaf_t.clear()
 		leaf_c.clear()
@@ -2803,7 +2809,7 @@ func _flush_batches() -> void:
 	pole.bottom_radius = 0.12
 	pole.height = 7.0
 	pole.radial_segments = 8
-	Mat.multimesh(self, pole, lamp_pole_t, [], Mat.col(Color(0.25, 0.27, 0.28), 0.4, 0.7))
+	Mat.multimesh_chunked(self, pole, lamp_pole_t, [], Mat.col(Color(0.25, 0.27, 0.28), 0.4, 0.7), 48.0, 220.0)
 	var lamp_heads := Mat.multibox(self, Vector3(0.35, 0.15, 1.9), lamp_head_t, [], Mat.col(Color(0.9, 0.85, 0.7), 0.4, 0, Color(1, 0.85, 0.6), 0.2))
 	lamp_heads.set_meta("lamp_heads", true)
 	night_nodes.append(lamp_heads)
@@ -2850,6 +2856,9 @@ func _make_loops() -> void:
 	traffic_loops.append(_loop(-90, 30, 0, 60))
 	traffic_loops.append(_loop(-30, 90, -60, 0))
 	traffic_loops.append(_loop(-90, 90, -60, 60))
+	# v0.12 outer districts: two big loops on the new roads
+	traffic_loops.append(_loop(-190, 190, -160, 160))
+	traffic_loops.append(_loop(-310, 130, -100, 220))
 
 func _off(road_z: float) -> float:
 	return 1.9 if abs(road_z) < 0.1 else 2.5

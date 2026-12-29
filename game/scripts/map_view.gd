@@ -39,13 +39,14 @@ func _draw() -> void:
 		return
 	var pp: Vector3 = main.player.global_position
 	var center := Vector2.ZERO
-	var scale: float = min(size.x / (City.LIMX * 2.0), size.y / (City.LIMZ * 2.0))
+	var scale: float = min(size.x / (OuterCity.LX * 2.0), size.y / (OuterCity.LZ * 2.0))
 	if zoom_follow:
 		center = Vector2(pp.x, pp.z)
 		scale = 1.1
 	var f: Font = Mat.font_bold if Mat.font_bold else get_theme_default_font()
 	# city blocks (buildings) and the park
-	for r: Rect2 in main.city._block_ranges():
+	var all_blocks: Array = main.city._block_ranges() + (main.city.outer.blocks if main.city.outer else [])
+	for r: Rect2 in all_blocks:
 		var a := _w2m(Vector3(r.position.x, 0, r.position.y), center, scale)
 		var b := _w2m(Vector3(r.end.x, 0, r.end.y), center, scale)
 		draw_rect(Rect2(a, b - a), Color(0.29, 0.25, 0.22))
@@ -54,13 +55,13 @@ func _draw() -> void:
 	var pb := _w2m(Vector3(85, 0, 95), center, scale)
 	draw_rect(Rect2(pa, pb - pa).grow(-2.0), Color(0.27, 0.45, 0.24))
 	var road := Color(0.52, 0.52, 0.55)
-	for xr in City.XROADS:
-		var a := _w2m(Vector3(-City.LIMX, 0, xr[0]), center, scale)
-		var b := _w2m(Vector3(City.LIMX, 0, xr[0]), center, scale)
+	for xr in OuterCity.XR:
+		var a := _w2m(Vector3(-OuterCity.LX, 0, xr[0]), center, scale)
+		var b := _w2m(Vector3(OuterCity.LX, 0, xr[0]), center, scale)
 		draw_line(a, b, road, max(2.0, xr[1] * scale))
-	for zr in City.ZROADS:
-		var a := _w2m(Vector3(zr[0], 0, -City.LIMZ), center, scale)
-		var b := _w2m(Vector3(zr[0], 0, City.LIMZ), center, scale)
+	for zr in OuterCity.ZR:
+		var a := _w2m(Vector3(zr[0], 0, -OuterCity.LZ), center, scale)
+		var b := _w2m(Vector3(zr[0], 0, OuterCity.LZ), center, scale)
 		draw_line(a, b, road, max(2.0, zr[1] * scale))
 	# street names on the big map
 	if labels and not zoom_follow:
