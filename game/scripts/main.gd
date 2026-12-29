@@ -208,7 +208,7 @@ var _menu_cam_t := 0.0
 func _start_menu_camera() -> void:
 	menu_cam = Camera3D.new()
 	menu_cam.fov = 60
-	menu_cam.far = 900
+	menu_cam.far = 1300
 	add_child(menu_cam)
 	menu_cam.current = true
 
@@ -516,7 +516,7 @@ func toggle_gfx() -> void:
 ## Called by Graphics.apply after the menu changed something.
 func _gfx_applied() -> void:
 	low_gfx = Graphics.preset == 0
-	player.camera.far = 220.0 if low_gfx else 900.0
+	player.camera.far = 220.0 if low_gfx else 1300.0
 	env.glow_enabled = not low_gfx
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if low_gfx else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 50.0 if low_gfx else 90.0
@@ -532,7 +532,7 @@ func _gfx_applied() -> void:
 
 func _old_toggle_gfx() -> void:
 	low_gfx = not low_gfx
-	player.camera.far = 220.0 if low_gfx else 900.0
+	player.camera.far = 220.0 if low_gfx else 1300.0
 	env.glow_enabled = not low_gfx
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if low_gfx else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 50.0 if low_gfx else 90.0

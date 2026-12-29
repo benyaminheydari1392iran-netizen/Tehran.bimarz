@@ -70,7 +70,7 @@ func _ready() -> void:
 	camera = Camera3D.new()
 	camera.fov = 70.0
 	camera.near = 0.08
-	camera.far = 900.0
+	camera.far = 1300.0
 	spring.add_child(camera)
 	camera.current = true
 	floor_snap_length = 0.3

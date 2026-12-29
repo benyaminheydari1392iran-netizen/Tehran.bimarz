@@ -292,14 +292,19 @@ func _generic(pos: Vector3, yaw: float, w: float, d: float, floors: int) -> void
 	var style := ""
 	var sr := rng.randf()
 	if floors >= 2 and w >= 5.5 and _has_bays():
-		if sr < 0.32:
+		# v0.11: every apartment block wears a Blender facade kit (romi / brick / modern)
+		if sr < 0.3:
 			style = "romi"
 			fac = "painted_plaster_wall"
 			tint = Color(0.95, 0.9, 0.8)
 		elif sr < 0.6:
 			style = "brick"
 			fac = "brick_4"
-			tint = Color(1, 1, 1)
+			tint = Color(1.3, 1.08, 0.72)
+		else:
+			style = "modern"
+			fac = "painted_plaster_wall"
+			tint = [Color(0.62, 0.63, 0.65), Color(0.93, 0.92, 0.9), Color(0.5, 0.5, 0.52)][rng.randi() % 3]
 	var h := 3.8 + floors * 3.1
 	var mat := Mat.tex(fac, tint, 3.0, 0.9)
 	# v0.5: pick the ground-floor shop first; walk-in categories (ShopCatalog) get a real interior
@@ -308,8 +313,25 @@ func _generic(pos: Vector3, yaw: float, w: float, d: float, floors: int) -> void
 		shop = CHENAR_SHOPS[_shop_i % CHENAR_SHOPS.size()]
 		_shop_i += 1
 	var walk_in: bool = shop.size() > 0 and ShopCatalog.enterable(str(shop[0])) and w >= 8.0 and d >= 8.0
+	# v0.11 shape grammar (scripts/shape_grammar.gd) for plain blocks: bay pattern, stair core,
+	# setback penthouse, pilotis parking, roof room
+	var plan := {}
+	if floors >= 2 and w >= 5.5:
+		plan = ShapeGrammar.derive(rng, w, floors, shop.size() > 0)
+	var h_full := h
+	if plan.get("setback", false):
+		h -= 3.1
 	var body: MeshInstance3D
-	if walk_in:
+	if plan.get("ground", "") == "pilotis":
+		var gp := 3.0
+		body = Mat.box(n, Vector3(w, h - gp, d), Vector3(0, gp + (h - gp) / 2.0, -d / 2.0), mat, true)
+		Mat.box(n, Vector3(w, gp, d - 4.0), Vector3(0, gp / 2.0, -4.0 - (d - 4.0) / 2.0), mat, true)
+		Mat.box(n, Vector3(w - 0.2, 0.05, 4.0), Vector3(0, gp - 0.03, -2.0), Mat.col(Color(0.16, 0.16, 0.17), 0.9))
+		Mat.box(n, Vector3(w - 0.4, 0.04, 3.9), Vector3(0, 0.03, -2.0), Mat.col(Color(0.32, 0.32, 0.33), 0.95))
+		for cx in [-w / 2.0 + 0.25, 0.0, w / 2.0 - 0.25]:
+			Mat.box(n, Vector3(0.4, gp, 0.4), Vector3(cx, gp / 2.0, -0.3), Mat.col(tint.darkened(0.2), 0.8), true)
+		Mat.box(n, Vector3(min(w - 1.2, 4.0), 2.3, 0.08), Vector3(0, 1.15, -3.95), Mat.col(Color(0.62, 0.63, 0.66), 0.4, 0.6))
+	elif walk_in:
 		var gh0 := 3.8
 		body = Mat.box(n, Vector3(w, h - gh0, d), Vector3(0, gh0 + (h - gh0) / 2.0, -d / 2.0), mat, true)
 		_small_shop(n, shop, w, d, gh0, mat)
@@ -319,6 +341,19 @@ func _generic(pos: Vector3, yaw: float, w: float, d: float, floors: int) -> void
 	# cornice + parapet
 	var corn := Mat.col(tint.darkened(0.25), 0.8)
 	Mat.box(n, Vector3(w + 0.3, 0.35, d + 0.3), Vector3(0, h + 0.17, -d / 2.0), corn)
+	if plan.get("setback", false):
+		# penthouse pulled back 3 m behind a terrace railing
+		var pb := Mat.box(n, Vector3(w - 1.0, 3.1, d - 3.2), Vector3(0, h + 0.35 + 1.55, -3.2 - (d - 3.2) / 2.0), mat, true)
+		pb.visibility_range_end = 260.0
+		Mat.box(n, Vector3(w - 0.7, 0.3, d - 2.9), Vector3(0, h_full + 0.5, -3.2 - (d - 3.2) / 2.0), corn)
+		Mat.box(n, Vector3(w, 1.0, 0.06), Vector3(0, h + 0.85, -0.05), Mat.col(Color(0.2, 0.22, 0.25), 0.4, 0.7) if plan.balcony_rail != "glass" else Mat.glass(Color(0.55, 0.7, 0.75, 0.45)))
+		var gl0 := n.global_transform
+		for i in plan.pattern.size():
+			var px := ShapeGrammar.bay_x(plan, i)
+			if absf(px) < (w - 1.0) / 2.0 - 0.6:
+				win_t.append(gl0 * Transform3D(Basis().scaled(Vector3(1.2, 1, 1)), Vector3(px, h + 0.35 + 1.6, -3.18)))
+				if rng.randf() < 0.35:
+					win_lit_t.append(gl0 * Transform3D(Basis().scaled(Vector3(1.2, 1, 1)), Vector3(px, h + 0.35 + 1.6, -3.12)))
 	Mat.box(n, Vector3(w + 0.2, 0.3, 0.4), Vector3(0, 3.75, 0.15), corn)
 	# ground floor shop front
 	var gl := n.global_transform
@@ -339,6 +374,9 @@ func _generic(pos: Vector3, yaw: float, w: float, d: float, floors: int) -> void
 			Mat.box(n, Vector3(sw - 0.4, 2.5, 0.06), Vector3(0, 1.4, 0.03), Mat.glass(Color(0.25, 0.32, 0.35, 0.85)))
 			var inside := Mat.box(n, Vector3(sw - 0.6, 2.3, 0.02), Vector3(0, 1.4, -0.05), Mat.col(Color(0.9, 0.85, 0.6), 0.9, 0, Color(1, 0.85, 0.55), 0.6))
 			inside.visible = true
+	if style != "" and not plan.is_empty():
+		_kit_facade(n, plan, style, h, d, tint)
+		return
 	if style != "":
 		var bcols: int = max(1, int(round((w - 0.4) / 3.0)))
 		var sx: float = (w - 0.4) / (bcols * 3.0)
@@ -379,6 +417,9 @@ func _generic(pos: Vector3, yaw: float, w: float, d: float, floors: int) -> void
 		Mat.box(n, Vector3(bw, 2.0, 0.2), Vector3(0, h + 2.6, -1.5), Mat.col(ad[1], 0.5, 0.0, ad[1], 0.35))
 		var al := Mat.label3d(n, ad[0], Vector3(0, h + 2.6, -1.38), 110, ad[2], 0, 6)
 		al.visibility_range_end = 220.0
+	if not plan.is_empty():
+		_grammar_facade(n, plan, h, d, tint)
+		return
 	# windows on upper floors
 	var cols := int(floor((w - 1.0) / 3.0))
 	var has_balc := rng.randf() < 0.45
@@ -402,6 +443,87 @@ func _generic(pos: Vector3, yaw: float, w: float, d: float, floors: int) -> void
 	# rooftop clutter
 	for i in rng.randi_range(1, 3):
 		tank_t.append(gl * Transform3D(Basis(), Vector3(rng.randf_range(-w / 3, w / 3), h + 0.7, -rng.randf_range(2, d - 2))))
+
+## Shape-grammar terminals rendered with the Blender facade kit (asset_tools/buildings/build_facades.py):
+## facade_<style>_<win|wide|balc|stair|crown>, one MultiMesh per module, scaled to the bay width.
+func _kit_facade(n: Node3D, plan: Dictionary, style: String, h: float, d: float, tint: Color) -> void:
+	var gl := n.global_transform
+	var fl: int = plan.floors - (1 if plan.setback else 0)
+	var sx: float = plan.bay_w / 3.0
+	var names := {"W": "win2" if style == "brick" else "win", "D": "wide", "B": "balc", "S": "stair"}
+	for f in fl:
+		for i in plan.pattern.size():
+			var k := "facade_%s_%s" % [style, names[plan.pattern[i]]]
+			if not bay_t.has(k):
+				bay_t[k] = []
+			var x := ShapeGrammar.bay_x(plan, i)
+			bay_t[k].append(gl * Transform3D(Basis().scaled(Vector3(sx, 1, 1)), Vector3(x, 3.8 + f * 3.1, 0.21)))
+			# lit windows at night (behind the glass of window bays)
+			if plan.pattern[i] != "S" and rng.randf() < 0.3:
+				win_lit_t.append(gl * Transform3D(Basis().scaled(Vector3(sx * 0.9, 0.95, 1)), Vector3(x, 3.8 + f * 3.1 + 1.6, 0.05)))
+	var ck := "facade_%s_crown" % style
+	if not bay_t.has(ck):
+		bay_t[ck] = []
+	for i in plan.pattern.size():
+		var x := ShapeGrammar.bay_x(plan, i)
+		bay_t[ck].append(gl * Transform3D(Basis().scaled(Vector3(sx, 1, 1)), Vector3(x, h - (0.6 if style == "romi" else 0.1), 0.21)))
+	var top := h + 0.35 + (3.1 if plan.setback else 0.0)
+	if plan.crown == "roofroom":
+		var sxr := ShapeGrammar.bay_x(plan, plan.stair)
+		Mat.box(n, Vector3(min(plan.bay_w, 3.0), 2.5, 3.2), Vector3(sxr, top + 1.25, -d * 0.45), Mat.col(tint.darkened(0.1), 0.85), true)
+	for i in rng.randi_range(1, 3):
+		tank_t.append(gl * Transform3D(Basis(), Vector3(rng.randf_range(-plan.bay_w, plan.bay_w), top + 0.35, -rng.randf_range(d * 0.6, d - 1.5))))
+	if rng.randf() < 0.7:
+		dish_t.append(gl * Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, -0.7), Vector3(rng.randf_range(-plan.bay_w, plan.bay_w), top + 0.15, -rng.randf_range(d * 0.5, d - 1.5))))
+
+## Terminals of the shape grammar: one bay pattern on every floor of the shaft, the stair core's
+## half-storey windows, and the crown (roof room over the stair, tanks, dish).
+func _grammar_facade(n: Node3D, plan: Dictionary, h: float, d: float, tint: Color) -> void:
+	var gl := n.global_transform
+	var fl: int = plan.floors - (1 if plan.setback else 0)
+	var bw: float = plan.bay_w
+	for f in fl:
+		var y := 3.8 + f * 3.1 + 1.55
+		for i in plan.pattern.size():
+			var sym: String = plan.pattern[i]
+			var x := ShapeGrammar.bay_x(plan, i)
+			match sym:
+				"S":
+					var ys := y + 1.1
+					if ys < h - 0.6:
+						var ts := gl * Transform3D(Basis().scaled(Vector3(0.45, 0.45, 1)), Vector3(x, ys, 0.02))
+						win_t.append(ts)
+						if rng.randf() < 0.6:
+							win_lit_t.append(gl * Transform3D(Basis().scaled(Vector3(0.45, 0.45, 1)), Vector3(x, ys, 0.075)))
+					band_t.append(gl * Transform3D(Basis().scaled(Vector3(min(bw, 1.6), 1, 1)), Vector3(x, 3.8 + f * 3.1, 0.06)))
+					band_c.append(tint.darkened(0.3))
+				_:
+					var sx := 1.55 if sym == "D" else 1.0
+					var wt := Basis().scaled(Vector3(sx, 1, 1))
+					win_t.append(gl * Transform3D(wt, Vector3(x, y, 0.02)))
+					frame_t.append(gl * Transform3D(wt, Vector3(x, y, 0.035)))
+					if rng.randf() < 0.35:
+						win_lit_t.append(gl * Transform3D(wt, Vector3(x, y, 0.075)))
+					sill_t.append(gl * Transform3D(wt, Vector3(x, y - 0.9, 0.08)))
+					if sym == "B":
+						balc_t.append(gl * Transform3D(Basis(), Vector3(x, y - 1.05, 0.55)))
+						rail_t.append(gl * Transform3D(Basis(), Vector3(x, y - 0.55, 1.05)))
+						if rng.randf() < 0.4:
+							plant_t.append(gl * Transform3D(Basis(), Vector3(x + rng.randf_range(-0.8, 0.8), y - 0.75, 0.85)))
+					elif rng.randf() < plan.ac_chance:
+						ac_t.append(gl * Transform3D(Basis(), Vector3(x + 1.0, y - 0.6, 0.25)))
+	# crown
+	var top := h + 0.35
+	if plan.setback:
+		top += 3.1
+	if plan.crown == "roofroom":
+		var sxr := ShapeGrammar.bay_x(plan, plan.stair)
+		Mat.box(n, Vector3(min(bw, 3.0), 2.5, 3.2), Vector3(sxr, top + 1.25, -d * 0.45), Mat.col(tint.darkened(0.1), 0.85), true)
+		Mat.box(n, Vector3(0.9, 2.0, 0.05), Vector3(sxr, top + 1.0, -d * 0.45 + 1.62), Mat.col(Color(0.35, 0.36, 0.38), 0.4, 0.6))
+	for i in rng.randi_range(1, 3):
+		tank_t.append(gl * Transform3D(Basis(), Vector3(rng.randf_range(-bw, bw), top + 0.35, -rng.randf_range(d * 0.6, d - 1.5))))
+	if rng.randf() < 0.7:
+		dish_t.append(gl * Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, -0.7), Vector3(rng.randf_range(-bw, bw), top + 0.15, -rng.randf_range(d * 0.5, d - 1.5))))
 
 # ---------------------------------------------------------------- v0.5 walk-in small shops
 var small_shops: Array = []      # [{"id", "cat", "title", "node"}] for the map + smoke test
@@ -2127,8 +2249,11 @@ func _trees_and_lamps() -> void:
 					j += 1
 				z2 += 12.0
 
+var tree_t := [[], []]     # v0.11 Blender chenar trees (asset_tools/trees/build_trees.py), two variants
+
 func _tree(p: Vector3) -> void:
 	var s := rng.randf_range(0.85, 1.25)
+	tree_t[rng.randi() % 2].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s)), p))
 	trunk_t.append(Transform3D(Basis().scaled(Vector3(s, s, s)), p + Vector3(0, 1.6 * s, 0)))
 	for i in 4:
 		var off := Vector3(rng.randf_range(-0.9, 0.9), 3.6 + rng.randf_range(0, 1.4), rng.randf_range(-0.9, 0.9)) * s
@@ -2178,10 +2303,17 @@ func _perimeter() -> void:
 		sil_c.append(Color(0.62, 0.6, 0.58).lerp(Color(0.8, 0.76, 0.7), rng.randf()))
 
 func _landmarks() -> void:
-	# Alborz mountains to the north
+	# Alborz mountains to the north. v0.11: eroded heightfield (asset_tools/terrain/build_alborz.py:
+	# ridged noise + hydraulic droplet erosion, vertex colours by slope/height); cones as fallback
+	var alb := AssetHook.instance("building", "alborz")
+	if alb != null:
+		alb.position = Vector3(0, -6.0, -380.0)
+		add_child(alb)
+		for mi in alb.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var rock := Mat.col(Color(0.45, 0.4, 0.36), 1.0)
 	var snow := Mat.col(Color(0.95, 0.96, 1.0), 0.8)
-	for i in 14:
+	for i in (0 if alb != null else 14):
 		var x := -900.0 + i * 135.0 + rng.randf_range(-40, 40)
 		var h := rng.randf_range(260.0, 520.0)
 		var r := rng.randf_range(260.0, 380.0)
@@ -2609,6 +2741,33 @@ func _flush_bays() -> void:
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mmi)
 
+func _mm_from_glb(glb: String, arr: Array, shadows: bool, vis_end: float) -> void:
+	if arr.is_empty():
+		return
+	var ps := load("res://assets/v3/buildings/%s.glb" % glb) as PackedScene
+	if ps == null:
+		return
+	var inst := ps.instantiate()
+	var mesh: Mesh = null
+	for c in inst.find_children("*", "MeshInstance3D", true, false):
+		mesh = (c as MeshInstance3D).mesh
+		break
+	inst.free()
+	if mesh == null:
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = arr.size()
+	for i in arr.size():
+		mm.set_instance_transform(i, arr[i])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "MM_" + glb
+	mmi.multimesh = mm
+	mmi.visibility_range_end = vis_end
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+
 func _flush_batches() -> void:
 	_flush_bays()
 	var glass := Mat.col(Color(0.12, 0.16, 0.2), 0.08, 0.7)
@@ -2625,6 +2784,13 @@ func _flush_batches() -> void:
 	tank.height = 1.4
 	tank.radial_segments = 10
 	Mat.multimesh(self, tank, tank_t, [], Mat.col(Color(0.75, 0.78, 0.8), 0.4, 0.6))
+	var chenar := ResourceLoader.exists("res://assets/v3/buildings/tree_chenar.glb")
+	if chenar:
+		for vi in 2:
+			_mm_from_glb(["tree_chenar", "tree_chenar_b"][vi], tree_t[vi], true, 220.0)
+		trunk_t.clear()
+		leaf_t.clear()
+		leaf_c.clear()
 	var trunk := CylinderMesh.new()
 	trunk.top_radius = 0.12
 	trunk.bottom_radius = 0.2
