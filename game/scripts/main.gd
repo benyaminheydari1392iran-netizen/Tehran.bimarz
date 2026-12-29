@@ -31,6 +31,7 @@ var _no_license_warned := false
 var _cam_toggles := 0
 var _is_night := false
 var playing := false
+var _dev_run := false
 var low_gfx := false
 var post_fx: ColorRect
 var ambient_fx: Node3D
@@ -120,6 +121,7 @@ func _ready() -> void:
 		return
 	var args := OS.get_cmdline_user_args()
 	var auto := "smoke" in args or "shots" in args or "tris" in args or "aerial" in args
+	_dev_run = auto
 	_setup_input()
 	if not auto:
 		Graphics.boot_begin()
@@ -268,19 +270,22 @@ func _update_menu_camera(delta: float) -> void:
 ## (turns ~1500 draw calls into a few hundred).
 func _merge_static(root_node: Node3D, progress := Callable()) -> void:
 	var groups := {}
-	var stack: Array = [root_node]
+	var stack: Array = [[root_node, false]]
 	while stack.size() > 0:
-		var n: Node = stack.pop_back()
+		var it: Array = stack.pop_back()
+		var n: Node = it[0]
 		if n is Humanoid or n.has_meta("dynamic"):
 			continue
-		stack.append_array(n.get_children())
+		var hl: bool = it[1] or n.has_meta("hlod")
+		for ch in n.get_children():
+			stack.append([ch, hl])
 		if n is MeshInstance3D:
 			var mi := n as MeshInstance3D
 			if mi.mesh == null or mi.material_override == null or not mi.visible:
 				continue
 			var p := mi.global_position
 			var cell := Vector2i(int(floor(p.x / 90.0)), int(floor(p.z / 90.0)))
-			var key := "%d|%s|%d" % [mi.material_override.get_instance_id(), str(cell), mi.cast_shadow]
+			var key := "%d|%s|%d|%d" % [mi.material_override.get_instance_id(), str(cell), mi.cast_shadow, int(hl)]
 			if not groups.has(key):
 				groups[key] = []
 			groups[key].append(mi)
@@ -312,7 +317,7 @@ func _merge_static(root_node: Node3D, progress := Callable()) -> void:
 			st.append_from(mi.mesh, 0, gt)
 		var nm := MeshInstance3D.new()
 		nm.position = ctr
-		nm.visibility_range_end = 340.0
+		nm.visibility_range_end = (City.HLOD_DIST + 10.0) if (key as String).ends_with("|1") else 340.0
 		nm.visibility_range_end_margin = 20.0
 		nm.mesh = st.commit()
 		nm.material_override = list[0].material_override
@@ -326,12 +331,15 @@ func _merge_static(root_node: Node3D, progress := Callable()) -> void:
 
 ## Mobile perf: cull small props by distance and fade out far lights.
 func _optimize(root_node: Node) -> void:
-	var stack: Array = [root_node]
+	var stack: Array = [[root_node, false]]
 	while stack.size() > 0:
-		var n: Node = stack.pop_back()
+		var it: Array = stack.pop_back()
+		var n: Node = it[0]
 		if n.has_meta("far"):
 			continue
-		stack.append_array(n.get_children())
+		var hl: bool = it[1] or n.has_meta("hlod")
+		for ch in n.get_children():
+			stack.append([ch, hl])
 		if n is MeshInstance3D:
 			var mi := n as MeshInstance3D
 			if mi.visibility_range_end > 0.0:
@@ -341,7 +349,7 @@ func _optimize(root_node: Node) -> void:
 			# v0.12: the core's detailed buildings stop drawing past 340 m; the outer districts'
 			# cheap blocks (outer_city.gd) carry the skyline from there
 			if longest >= 6.0 and longest < 120.0:
-				mi.visibility_range_end = 340.0
+				mi.visibility_range_end = (City.HLOD_DIST + 10.0) if hl else 340.0
 				mi.visibility_range_end_margin = 20.0
 				continue
 			if longest < 0.6:

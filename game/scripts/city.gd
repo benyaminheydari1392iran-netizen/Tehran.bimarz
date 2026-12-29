@@ -89,9 +89,13 @@ func build_async(progress: Callable) -> void:
 		await get_tree().process_frame
 
 var outer: OuterCity
+var hlod: OuterCity
+const HLOD_DIST := 170.0
 func _outer() -> void:
 	outer = OuterCity.new()
 	outer.build(self)
+	if hlod:
+		hlod.commit()
 
 ## Build in steps so the loader can animate between them.
 const BUILD_STEPS := ["_seed", "_reserve_specials", "_ground_and_blocks", "_road_markings", "_specials",
@@ -326,6 +330,13 @@ func _generic(pos: Vector3, yaw: float, w: float, d: float, floors: int) -> void
 			tint = [Color(0.62, 0.63, 0.65), Color(0.93, 0.92, 0.9), Color(0.5, 0.5, 0.52)][rng.randi() % 3]
 	var h := 3.8 + floors * 3.1
 	var mat := Mat.tex(fac, tint, 3.0, 0.9)
+	# v0.12.1 HLOD: a cheap merged stand-in takes over past HLOD_DIST (main._optimize hides the detail)
+	n.set_meta("hlod", true)
+	if hlod == null:
+		hlod = OuterCity.new()
+		hlod.start_lod(self, HLOD_DIST)
+	var lod_style: String = {"romi": "travertine", "brick": "brick", "modern": "modern"}.get(style, "plaster")
+	hlod.building(pos + Basis(Vector3.UP, yaw) * Vector3(0, 0, -d / 2.0), yaw, w, d, int(round((h - 0.6) / OuterCity.FLOOR_H)), lod_style, false)
 	# v0.5: pick the ground-floor shop first; walk-in categories (ShopCatalog) get a real interior
 	var shop: Array = []
 	if rng.randf() < 0.92:

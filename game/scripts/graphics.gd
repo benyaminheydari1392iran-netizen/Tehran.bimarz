@@ -51,18 +51,25 @@ static func load_cfg() -> void:
 		return
 	_loaded = true
 	var c := ConfigFile.new()
-	if c.load(CFG) == OK:
+	# settings saved before v0.12.1 (cfg version 1) start over on «اولترا»
+	if c.load(CFG) == OK and int(c.get_value("gfx", "ver", 1)) >= 2:
 		preset = int(c.get_value("gfx", "preset", 2))
 		safe_mode = bool(c.get_value("gfx", "safe", false))
 		for f in FEATURES:
 			flags[f[0]] = bool(c.get_value("gfx", f[0], f[0] in PRESETS[preset]))
 	else:
-		preset = 1 if OS.has_feature("mobile") else 2
+		# v0.12.1: every phone starts on «اولترا» (Forward+ from the next launch); if a start never
+		# reaches the menu, boot_begin() steps down one preset per failed start
+		preset = 3
+		safe_mode = false
 		_preset_flags(preset)
+		save_cfg()
+		_write_override(true)
 	_check_ultra_probe()
 
 static func save_cfg() -> void:
 	var c := ConfigFile.new()
+	c.set_value("gfx", "ver", 2)
 	c.set_value("gfx", "safe", safe_mode)
 	c.set_value("gfx", "preset", preset)
 	for k in flags:
@@ -135,8 +142,17 @@ static func ultra_ok() -> void:
 ## If it is still there at the next launch, the last start never got past the loading screen
 ## (a hang or a crash on this phone): drop to the «کم» preset and the Compatibility renderer.
 static func boot_begin() -> void:
+	load_cfg()
 	if FileAccess.file_exists(BOOT):
-		enter_safe()
+		# the last start never reached the menu: one step lower, until it opens
+		if preset > 0:
+			preset -= 1
+			_preset_flags(preset)
+			if preset < 3:
+				_write_override(false)
+			save_cfg()
+		else:
+			enter_safe()
 	var f := FileAccess.open(BOOT, FileAccess.WRITE)
 	if f:
 		f.store_string("1")

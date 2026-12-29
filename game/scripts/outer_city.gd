@@ -33,6 +33,7 @@ var emit_mats: Array = []        # facade materials whose night glow main.gd swi
 var _st := {}                    # "cx|cz|style|kind" -> SurfaceTool
 var _bodies := {}                # "cx|cz" -> StaticBody3D
 var _mats := {}
+var lod_begin := 0.0             # > 0: this instance holds far stand-ins (HLOD) for the core's detailed blocks
 
 static func all_xroads() -> Array:
 	return XR
@@ -147,7 +148,7 @@ func _fill(start: Vector2, dir: Vector2, length: float, depth: float, face_yaw: 
 		t += w
 
 ## Adds one apartment block to its tile's merged meshes. pos = footprint centre on the ground.
-func building(pos: Vector3, yaw: float, w: float, d: float, floors: int, style: String) -> void:
+func building(pos: Vector3, yaw: float, w: float, d: float, floors: int, style: String, collide := true) -> void:
 	var h := floors * FLOOR_H + (0.6 if floors > 1 else 0.3)
 	var b := Basis(Vector3.UP, yaw)
 	var ax := b * Vector3(1, 0, 0)        # along the front
@@ -178,17 +179,20 @@ func building(pos: Vector3, yaw: float, w: float, d: float, floors: int, style: 
 	var c3 := pos - ax * w / 2.0 - fz * d / 2.0 + Vector3(0, h, 0)
 	var c4 := pos + ax * w / 2.0 - fz * d / 2.0 + Vector3(0, h, 0)
 	var st := _surf(key, "roof")
+	var tc := _tc(key)
 	for v in [[c1, Vector2(0, 0)], [c3, Vector2(w / 4.0, d / 4.0)], [c2, Vector2(w / 4.0, 0)],
 			[c1, Vector2(0, 0)], [c4, Vector2(0, d / 4.0)], [c3, Vector2(w / 4.0, d / 4.0)]]:
 		st.set_normal(Vector3.UP)
 		st.set_uv(v[1])
-		st.add_vertex(v[0])
+		st.add_vertex(v[0] - tc)
 	# parapet + water tank on the roof, the way Tehran roofs look from the street
 	if floors >= 3:
 		_box(key, "roof", pos + Vector3(0, h + 0.35, 0) + fz * (d / 2.0 - 0.15), b, Vector3(w, 0.7, 0.3))
 		_box(key, "roof", pos + Vector3(0, h + 0.35, 0) - fz * (d / 2.0 - 0.15), b, Vector3(w, 0.7, 0.3))
 		if rng.randf() < 0.6:
 			_box(key, "tank", pos + Vector3(rng.randf_range(-w / 3, w / 3), h + 0.75, 0), b, Vector3(1.1, 1.5, 1.1))
+	if not collide:
+		return
 	# collision
 	var body: StaticBody3D = _bodies.get(key)
 	if body == null:
@@ -203,6 +207,12 @@ func building(pos: Vector3, yaw: float, w: float, d: float, floors: int, style: 
 	cs.transform = Transform3D(b, pos + Vector3(0, h / 2.0, 0))
 	body.add_child(cs)
 
+## Tile centre: vertices are stored relative to it so each tile's visibility range is measured
+## from the tile itself, not from the world origin.
+func _tc(key: String) -> Vector3:
+	var p := key.split("|")
+	return Vector3((int(p[0]) + 0.5) * CELL, 0.0, (int(p[1]) + 0.5) * CELL)
+
 func _surf(key: String, kind: String) -> SurfaceTool:
 	var k := key + "|" + kind
 	if not _st.has(k):
@@ -213,6 +223,7 @@ func _surf(key: String, kind: String) -> SurfaceTool:
 
 func _quad(key: String, kind: String, a: Vector3, b: Vector3, y0: float, y1: float, u0: float, u1: float, v_bottom: float, v_top: float, n: Vector3) -> void:
 	var st := _surf(key, kind)
+	var tc := _tc(key)
 	var p00 := Vector3(a.x, y0, a.z)
 	var p10 := Vector3(b.x, y0, b.z)
 	var p11 := Vector3(b.x, y1, b.z)
@@ -221,10 +232,11 @@ func _quad(key: String, kind: String, a: Vector3, b: Vector3, y0: float, y1: flo
 			[p00, Vector2(u0, v_bottom)], [p01, Vector2(u0, v_top)], [p11, Vector2(u1, v_top)]]:
 		st.set_normal(n)
 		st.set_uv(v[1])
-		st.add_vertex(v[0])
+		st.add_vertex(v[0] - tc)
 
 func _box(key: String, kind: String, c: Vector3, b: Basis, s: Vector3) -> void:
 	var st := _surf(key, kind)
+	var tc := _tc(key)
 	var hx := b * Vector3(s.x / 2.0, 0, 0)
 	var hy := Vector3(0, s.y / 2.0, 0)
 	var hz := b * Vector3(0, 0, s.z / 2.0)
@@ -238,7 +250,7 @@ func _box(key: String, kind: String, c: Vector3, b: Basis, s: Vector3) -> void:
 		for v in [p00, p11, p10, p00, p01, p11]:
 			st.set_normal(n)
 			st.set_uv(Vector2(v.x + v.z, v.y) * 0.25)
-			st.add_vertex(v)
+			st.add_vertex(v - tc)
 
 func _materials() -> void:
 	for s in STYLES + ["shop0", "shop1"]:
@@ -278,11 +290,27 @@ func _commit() -> void:
 		var mi := MeshInstance3D.new()
 		mi.name = "Outer_" + (tile as String).replace("|", "_")
 		mi.mesh = meshes[tile]
+		mi.position = _tc(tile)
 		mi.set_meta("dynamic", true)        # keep it out of main._merge_static (already merged)
 		mi.set_meta("far", true)
 		mi.visibility_range_end = 900.0
+		if lod_begin > 0.0:
+			mi.name = "HLOD_" + (tile as String).replace("|", "_")
+			mi.visibility_range_begin = lod_begin
+			mi.visibility_range_begin_margin = 10.0
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		city.add_child(mi)
 	_st.clear()
+
+## v0.12.1 HLOD: set up an instance that only collects stand-ins (call building(..., false), then commit()).
+func start_lod(p_city: City, begin: float) -> void:
+	city = p_city
+	lod_begin = begin
+	rng.seed = 99
+	_materials()
+
+func commit() -> void:
+	_commit()
 
 # ------------------------------------------------------------------ core blocks' outer faces
 ## The core's edge blocks used to back onto the map wall; now a road runs there, so line those
