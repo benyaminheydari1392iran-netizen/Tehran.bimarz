@@ -2736,7 +2736,7 @@ func _flush_bays() -> void:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.name = "Bays_" + k
 		mmi.multimesh = mm
-		mmi.visibility_range_end = 170.0
+		mmi.visibility_range_end = 140.0
 		# the building body already casts the shadow; skipping bay shadows halves their cost
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mmi)
@@ -2787,7 +2787,7 @@ func _flush_batches() -> void:
 	var chenar := ResourceLoader.exists("res://assets/v3/buildings/tree_chenar.glb")
 	if chenar:
 		for vi in 2:
-			_mm_from_glb(["tree_chenar", "tree_chenar_b"][vi], tree_t[vi], true, 220.0)
+			_mm_from_glb(["tree_chenar", "tree_chenar_b"][vi], tree_t[vi], true, 170.0)
 		trunk_t.clear()
 		leaf_t.clear()
 		leaf_c.clear()

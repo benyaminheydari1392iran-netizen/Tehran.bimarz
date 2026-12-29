@@ -1353,6 +1353,16 @@ func shots_v4(g: String) -> void:
 		await wait(0.4)
 		await _snap("120_street_b")
 		return
+	if g == "v11w":
+		GameState.minutes = 10.5 * 60.0
+		m._env_t = 0.0
+		await _view(Vector3(-5.0, 14.0, 22.0), PI + 0.5, -0.35, true)
+		await wait(0.4)
+		await _snap("121_wide_a")
+		await _view(Vector3(60.0, 1.0, 8.0), -PI / 2 + 0.25, 0.05, true)
+		await wait(0.4)
+		await _snap("122_street_c")
+		return
 	if g == "v11":
 		GameState.minutes = 9.5 * 60.0
 		m._env_t = 0.0
