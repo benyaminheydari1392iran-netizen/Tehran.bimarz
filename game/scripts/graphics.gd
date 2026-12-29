@@ -53,6 +53,7 @@ static func load_cfg() -> void:
 	var c := ConfigFile.new()
 	if c.load(CFG) == OK:
 		preset = int(c.get_value("gfx", "preset", 2))
+		safe_mode = bool(c.get_value("gfx", "safe", false))
 		for f in FEATURES:
 			flags[f[0]] = bool(c.get_value("gfx", f[0], f[0] in PRESETS[preset]))
 	else:
@@ -62,6 +63,7 @@ static func load_cfg() -> void:
 
 static func save_cfg() -> void:
 	var c := ConfigFile.new()
+	c.set_value("gfx", "safe", safe_mode)
 	c.set_value("gfx", "preset", preset)
 	for k in flags:
 		c.set_value("gfx", k, flags[k])
@@ -85,6 +87,7 @@ static func set_flag(id: String, v: bool) -> void:
 ## Returns true when the renderer must change (takes effect on the next launch).
 static func set_preset(p: int) -> bool:
 	preset = clampi(p, 0, 3)
+	safe_mode = false      # choosing a preset by hand leaves safe mode
 	_preset_flags(preset)
 	save_cfg()
 	var want_fp := preset == 3
@@ -133,17 +136,23 @@ static func ultra_ok() -> void:
 ## (a hang or a crash on this phone): drop to the «کم» preset and the Compatibility renderer.
 static func boot_begin() -> void:
 	if FileAccess.file_exists(BOOT):
-		safe_mode = true
-		_write_override(false)
-		if FileAccess.file_exists(PROBE):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(PROBE))
-		_loaded = true
-		preset = 0
-		_preset_flags(0)
-		save_cfg()
+		enter_safe()
 	var f := FileAccess.open(BOOT, FileAccess.WRITE)
 	if f:
 		f.store_string("1")
+
+## Light build for phones that could not finish loading: «کم» preset, Compatibility renderer,
+## no Blender facade kit / eroded Alborz / chenar leaf cards, fewer people and cars.
+## Stays on until the player picks a preset in the graphics menu.
+static func enter_safe() -> void:
+	safe_mode = true
+	_write_override(false)
+	if FileAccess.file_exists(PROBE):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(PROBE))
+	_loaded = true
+	preset = 0
+	_preset_flags(0)
+	save_cfg()
 
 static func boot_ok() -> void:
 	if FileAccess.file_exists(BOOT):

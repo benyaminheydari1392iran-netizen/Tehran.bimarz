@@ -142,8 +142,8 @@ func _ready() -> void:
 	if auto:
 		city.build()
 	else:
-		await city.build_async(func(i, n): hud.set_splash_progress(18.0 + 37.0 * i / n, "در حال چیدن خیابان‌ها و مغازه‌ها…"))
-	hud.set_splash_progress(55, "در حال چیدن خیابان‌ها و مغازه‌ها…")
+		await city.build_async(func(i, n, nm): hud.set_splash_progress(18.0 + 37.0 * i / n, "ساخت شهر %s/%s: %s…" % [GameState.fa_num(i + 1), GameState.fa_num(n), nm]))
+	hud.set_splash_progress(55, "آوردن مردم و ماشین‌ها…")
 	if not auto:
 		await get_tree().process_frame
 	npcs = NPCs.new()
@@ -151,9 +151,15 @@ func _ready() -> void:
 	jobs = Jobs.new()
 	jobs.main = self
 	add_child(jobs)
-	npcs.spawn(city, 14, 13)
+	if Graphics.safe_mode:
+		npcs.spawn(city, 7, 6)
+	else:
+		npcs.spawn(city, 14, 13)
 	npcs.player_hit.connect(func(d): injure(d, "یک ماشین بهت زد!"))
 	_spawn_cars()
+	if not auto:
+		hud.set_splash_progress(65, "یکی کردن مدل‌ها برای سرعت…")
+		await get_tree().process_frame
 	_merge_static(city)
 	_optimize(city)
 	_make_pickup_points()
@@ -201,6 +207,8 @@ func _ready() -> void:
 		add_child(t)
 		t.run(self, args)
 		return
+	hud.set_splash_progress(95, "آماده کردن گرافیک…")
+	await get_tree().process_frame
 	hud.set_splash_progress(100, "در حال چیدن شهر…")
 	_start_menu_camera()
 	await get_tree().create_timer(0.8).timeout

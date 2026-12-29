@@ -75,10 +75,17 @@ func build() -> void:
 		call(st)
 
 ## v0.11.2: same steps, one per frame, so the loading bar moves on slow phones instead of freezing.
+const STEP_FA := {"_seed": "آماده‌سازی", "_reserve_specials": "نقشه", "_ground_and_blocks": "زمین و پیاده‌رو",
+	"_road_markings": "خط‌کشی", "_specials": "مغازه‌ها و ساختمان‌های ویژه", "_generic_buildings": "آپارتمان‌ها",
+	"_alley": "کوچه", "_park": "پارک", "_trees_and_lamps": "درخت و چراغ", "_jub": "جوی آب",
+	"_street_furniture": "مبلمان شهری", "_traffic_lights": "چراغ راهنما", "_perimeter": "حاشیهٔ شهر",
+	"_landmarks": "البرز و میلاد", "_flush_batches": "پنجره‌ها و نماها", "_make_loops": "مسیرها"}
+
 func build_async(progress: Callable) -> void:
 	for i in BUILD_STEPS.size():
+		progress.call(i, BUILD_STEPS.size(), STEP_FA.get(BUILD_STEPS[i], BUILD_STEPS[i]))
+		await get_tree().process_frame
 		call(BUILD_STEPS[i])
-		progress.call(i + 1, BUILD_STEPS.size())
 		await get_tree().process_frame
 
 ## Build in steps so the loader can animate between them.
@@ -2312,7 +2319,7 @@ func _perimeter() -> void:
 func _landmarks() -> void:
 	# Alborz mountains to the north. v0.11: eroded heightfield (asset_tools/terrain/build_alborz.py:
 	# ridged noise + hydraulic droplet erosion, vertex colours by slope/height); cones as fallback
-	var alb := AssetHook.instance("building", "alborz")
+	var alb: Node3D = null if Graphics.safe_mode else AssetHook.instance("building", "alborz")
 	if alb != null:
 		alb.position = Vector3(0, -6.0, -380.0)
 		add_child(alb)
@@ -2714,7 +2721,8 @@ func _hostel_home(n: Node3D, W: float, D: float) -> void:
 var _bays_ok := -1
 func _has_bays() -> bool:
 	if _bays_ok < 0:
-		_bays_ok = 1 if ResourceLoader.exists("res://assets/v3/buildings/facade_romi_win.glb") else 0
+		Graphics.load_cfg()
+		_bays_ok = 0 if Graphics.safe_mode else 1 if ResourceLoader.exists("res://assets/v3/buildings/facade_romi_win.glb") else 0
 	return _bays_ok == 1
 
 ## One MultiMesh per bay GLB; keeps the GLB's own materials (no override).
@@ -2771,7 +2779,7 @@ func _flush_batches() -> void:
 	tank.height = 1.4
 	tank.radial_segments = 10
 	Mat.multimesh_chunked(self, tank, tank_t, [], Mat.col(Color(0.75, 0.78, 0.8), 0.4, 0.6), 48.0, 150.0, false)
-	var chenar := ResourceLoader.exists("res://assets/v3/buildings/tree_chenar.glb")
+	var chenar := not Graphics.safe_mode and ResourceLoader.exists("res://assets/v3/buildings/tree_chenar.glb")
 	if chenar:
 		for vi in 2:
 			_mm_from_glb(["tree_chenar", "tree_chenar_b"][vi], tree_t[vi], true, 170.0)

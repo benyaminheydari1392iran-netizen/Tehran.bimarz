@@ -190,7 +190,12 @@ func _layout() -> void:
 	_foot.position = Vector2(0, vs.y - 34)
 	_foot.size = Vector2(vs.x, 24)
 
+var _stall_t := 0.0
+var _safe_btn: Button
+
 func set_progress(p: float, text := "") -> void:
+	if p > target or text != status_text:
+		_stall_t = 0.0
 	target = max(target, p)
 	if text != "":
 		status_text = text
@@ -210,6 +215,22 @@ func reveal(hold := 1.6) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	# v0.11.3: if loading makes no progress for 20 s, offer safe mode (light graphics) and say where it stopped
+	if not _revealing:
+		_stall_t += delta
+		if _stall_t > 20.0 and _safe_btn == null:
+			_safe_btn = Button.new()
+			_safe_btn.text = "گیر کرد؟ اجرای حالت امن (گرافیک سبک)"
+			_safe_btn.add_theme_font_size_override("font_size", 22)
+			_safe_btn.custom_minimum_size = Vector2(420, 64)
+			_safe_btn.position = Vector2(get_viewport_rect().size.x / 2.0 - 210, get_viewport_rect().size.y - 120)
+			_safe_btn.pressed.connect(func():
+				Graphics.enter_safe()
+				_status.text = "حالت امن روشن شد. بازی رو ببند و دوباره باز کن."
+				await get_tree().create_timer(2.5).timeout
+				get_tree().quit())
+			add_child(_safe_btn)
+			_status.text = "گیر کرده در: " + status_text
 	if progress < target:
 		progress = min(target, progress + max(0.4, (target - progress) * 0.08) * delta * 25.0)
 	elif target < 85.0:
