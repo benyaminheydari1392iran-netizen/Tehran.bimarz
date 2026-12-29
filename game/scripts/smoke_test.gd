@@ -27,7 +27,7 @@ func run(main_node, args: Array) -> void:
 			v3g = str(a)
 	var v4g := ""
 	for a in args:
-		if str(a).begins_with("v4") or str(a).begins_with("v5") or str(a).begins_with("v6") or str(a).begins_with("v7") or str(a).begins_with("v8") or str(a).begins_with("v9") or str(a).begins_with("v10"):
+		if str(a).begins_with("v4") or str(a).begins_with("v5") or str(a).begins_with("v6") or str(a).begins_with("v7") or str(a).begins_with("v8") or str(a).begins_with("v9") or str(a).begins_with("v10") or str(a).begins_with("v11"):
 			v4g = str(a)
 	if "netclient" in args:
 		await net_client(args)
@@ -1342,6 +1342,36 @@ func shots_v4(g: String) -> void:
 		await _view(vp, yaw, 0.12, true)
 		await wait(0.6)
 		await _snap("113_gfx_golden")
+		return
+	if g == "v11s":
+		GameState.minutes = 11.0 * 60.0
+		m._env_t = 0.0
+		await _view(Vector3(-20.0, 0.2, 7.5), atan2(-1.0, -0.25) + PI, 0.08, true)
+		await wait(0.4)
+		await _snap("119_street_a")
+		await _view(Vector3(40.0, 0.2, -7.5), atan2(1.0, 0.3), 0.15, true)
+		await wait(0.4)
+		await _snap("120_street_b")
+		return
+	if g == "v11":
+		GameState.minutes = 9.5 * 60.0
+		m._env_t = 0.0
+		await _view(Vector3(90.0, 0.2, 40.0), PI, 0.1, true)
+		await wait(0.6)
+		await _snap("117_alborz")
+		GameState.minutes = 17.4 * 60.0
+		m._env_t = 0.0
+		await _view(Vector3(-90.0, 0.2, 40.0), PI + 0.3, 0.1, true)
+		await wait(0.6)
+		await _snap("118_alborz_dusk")
+		GameState.minutes = 11.0 * 60.0
+		m._env_t = 0.0
+		await _view(Vector3(-20.0, 0.2, 7.5), atan2(-1.0, -0.25) + PI, 0.08, true)
+		await wait(0.6)
+		await _snap("119_street_a")
+		await _view(Vector3(40.0, 0.2, -7.5), atan2(1.0, 0.3), 0.15, true)
+		await wait(0.6)
+		await _snap("120_street_b")
 		return
 	if g == "v10b":
 		Graphics.set_preset(2)
