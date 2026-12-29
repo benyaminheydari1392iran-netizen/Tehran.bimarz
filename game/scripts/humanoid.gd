@@ -33,6 +33,7 @@ var walk_speed := 0.0    # m/s, drives animation
 var wave := false
 var sitting := false
 var talking := false
+var airborne := false     # v0.15: in the air for a while -> fall pose
 var driving := false
 var detail := true       # kept for API compatibility
 var head: Node3D         # kept for API compatibility (the model root)
@@ -144,6 +145,8 @@ func _build(g: String) -> void:
 		for nm2 in _meshes:
 			(_meshes[nm2] as MeshInstance3D).visibility_range_end = _lod
 	if _anim:
+		# v0.15: ultra animation set built in code (foot roll, hip sway, breathing, finger curl)
+		AnimLib.install(_anim, skeleton, path, g == "f")
 		for a in _anim.get_animation_list():
 			var key := path + ":" + a
 			if not _loops_set.has(key):
@@ -440,12 +443,15 @@ func _process(_delta: float) -> void:
 	elif sitting:
 		_play("sit")
 		_anim.speed_scale = 1.0
+	elif airborne:
+		_play("fall", 0.25)
+		_anim.speed_scale = 1.0
 	elif walk_speed > 3.0:
 		_play("run", 0.2)
-		_anim.speed_scale = clamp(walk_speed / 4.3, 0.75, 1.45)
+		_anim.speed_scale = clamp(walk_speed / 4.6, 0.8, 1.4)
 	elif walk_speed > 0.25:
 		_play("walk", 0.2)
-		_anim.speed_scale = clamp(walk_speed / 1.35, 0.6, 1.55)
+		_anim.speed_scale = clamp(walk_speed / 1.4, 0.6, 1.5)
 	elif wave:
 		_play("wave")
 		_anim.speed_scale = 1.0

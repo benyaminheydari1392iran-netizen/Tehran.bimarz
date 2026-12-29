@@ -82,7 +82,7 @@ func build() -> void:
 const STEP_FA := {"_seed": "آماده‌سازی", "_reserve_specials": "نقشه", "_ground_and_blocks": "زمین و پیاده‌رو",
 	"_road_markings": "خط‌کشی", "_specials": "مغازه‌ها و ساختمان‌های ویژه", "_generic_buildings": "آپارتمان‌ها",
 	"_alley": "کوچه", "_park": "پارک", "_trees_and_lamps": "درخت و چراغ", "_jub": "جوی آب",
-	"_street_furniture": "مبلمان شهری", "_traffic_lights": "چراغ راهنما", "_perimeter": "حاشیهٔ شهر", "_outer": "محله‌های اطراف و بزرگراه‌ها",
+	"_street_furniture": "مبلمان شهری", "_street_detail": "جدول، تیر برق و سیم‌ها", "_traffic_lights": "چراغ راهنما", "_perimeter": "حاشیهٔ شهر", "_outer": "محله‌های اطراف و بزرگراه‌ها",
 	"_landmarks": "البرز و میلاد", "_flush_batches": "پنجره‌ها و نماها", "_make_loops": "مسیرها"}
 
 func build_async(progress: Callable) -> void:
@@ -103,7 +103,7 @@ func _outer() -> void:
 
 ## Build in steps so the loader can animate between them.
 const BUILD_STEPS := ["_seed", "_reserve_specials", "_ground_and_blocks", "_road_markings", "_specials",
-	"_generic_buildings", "_alley", "_park", "_trees_and_lamps", "_jub", "_street_furniture", "_traffic_lights",
+	"_generic_buildings", "_alley", "_park", "_trees_and_lamps", "_jub", "_street_furniture", "_street_detail", "_traffic_lights",
 	"_perimeter", "_outer", "_landmarks", "_flush_batches", "_make_loops"]
 
 func _seed() -> void:
@@ -2568,6 +2568,137 @@ func _street_furniture() -> void:
 			Mat.box(self, Vector3(0.04, 0.42, 1.9), pp + Vector3(0, 2.4, -0.95), plate)
 			Mat.label3d(self, STREET_X.get(zr[0], "خیابان"), pp + Vector3(0.025, 2.4, -0.95), 26, Color.WHITE, PI / 2, 0)
 			Mat.label3d(self, STREET_X.get(zr[0], "خیابان"), pp + Vector3(-0.025, 2.4, -0.95), 26, Color.WHITE, -PI / 2, 0)
+
+# ---------------------------------------------------------------- v0.15: street detail
+## Tehran kerbs painted yellow and black, concrete power poles with sagging wires and transformers,
+## steel bollards on every corner. All batched (chunked MultiMeshes) so they cost a few draw calls.
+func _street_detail() -> void:
+	# 1) painted kerbs: 1 m stripes on top of every kerb stone
+	var kt := []
+	var kc := []
+	var yel := Color(0.93, 0.74, 0.12)
+	var blk := Color(0.09, 0.09, 0.09)
+	for r: Rect2 in _block_ranges():
+		for e in [[r.position, Vector2(1, 0), r.size.x], [Vector2(r.position.x, r.end.y), Vector2(1, 0), r.size.x],
+				[r.position, Vector2(0, 1), r.size.y], [Vector2(r.end.x, r.position.y), Vector2(0, 1), r.size.y]]:
+			var start: Vector2 = e[0]
+			var dir: Vector2 = e[1]
+			var n := int(floor(float(e[2])))
+			var inward := Vector2(0.15, 0.0) if dir.y != 0.0 else Vector2(0.0, 0.15)
+			if start.x > r.position.x + 1.0 or start.y > r.position.y + 1.0:
+				inward = -inward
+			for i in n:
+				var c2 := start + dir * (i + 0.5) + inward
+				var b := Basis() if dir.x != 0.0 else Basis(Vector3.UP, PI / 2)
+				kt.append(Transform3D(b, Vector3(c2.x, SLAB + 0.027, c2.y)))
+				kc.append(yel if i % 2 == 0 else blk)
+	Mat.multibox_chunked(self, Vector3(0.98, 0.012, 0.31), kt, kc, Mat.col(Color.WHITE, 0.75), 48.0, 140.0, false)
+	# 2) power poles every ~36 m on the building side of the avenue and the side streets, wired up
+	var lines := []      # each: Array of pole tops in order
+	for side in [-1.0, 1.0]:
+		var run := []
+		var x := -112.0
+		while x < 118.0:
+			var skip := false
+			for zr in ZROADS:
+				if abs(x - zr[0]) < 9.0:
+					skip = true
+			if side > 0 and x > 97.0:
+				skip = true
+			if not skip:
+				run.append(Vector3(x, SLAB, side * 8.65))
+			elif run.size() > 0:
+				lines.append(run)
+				run = []
+			x += 36.0 if not skip else 6.0
+		if run.size() > 0:
+			lines.append(run)
+	for zr in ZROADS:
+		var side2 := 1.0 if int(zr[0]) % 60 == 0 else -1.0
+		var run2 := []
+		var z := -84.0
+		while z < 86.0:
+			var near := false
+			for xr in XROADS:
+				if abs(z - xr[0]) < 10.0:
+					near = true
+			if not near:
+				run2.append(Vector3(zr[0] + side2 * 6.9, SLAB, z))
+			elif run2.size() > 0:
+				lines.append(run2)
+				run2 = []
+			z += 30.0 if not near else 5.0
+		if run2.size() > 0:
+			lines.append(run2)
+	var pole_t := []
+	var arm_t := []
+	var drum_t := []
+	var wire_t := []
+	var bolt_t := []
+	var pn := 0
+	const PH := 8.6
+	for ln: Array in lines:
+		for i in ln.size():
+			var p: Vector3 = ln[i]
+			if _is_reserved(Rect2(p.x - 0.4, p.z - 0.4, 0.8, 0.8)):
+				continue
+			var along := Vector3(1, 0, 0)
+			if ln.size() > 1:
+				along = ((ln[min(i + 1, ln.size() - 1)] as Vector3) - (ln[max(i - 1, 0)] as Vector3)).normalized()
+			var ab := Basis(Vector3.UP, atan2(along.x, along.z) + PI / 2)
+			pole_t.append(Transform3D(Basis(), p + Vector3(0, PH / 2.0, 0)))
+			arm_t.append(Transform3D(ab, p + Vector3(0, PH - 0.35, 0)))
+			Mat.add_box_collider(self, Vector3(0.3, PH, 0.3), p + Vector3(0, PH / 2.0, 0))
+			pn += 1
+			if pn % 3 == 1:
+				drum_t.append(Transform3D(Basis(), p + Vector3(0, PH - 2.2, 0) + ab.z * 0.0 + ab.x * 0.0 + Vector3(0.0, 0, 0) + (Vector3(-along.z, 0, along.x) * 0.38)))
+			# three wires to the next pole, sagging 0.5 m
+			if i + 1 < ln.size():
+				var q: Vector3 = ln[i + 1]
+				var perp := Vector3(-along.z, 0, along.x)
+				for wi in 3:
+					var off := perp * (float(wi) - 1.0) * 0.55 + Vector3(0, PH - 0.28, 0)
+					var a3 := p + off
+					var b3 := q + off
+					var segs := 8
+					var prev := a3
+					for sgi in range(1, segs + 1):
+						var tt := float(sgi) / segs
+						var cur := a3.lerp(b3, tt) - Vector3(0, 0.55 * 4.0 * tt * (1.0 - tt), 0)
+						var d := cur - prev
+						var len := d.length()
+						var bb := Basis.looking_at(d / len, Vector3.UP) * Basis.from_scale(Vector3(1, 1, len))
+						wire_t.append(Transform3D(bb, (prev + cur) / 2.0))
+						prev = cur
+	var pm := CylinderMesh.new()
+	pm.top_radius = 0.09
+	pm.bottom_radius = 0.16
+	pm.height = PH
+	pm.radial_segments = 10
+	Mat.multimesh_chunked(self, pm, pole_t, [], Mat.tex("concrete_floor_02", Color(0.78, 0.77, 0.74), 1.0, 0.9), 48.0, 220.0)
+	Mat.multibox_chunked(self, Vector3(1.6, 0.1, 0.1), arm_t, [], Mat.col(Color(0.3, 0.3, 0.32), 0.5, 0.6), 48.0, 160.0)
+	var dm := CylinderMesh.new()
+	dm.top_radius = 0.28
+	dm.bottom_radius = 0.28
+	dm.height = 0.8
+	dm.radial_segments = 12
+	Mat.multimesh_chunked(self, dm, drum_t, [], Mat.col(Color(0.45, 0.48, 0.46), 0.45, 0.6), 48.0, 160.0)
+	Mat.multibox_chunked(self, Vector3(0.022, 0.022, 1.0), wire_t, [], Mat.col(Color(0.05, 0.05, 0.05), 0.6), 48.0, 180.0, false)
+	# 3) bollards on every block corner, 3 along each edge
+	for r: Rect2 in _block_ranges():
+		for cn in [[r.position, 1.0, 1.0], [Vector2(r.end.x, r.position.y), -1.0, 1.0], [Vector2(r.position.x, r.end.y), 1.0, -1.0], [r.end, -1.0, -1.0]]:
+			var c0: Vector2 = cn[0]
+			for k in range(1, 4):
+				for pt in [c0 + Vector2(cn[1] * (0.45 + k * 1.3), cn[2] * 0.5), c0 + Vector2(cn[1] * 0.5, cn[2] * (0.45 + k * 1.3))]:
+					if not _is_reserved(Rect2(pt.x - 0.2, pt.y - 0.2, 0.4, 0.4)):
+						bolt_t.append(Transform3D(Basis(), Vector3(pt.x, SLAB + 0.45, pt.y)))
+	var bm2 := CylinderMesh.new()
+	bm2.top_radius = 0.065
+	bm2.bottom_radius = 0.075
+	bm2.height = 0.9
+	bm2.radial_segments = 10
+	Mat.multimesh_chunked(self, bm2, bolt_t, [], Mat.col(Color(0.18, 0.19, 0.2), 0.35, 0.8), 48.0, 90.0)
+	print("[city] street detail: kerb stripes %d, poles %d, wire segs %d, bollards %d" % [kt.size(), pole_t.size(), wire_t.size(), bolt_t.size()])
 
 # ---------------------------------------------------------------- v3: traffic lights (one shared phase)
 func _traffic_lights() -> void:

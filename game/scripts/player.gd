@@ -41,6 +41,8 @@ signal entered_vehicle(car)
 signal exited_vehicle(car)
 signal injured(amount)
 
+var _air_t := 0.0
+
 func _ready() -> void:
 	collision_layer = 2
 	collision_mask = 1 | 4
@@ -232,6 +234,8 @@ func _physics_process(delta: float) -> void:
 	var hs := Vector2(velocity.x, velocity.z).length()
 	walked_total += hs * delta
 	model.walk_speed = hs
+	_air_t = 0.0 if is_on_floor() else _air_t + delta
+	model.airborne = _air_t > 0.28
 	if first_person or aiming:
 		model.rotation.y = lerp_angle(model.rotation.y, yaw + PI, 0.5 if aiming else 1.0)
 	elif hs > 0.3:
