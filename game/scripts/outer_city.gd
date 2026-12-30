@@ -262,7 +262,7 @@ func _materials() -> void:
 		m.metallic = 0.0 if s != "modern" else 0.3
 		m.emission_enabled = true
 		m.emission_texture = load(em)
-		m.emission = Color.WHITE
+		m.emission = Color(1.0, 0.78, 0.5)
 		m.emission_energy_multiplier = 0.0
 		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		_mats[s] = m

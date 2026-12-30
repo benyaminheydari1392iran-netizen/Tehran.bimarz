@@ -798,9 +798,12 @@ func _update_env(delta: float) -> void:
 		_is_night = night
 		for l in city.lamp_lights:
 			l.light_energy = 2.2 if night else 0.0
-		if city.outer:
-			for em in city.outer.emit_mats:
-				(em as StandardMaterial3D).emission_energy_multiplier = 1.3 if night else 0.0
+		# v0.16.1: far districts glowed white on phones (every window at 1.3 + glow); now a dim warm glow,
+		# and the HLOD stand-ins light up the same way
+		for oc in [city.outer, city.hlod]:
+			if oc:
+				for em in oc.emit_mats:
+					(em as StandardMaterial3D).emission_energy_multiplier = 0.32 if night else 0.0
 		for n in city.night_nodes:
 			if n.has_meta("lamp_heads"):
 				var mat: StandardMaterial3D = n.material_override

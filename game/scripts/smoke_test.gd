@@ -1343,6 +1343,17 @@ func shots_v4(g: String) -> void:
 		await wait(0.6)
 		await _snap("113_gfx_golden")
 		return
+	if g == "v16n":
+		var j := 0
+		for hr in [18.6, 21.0]:
+			GameState.minutes = hr * 60.0
+			m._env_t = 0.0
+			for vw in [[Vector3(-20.0, 0.2, 3.0), atan2(-1.0, 0.0)], [Vector3(20.0, 0.2, -3.0), atan2(1.0, 0.0)]]:
+				await _view(vw[0], vw[1], 0.12, false)
+				await wait(0.8)
+				await _snap("14%d_dusk" % j)
+				j += 1
+		return
 	if g.begins_with("v16"):
 		# close looks at apartment fronts: rooms behind the windows, gas risers, doors (day + night)
 		var picks := []

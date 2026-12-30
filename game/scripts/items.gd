@@ -107,7 +107,10 @@ const GLB_NAMES := {"pistol": ["weapon_pistol"], "smg": ["weapon_smg"], "revolve
 	"phone": ["phone_mid", "phone_smart", "phone"], "wallet": ["wallet"],
 	"bread": ["food_sangak"], "toast": ["toast_slice"], "apple": ["food_apple"], "doogh": ["food_doogh"],
 	"juice": ["food_juice_box"], "chips": ["food_chips_bag"], "water": ["food_water_bottle"], "tea": ["food_tea_glass"],
-	"cheese": ["food_cheese"], "falafel": ["food_sandwich"]}
+	"cheese": ["food_cheese"], "falafel": ["food_sandwich"],
+	"sandwich": ["food_sandwich"], "sosis": ["food_sandwich"], "samosa": ["food_sandwich"], "pizza": ["food_pizza_slice"], "pizza_m": ["food_pizza_slice"],
+	"koobideh": ["food_kebab_plate"], "joojeh": ["food_kebab_plate"], "barg": ["food_kebab_plate"], "jegar": ["food_kebab_plate"], "del": ["food_kebab_plate"],
+	"bastani": ["food_ice_cream"], "hendevane": ["food_watermelon_slice"], "milk": ["food_juice_box"]}
 
 static func is_gun(id: String) -> bool:
 	return id in ["pistol", "smg", "revolver", "shotgun", "rifle"]
@@ -152,6 +155,8 @@ static func make(id: String) -> Node3D:
 		n.name = "body"
 		n.rotation.y = PI      # placeholder built barrel +Z, turned to the GLB convention (-Z)
 		root.add_child(n)
+	if ItemModels.build(id, n):
+		return root
 	var mid := id
 	if id == "revolver": mid = "pistol"
 	if id in ["shotgun", "rifle"]: mid = "smg"

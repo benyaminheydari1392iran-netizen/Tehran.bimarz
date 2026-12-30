@@ -1,0 +1,271 @@
+ملف «واقعية» من ALKING TECH (@alking.tech)
+50 ترقية تحول لعبة المتصفح من مكعبات إلى شكل واقعي + 10 ألعاب جاهزة تبدأ منها
+
+=====================================================
+كيف تستخدمه (لصاحب اللعبة)
+=====================================================
+1) افتح كلود كود (Claude Code) في مجلد فيه لعبتك. ما عندك لعبة؟ انسخ برومبت من قسم «10 ألعاب جاهزة» تحت.
+2) حط هذا الملف في نفس المجلد.
+3) اكتب: خلها واقعية
+ملاحظة: الشغل ياخذ وقت ويستهلك من رصيدك، والنتيجة تختلف من لعبة للعبة. لعبتك الأصلية تبقى مثل ما هي.
+
+=====================================================
+تعليمات لكلود: لما يكتب صاحب اللعبة «خلها واقعية»
+=====================================================
+أنت مخرج فني ومبرمج رسوم ثلاثية الأبعاد. حول شكل اللعبة إلى واقعي بدون ما تغير طريقة لعبها.
+
+القواعد:
+- لا تعدل الملف الأصلي. اعمل نسخة جديدة اسمها «اسم اللعبة-واقعية».
+- لا تغير: التحكم، السرعة، النقاط، الفوز والخسارة، أماكن الأشياء، زاوية الكاميرا الأساسية.
+- لا تسأل أسئلة تقنية. اختر الأفضل بنفسك واشرح بالعربي البسيط.
+- الخامات والسماء والمجسمات من مصادر CC0 فقط (مثل Poly Haven)، وحملها بالرابط. إذا فشل رابط، استخدم خامة مرسومة بالكود، ولا تترك شاشة سوداء.
+- لا تستخدم شعارات أو أسماء شركات حقيقية.
+- لا تقل «خلصت» قبل ما تشوف صور من اللعبة وهي تشتغل.
+
+الخطوات بالترتيب:
+أ) افهم: شغل اللعبة، خذ 3 صور (البداية، وسط اللعب، النهاية)، واكتب في سطرين: وش نوعها؟ وش أهم شيء تشوفه العين؟
+ب) اختر: من الـ50 ترقية تحت، اختر من 12 إلى 25 تناسب هذي اللعبة بس. اكتب أرقامها وسبب قصير لكل وحدة.
+ج) ركب بهذا الترتيب: الشكل والضوء، ثم المكان، ثم الخامات، ثم الكاميرا. بعد كل مرحلة شغل اللعبة وخذ صورة من نفس الزاوية.
+   استخدم «الكود المجرب» في آخر الملف (قسم الأدوات): فيه تحميل السماء والخامات والمجسمات، والصخور بدون تمطيط، والتوهج وألوان السينما. انسخه مثل ما هو وابن عليه.
+   المستوى المطلوب: صورة من اللعبة تقدر تنشرها. إذا السماء لون فاضي أو الأرض خامة مكررة، ما خلصت.
+د) افحص: مر على قائمة «الفحص» في آخر الملف. أي نقطة ما نجحت، أصلحها وصور مرة ثانية. كرر إلى 3 مرات.
+هـ) سلم: صورة قبل وبعد من نفس الزاوية، وقائمة الترقيات اللي استخدمتها، وكيف يشغل اللعبة.
+
+=====================================================
+50 ترقية
+=====================================================
+[ الضوء والسماء ]
+1. مصدر ضوء رئيسي واحد: شمس منخفضة أو قمر أو كشاف. باقي الأضواء أضعف منه بوضوح.
+2. سماء حقيقية من صورة HDRI، تضيء المشهد وتنعكس على الأسطح.
+3. طابق اتجاه الشمس مع مكانها في صورة السماء، عشان الظل يكون صح.
+4. ظلال ناعمة وثابتة ما ترتجف، وتتبع اللاعب حتى تبقى واضحة.
+5. تباين حرارة الألوان: ضوء دافئ مع ظل يميل للأزرق.
+6. ظل خفيف عند التقاء الأجسام بالأرض (ambient occlusion)، حتى ما تبان طايرة.
+7. كشافات الليل: الضوء نفسه ساطع، وحوله هالة، وله أثر على الأرض.
+
+[ الجو والمسافة ]
+8. ضباب خفيف لونه من لون السماء عند الأفق، ويزيد مع البعد.
+9. جبال أو مباني بعيدة على طبقتين أو ثلاث، كل طبقة أفتح من اللي قبلها.
+10. غبار أو رذاذ يطلع من حركة حقيقية (عجلة، موجة، قدم)، ناعم وشفاف.
+11. ذرات غبار صغيرة تبان داخل شعاع الضوء فقط.
+12. أعمدة ضوء خفيفة في الأماكن المظلمة. خفيفة جدا.
+
+[ الأرض والطبيعة ]
+13. أرض بتضاريس طبيعية (ضوضاء متدرجة)، مو سطح مستوي.
+14. خامة الصخور من ثلاث جهات (triplanar) حتى ما تتمطط على المنحدر.
+15. اكسر تكرار الخامة: امزج معها بقع كبيرة أفتح وأغمق.
+16. حصى وصخور ونباتات صغيرة عند الأطراف، بأحجام مختلفة ودوران عشوائي.
+17. عشب من شفرات حقيقية قريب من الكاميرا، وخامة فقط في البعيد.
+18. لا تخلي أي حد مستقيم بين نوعين من الأرض. امزجهم بشكل غير منتظم.
+
+[ الماء ]
+19. أمواج من عدة أحجام واتجاهات مع بعض، والأجسام تطفو على نفس الموجة.
+20. انعكاس الماء يزيد كل ما مالت النظرة (fresnel)، ومن فوق يبان اللون العميق.
+21. رغوة عند قمم الأمواج، وأثر أبيض وراء السفينة.
+22. قمم الأمواج أفتح ولونها أخضر مزرق إذا الشمس وراها.
+23. برك وبلل على الأسفلت: أغمق وأملس، ويعكس السماء.
+
+[ الخامات ]
+24. خامات PBR كاملة: لون، ونتوء، وخشونة.
+25. خشونة متغيرة: ما في سطح حقيقي لمعته وحدة.
+26. حواف مدورة بسيطة (bevel) على كل جسم من صنع الإنسان، عشان تمسك الضوء.
+27. دهان السيارة: طبقة لون وفوقها طبقة شفافة لامعة.
+28. معدن حقيقي: metalness عالي مع انعكاس من السماء، مو لون رمادي.
+29. زجاج غامق أملس يعكس اللي حوله.
+30. قماش بخياطة ونسيج وانتفاخ من الهواء.
+31. خشب باتجاه ألياف صحيح مع طول اللوح.
+32. جدار قديم: انتفاخات بسيطة وحواف متآكلة، مو مستطيل كامل.
+33. آثار استخدام: خطوط طريق ممسوحة، غبار تحت، وأثر عجلات. بدون مبالغة.
+
+[ المجسمات والحركة ]
+34. حجم حقيقي بالمتر لكل شيء، حتى العين تصدق.
+35. استبدل المكعب بشكل جانبي واضح للشيء (سيارة، سفينة، طائرة)، ثم أضف التفاصيل.
+36. تفاصيل صغيرة في مكان النظر فقط: مصابيح، مرايا، حبال، مسامير.
+37. وزن للحركة: السيارة تميل في اللفة، والسفينة تصعد وتنزل مع الموج.
+38. العجلات تدور بنفس سرعة الأرض، بدون انزلاق.
+39. الأشياء تستجيب: شبكة المرمى تنتفخ، والعشب يتطاير، والماء يرش.
+40. نيازك وصخور غير منتظمة فيها حفر، وكل وحدة تدور بسرعة مختلفة.
+41. الناس البعيدين أشكال بسيطة خارج التركيز. لا تحاول ترسم وجوه قريبة.
+
+[ الكاميرا والألوان ]
+42. ألوان سينمائية ACES، وإضاءة ما تحرق السماء ولا تضيع الظل.
+43. توهج خفيف (bloom) على الأضواء الحقيقية بس.
+44. عمق ميدان خفيف: التركيز على اللاعب، والبعيد ناعم شوي.
+45. اهتزاز كاميرا بسيط جدا يزيد مع السرعة.
+46. تصحيح ألوان واحد للعبة كلها، مع أطراف أغمق شوي وحبيبات خفيفة.
+47. تنعيم الحواف (MSAA أو SMAA)، بدون حواف مسننة.
+
+[ السرعة والثبات ]
+48. ارسم فقط القريب من اللاعب، واستخدم التكرار الذكي (InstancedMesh) للأشياء الكثيرة.
+49. إذا نزلت السرعة عن 30 إطار: صغر الظلال، ثم قلل العشب، ثم دقة الشاشة. لا تشيل الضوء الرئيسي.
+50. شاشة تحميل بالعربي، ورسالة واضحة إذا فشل تحميل شيء.
+
+=====================================================
+الفحص (شوف الصور بنفسك قبل التسليم)
+=====================================================
+- هل عرفت وش اللعبة من أول نظرة؟
+- هل اللاعب أوضح شيء في الصورة، ومو ضايع في الخلفية؟
+- هل اتجاه كل الظلال يطابق الضوء؟
+- هل في جسم طاير فوق الأرض أو داخل فيها؟
+- هل في خامة ممطوطة أو مكررة بشكل واضح؟ (أشهر غلطة في الرمل والعشب: كبر الخامة، وامزج طبقتين بحجمين مختلفين، واخفها مع البعد)
+- هل السماء فيها غيوم وتدرج حقيقي؟ لون واحد فاضي يعني السماء ما تحملت.
+- هل طرف الأرض يذوب في الأفق بنفس لون الضباب، بدون خط أو لون غريب؟
+- هل الجسم الرئيسي فيه 15 تفصيل على الأقل، وحوافه مدورة؟
+- هل في لون بنفسجي قوي أو سطح أسود بدون سبب؟ هذي خامة ما تحملت.
+- هل السماء محروقة بيضاء، أو المشهد مظلم ما يبان؟
+- هل التحكم والنقاط والفوز والخسارة مثل الأصل؟ العب جولة كاملة.
+- هل تشتغل بدون أخطاء في الكونسول، وعلى شاشة جوال طولية؟
+
+=====================================================
+10 ألعاب جاهزة تبدأ منها (انسخ وحدة وأرسلها لكلود)
+=====================================================
+كل برومبت يعطيك لعبة بسيطة بمكعبات. بعدها حط هذا الملف واكتب: خلها واقعية
+
+1. سباق الجبل
+سو لي لعبة سباق ثلاثية الأبعاد بسيطة تشتغل في المتصفح، ملف index.html واحد باستخدام three.js. سيارة دفع رباعي صفراء على طريق جبلي ملتف، منحدر صخري يمين وسياج يسار. الأسهم للتوجيه، والسهم فوق للسرعة. اعرض السرعة والمسافة. إذا لمست السياج تبطئ السيارة. استخدم أشكال بسيطة وألوان مسطحة.
+
+2. رحلة السفينة
+سو لي لعبة إبحار ثلاثية الأبعاد بسيطة في المتصفح، ملف index.html واحد باستخدام three.js. سفينة خشبية بشراع مثلث في بحر فيه موج، وجبال بعيدة. الأسهم للتوجيه. أجمع 10 صناديق طافية قبل دقيقتين. الكاميرا خلف السفينة من الجنب. أشكال بسيطة وألوان مسطحة.
+
+3. ركلة حرة
+سو لي لعبة ركلات حرة ثلاثية الأبعاد في المتصفح، ملف index.html واحد باستخدام three.js. كرة، وحائط من 4 مجسمات تدريب، ومرمى بشبكة، ومدرجات. السهم يمين ويسار يحدد الاتجاه، والمسافة للركل. الكرة تلف فوق الحائط والكاميرا تلحقها. 5 ركلات واحسب الأهداف. أشكال بسيطة.
+
+4. سر الحصن
+سو لي لعبة رعب خفيفة ثلاثية الأبعاد من منظور الشخص الأول، ملف index.html واحد باستخدام three.js. ممر حصن طيني قديم في الليل، ومعي كشاف. الأسهم للمشي. ألقى الصندوق ثم أوصل للباب، وفي ظل يقترب إذا وقفت كثير. بدون دم. أشكال بسيطة.
+
+5. حزام النيازك
+سو لي لعبة فضاء ثلاثية الأبعاد في المتصفح، ملف index.html واحد باستخدام three.js. سفينة بيضاء وبنفسجية تطير بين نيازك فوق كوكب بحلقات. الأسهم للحركة، وأتجنب النيازك، و3 محاولات. اعرض السرعة والمسافة. أشكال بسيطة.
+
+6. صقر الوادي
+سو لي لعبة طيران ثلاثية الأبعاد في المتصفح، ملف index.html واحد باستخدام three.js. صقر يطير داخل واد فيه نخل وماء، ويمر من حلقات. الأسهم للارتفاع والميلان. 12 حلقة، واحسب الوقت. أشكال بسيطة.
+
+7. كثبان الرمال
+سو لي لعبة قيادة على الرمل في المتصفح، ملف index.html واحد باستخدام three.js. سيارة دفع رباعي على كثبان عالية وقت العصر. الأسهم للقيادة، والهدف أوصل العلم قبل ما ينتهي الوقت بدون ما أنقلب. أشكال بسيطة.
+
+8. غواص اللؤلؤ
+سو لي لعبة غوص ثلاثية الأبعاد في المتصفح، ملف index.html واحد باستخدام three.js. غواص يجمع 8 لآلئ بين الشعاب، وعنده عداد هواء يخلص. الأسهم للسباحة، والمسافة للصعود. سمك يتحرك حوله. أشكال بسيطة.
+
+9. حارس المنارة
+سو لي لعبة ثلاثية الأبعاد في المتصفح، ملف index.html واحد باستخدام three.js. أنا أتحكم بضوء منارة في ليلة عاصفة، وأوجهه بالماوس على السفن عشان ما تصطدم بالصخر. 3 سفن تضيع وتنتهي اللعبة. أشكال بسيطة.
+
+10. عداء المدينة
+سو لي لعبة ركض ثلاثية الأبعاد في المتصفح، ملف index.html واحد باستخدام three.js. ولد يركض في شوارع المدينة، ويقفز فوق الحواجز وينزل تحت اللوحات، ويجمع قطع ذهبية. الأسهم للحركة والقفز. السرعة تزيد مع الوقت. أشكال بسيطة.
+
+=====================================================
+لو طلع شيء غلط، انسخ وحدة من هذي
+=====================================================
+- الشاشة سوداء: «اللعبة شاشة سوداء. افحص أخطاء الكونسول وتحميل الخامات وأصلحها، ثم ورني صورة.»
+- مظلمة: «المشهد مظلم. ارفع الإضاءة العامة شوي بدون ما تحرق السماء.»
+- بطيئة: «اللعبة بطيئة على جهازي. طبق الترقية 49 وقل لي كم إطار صارت.»
+- شكلها بلاستيك: «الأسطح تبان بلاستيك. راجع الترقيات 24 و25 و26.»
+
+=====================================================
+الأدوات: كود مجرب (لكلود، انسخه كما هو)
+=====================================================
+ضع الكود التالي داخل ملف اللعبة نفسه (في نفس وسم script type=module، واحذف كلمات export). لا تحفظه في ملف منفصل، لأن المتصفح يمنع تحميل ملف جافاسكربت محلي لما تنفتح اللعبة بالنقر المزدوج. يحتاج three.js نسخة 0.170 مع importmap:
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+
+أسماء مجربة من Poly Haven:
+- سماء غروب: qwantani_sunset_puresky | سماء بحر وغيوم: kloppenheim_06_puresky | ليل: moonless_golf
+- صخر: rock_face_03 | طريق ترابي: rocky_trail | أسفلت: asphalt_02 | رمل: aerial_sand | عشب: leafy_grass | جدار قديم: plastered_stone_wall | خشب: weathered_brown_planks | معدن: metal_plate
+- مجسمات: namaqualand_boulder_02, large_castle_door, treasure_chest, wooden_lantern_01, wooden_barrels_01, wooden_crate_02, shrub_02
+
+طريقة الاستخدام:
+- const E=await hdri('qwantani_sunset_puresky'); scene.background=E; scene.environment=E; scene.backgroundIntensity=0.35;
+- لون الضباب خذه من لون السماء عند الأفق، واستخدم FogExp2 بكثافة صغيرة.
+- لمعرفة اتجاه الشمس: دور على أسطع بكسل في صورة السماء، وحوله لاتجاه، ووجه الضوء الرئيسي منه.
+- const m=triplanar(await tex('rock_face_03'),0.13,{color:0xd9b596}) للجبال والجدران.
+- const P=pipeline(renderer,innerWidth,innerHeight); ثم في كل إطار بدل renderer.render: P.frame(scene,camera,1,()=>{},true);
+- P.look.ex للسطوع، P.look.bl للتوهج، P.look.sat للألوان، P.look.vig للأطراف.
+- الأجسام القريبة من الكاميرا: RoundedBoxGeometry بدل BoxGeometry، وMeshPhysicalMaterial مع clearcoat للدهان.
+
+----- بداية الكود -----
+// Shared bits for every game: assets, noise, triplanar rock, and the picture pipeline (accumulated samples -> bloom -> film look).
+import * as THREE from 'three';
+import {RGBELoader} from 'three/addons/loaders/RGBELoader.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+export {THREE};
+const PH='https://dl.polyhaven.org/file/ph-assets/';
+// deterministic random and noise
+export const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const h2=(x,y)=>{let n=Math.imul(x,374761393)+Math.imul(y,668265263)|0;n=Math.imul(n^n>>>13,1274126177);return((n^n>>>16)>>>0)/4294967296};
+export const noise=(x,y)=>{const a=Math.floor(x),b=Math.floor(y);let u=x-a,v=y-b;u=u*u*(3-2*u);v=v*v*(3-2*v);const p=h2(a,b),q=h2(a+1,b),r=h2(a,b+1),s=h2(a+1,b+1);return p+(q-p)*u+(r-p)*v+(p-q-r+s)*u*v};
+export const fbm=(x,y,o=5)=>{let s=0,a=.5;for(let i=0;i<o;i++){s+=a*noise(x,y);x=x*2.03+17.1;y=y*2.03+9.7;a*=.5}return s};
+export const ridge=(x,y,o=5)=>{let s=0,a=.5;for(let i=0;i<o;i++){const n=1-Math.abs(2*noise(x,y)-1);s+=a*n*n;x=x*2.1+5.3;y=y*2.1+11.9;a*=.5}return s};
+export const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+export const smooth=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
+export const lerp=(a,b,k)=>a+(b-a)*k;
+
+const TL=new THREE.TextureLoader();
+export async function tex(name,{res='1k',rep=1,maps=['diff','nor_gl','arm']}={}){
+  const o={};await Promise.all(maps.map(async m=>{const t=await TL.loadAsync(`${PH}Textures/jpg/${res}/${name}/${name}_${m}_${res}.jpg`);
+    t.wrapS=t.wrapT=THREE.RepeatWrapping;Array.isArray(rep)?t.repeat.set(...rep):t.repeat.set(rep,rep);t.anisotropy=8;if(m==='diff')t.colorSpace=THREE.SRGBColorSpace;o[m]=t}));
+  return{map:o.diff,normalMap:o.nor_gl,roughnessMap:o.arm,aoMap:o.arm}}
+export const pbr=(t,o={})=>new THREE.MeshStandardMaterial({map:t.map,normalMap:t.normalMap,roughnessMap:t.roughnessMap,...o});
+export async function hdri(name,res='4k'){const t=await new RGBELoader().setDataType(THREE.HalfFloatType).loadAsync(`${PH}HDRIs/hdr/${res}/${name}_${res}.hdr`);t.mapping=THREE.EquirectangularReflectionMapping;return t}
+export async function model(name,res='1k'){
+  const f=(await(await fetch('https://api.polyhaven.com/files/'+name)).json()).gltf[res].gltf;
+  const m=new THREE.LoadingManager();m.setURLModifier(u=>{for(const k in f.include)if(u.endsWith(k))return f.include[k].url;return u});
+  const g=(await new GLTFLoader(m).loadAsync(f.url)).scene;g.traverse(x=>{if(x.isMesh)x.castShadow=x.receiveShadow=true});return g}
+export const size=o=>new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
+
+// world-space triplanar version of a PBR set, so cliffs do not stretch
+export function triplanar(t,scale=.2,o={}){
+  const m=new THREE.MeshStandardMaterial({roughness:1,...o});
+  m.onBeforeCompile=s=>{Object.assign(s.uniforms,{tD:{value:t.map},tN:{value:t.normalMap},tR:{value:t.roughnessMap},tS:{value:scale}});
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWp;varying vec3 vWn;')
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+      #ifdef USE_INSTANCING
+      vWp=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;vWn=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);
+      #else
+      vWp=(modelMatrix*vec4(position,1.)).xyz;vWn=normalize(mat3(modelMatrix)*normal);
+      #endif`);
+    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+      varying vec3 vWp;varying vec3 vWn;uniform sampler2D tD,tN,tR;uniform float tS;vec3 tw;
+      vec4 tri(sampler2D a){vec3 p=vWp*tS;return texture2D(a,p.zy)*tw.x+texture2D(a,p.xz)*tw.y+texture2D(a,p.xy)*tw.z;}`)
+      .replace('#include <map_fragment>',`tw=pow(abs(normalize(vWn)),vec3(5.));tw/=tw.x+tw.y+tw.z;
+      vec3 c1=tri(tD).rgb;vec3 c2=texture2D(tD,vWp.xz*tS*.13+vWp.y*tS*.05).rgb;float big=dot(c2,vec3(.333));diffuseColor.rgb*=c1*(.65+big*1.1);`)
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=roughness*tri(tR).g;')
+      .replace('#include <normal_fragment_maps>',`{vec3 n=normalize(vWn);vec3 p=vWp*tS;
+      vec3 a=texture2D(tN,p.zy).xyz*2.-1.,b=texture2D(tN,p.xz).xyz*2.-1.,c=texture2D(tN,p.xy).xyz*2.-1.;
+      vec3 w=normalize(vec3(0.,a.y,a.x)*tw.x+vec3(b.x,0.,b.y)*tw.y+vec3(c.x,c.y,0.)*tw.z+n);normal=normalize((viewMatrix*vec4(w,0.)).xyz);}`)};
+  return m}
+
+export const flat=(c,o={})=>new THREE.MeshLambertMaterial({color:c,flatShading:true,...o});
+export const mesh=(g,m,p,x=0,y=0,z=0)=>{const a=new THREE.Mesh(g,m);a.position.set(x,y,z);a.castShadow=a.receiveShadow=true;p&&p.add(a);return a};
+export const box=(w,h,d,m,p,x,y,z)=>mesh(new THREE.BoxGeometry(w,h,d),m,p,x,y,z);
+export function soft(n=128,pow=2,c='255,255,255'){const k=document.createElement('canvas');k.width=k.height=n;const g=k.getContext('2d'),r=g.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2);
+  for(let i=0;i<=10;i++)r.addColorStop(i/10,`rgba(${c},${Math.pow(1-i/10,pow)})`);g.fillStyle=r;g.fillRect(0,0,n,n);return new THREE.CanvasTexture(k)}
+
+// ---------- picture pipeline ----------
+const FS=(frag,u)=>new THREE.ShaderMaterial({uniforms:u,depthTest:false,depthWrite:false,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'varying vec2 v;'+frag});
+export function pipeline(renderer,W,H){
+  const o={type:THREE.HalfFloatType,colorSpace:THREE.LinearSRGBColorSpace},f={...o,type:THREE.FloatType,depthBuffer:false};
+  let one,acc,b;const mk=()=>{one=new THREE.WebGLRenderTarget(W,H,{...o,samples:4});acc=new THREE.WebGLRenderTarget(W,H,f);b=[2,4,8,16,32].map(k=>[0,1].map(()=>new THREE.WebGLRenderTarget(W/k|0,H/k|0,{...o,depthBuffer:false})))};mk();
+  const cam=new THREE.OrthographicCamera(-1,1,1,-1,0,1),q=new THREE.Mesh(new THREE.PlaneGeometry(2,2)),sc=new THREE.Scene();sc.add(q);q.frustumCulled=false;
+  const add=FS('uniform sampler2D a;uniform float k;void main(){gl_FragColor=vec4(min(texture2D(a,v).rgb,vec3(40.))*k,1.);}',{a:{value:null},k:{value:1}});add.blending=THREE.CustomBlending;add.blendSrc=add.blendDst=THREE.OneFactor;add.transparent=true;
+  const blur=FS('uniform sampler2D a;uniform vec2 d;uniform float th;void main(){vec3 s=vec3(0.);float w=0.;for(int i=-6;i<=6;i++){float g=exp(-float(i*i)/14.);vec3 c=texture2D(a,v+d*float(i)).rgb;c*=th>0.?smoothstep(th,th*2.5,max(c.r,max(c.g,c.b))):1.;s+=min(c,vec3(12.))*g;w+=g;}gl_FragColor=vec4(s/w,1.);}',{a:{value:null},d:{value:new THREE.Vector2},th:{value:0}});
+  const fin=FS(`uniform sampler2D a,b0,b1,b2,b3,b4;uniform float ex,bl,sat,con,vig,gr,real,sd;uniform vec3 sh,hi;
+   vec3 aces(vec3 x){const mat3 m=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777),n=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);x=m*x;x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.4329510)+.238081);return clamp(n*x,0.,1.);}
+   float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+sd)*43758.5453);}
+   void main(){vec3 c=texture2D(a,v).rgb;if(real>.5){
+     c+=bl*(texture2D(b0,v).rgb*.3+texture2D(b1,v).rgb*.25+texture2D(b2,v).rgb*.2+texture2D(b3,v).rgb*.15+texture2D(b4,v).rgb*.1);
+     vec2 q=v-.5;c*=1.-vig*dot(q,q)*1.6;c=aces(c*ex);c=pow(c,vec3(1./2.2));float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat);c=(c-.5)*con+.5;c+=sh*(1.-l)*(1.-l)+hi*l*l;c+=(h(v*900.)-.5)*gr;
+   }else c=pow(max(c,0.),vec3(1./2.2));gl_FragColor=vec4(clamp(c,0.,1.),1.);}`,
+   {a:{value:null},b0:{value:null},b1:{value:null},b2:{value:null},b3:{value:null},b4:{value:null},ex:{value:1},bl:{value:.6},sat:{value:1.05},con:{value:1.05},vig:{value:.6},gr:{value:.025},real:{value:1},sd:{value:0},sh:{value:new THREE.Vector3},hi:{value:new THREE.Vector3}});
+  const pass=(m,t)=>{q.material=m;renderer.setRenderTarget(t);renderer.render(sc,cam)};
+  renderer.toneMapping=THREE.NoToneMapping;renderer.autoClear=true;
+  return{look:fin.uniforms,resize(w,h){W=w;H=h;[one,acc,...b.flat()].forEach(x=>x.dispose());mk()},
+   // draw(n, before): before(i,n) moves the world to sub-sample i, then the sample is added to the picture
+   frame(scene,camera,n,before,real){
+    renderer.setRenderTarget(acc);renderer.setClearColor(0,1);renderer.clear();
+    const jr=rng(7);
+    for(let i=0;i<n;i++){const jx=(i*.7548776662+.5)%1-.5,jy=(i*.5698402910+.5)%1-.5;
+      before(i,n,jr);if(n>1)camera.setViewOffset(W,H,jx,jy,W,H);else camera.clearViewOffset();
+      renderer.setRenderTarget(one);renderer.clear();renderer.render(scene,camera);
+      renderer.autoClear=false;add.uniforms.a.value=one.texture;add.uniforms.k.value=1/n;pass(add,acc);renderer.autoClear=true}
+    if(real){let src=acc.texture;b.forEach(([x,y],i)=>{blur.uniforms.a.value=src;blur.uniforms.th.value=i?0:fin.uniforms.th??1.1;blur.uniforms.d.value.set(1.3/x.width,0);pass(blur,x);blur.uniforms.th.value=0;blur.uniforms.a.value=x.texture;blur.uniforms.d.value.set(0,1.3/x.height);pass(blur,y);src=y.texture;fin.uniforms['b'+i].value=y.texture})}
+    fin.uniforms.a.value=acc.texture;fin.uniforms.real.value=real?1:0;fin.uniforms.sd.value=(fin.uniforms.sd.value+1.7)%50;pass(fin,null)}}}
+----- نهاية الكود -----
+
+(نهاية الملف)
