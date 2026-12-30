@@ -215,7 +215,7 @@ static func multimesh_chunked(parent: Node, mesh: Mesh, transforms: Array, color
 	var use_c := colors.size() > 0
 	var m: Material = null
 	if override and mat != null:
-		m = mat.duplicate()
+		m = mat if mat is ShaderMaterial else mat.duplicate()
 		if use_c and m is StandardMaterial3D:
 			(m as StandardMaterial3D).vertex_color_use_as_albedo = true
 	for k in buckets:

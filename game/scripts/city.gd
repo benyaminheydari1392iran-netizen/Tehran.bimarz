@@ -33,6 +33,14 @@ var ubox_t: Array = []
 var manhole_t: Array = []
 var _lamp_n := 0
 var tank_t: Array = []
+# v0.16 facade life: yellow gas risers + branches, grey downpipes, gas meters, entrance doors
+var gas_t: Array = []
+var gasb_t: Array = []
+var down_t: Array = []
+var meter_t: Array = []
+var door_t: Array = []
+var canopy_t: Array = []
+var plate_t: Array = []
 var trunk_t: Array = []
 var leaf_t: Array = []
 var leaf_c: Array = []
@@ -408,6 +416,7 @@ func _generic(pos: Vector3, yaw: float, w: float, d: float, floors: int) -> void
 			Mat.box(n, Vector3(sw - 0.4, 2.5, 0.06), Vector3(0, 1.4, 0.03), Mat.glass(Color(0.25, 0.32, 0.35, 0.85)))
 			var inside := Mat.box(n, Vector3(sw - 0.6, 2.3, 0.02), Vector3(0, 1.4, -0.05), Mat.col(Color(0.9, 0.85, 0.6), 0.9, 0, Color(1, 0.85, 0.55), 0.6))
 			inside.visible = true
+	_facade_life(n, w, h, floors, shop.size() > 0 and walk_in)
 	if style != "" and not plan.is_empty():
 		_kit_facade(n, plan, style, h, d, tint)
 		return
@@ -477,6 +486,30 @@ func _generic(pos: Vector3, yaw: float, w: float, d: float, floors: int) -> void
 	# rooftop clutter
 	for i in rng.randi_range(1, 3):
 		tank_t.append(gl * Transform3D(Basis(), Vector3(rng.randf_range(-w / 3, w / 3), h + 0.7, -rng.randf_range(2, d - 2))))
+
+## v0.16: what makes a Tehran apartment front look lived-in: the yellow gas riser climbing one edge
+## with a branch into every floor and a meter box at the bottom, a grey rain downpipe on the other
+## edge, and the residents' own door beside the shop (canopy, blue house-number plate, intercom).
+func _facade_life(n: Node3D, w: float, h: float, floors: int, walk_in: bool) -> void:
+	var gl := n.global_transform
+	var gx := (w / 2.0 - 0.35) * (1.0 if rng.randf() < 0.5 else -1.0)
+	var top := h - 0.4
+	gas_t.append(gl * Transform3D(Basis().scaled(Vector3(1, top - 0.2, 1)), Vector3(gx, 0.2 + (top - 0.2) / 2.0, 0.32)))
+	for f in floors:
+		var y := 3.8 + f * 3.1 + 0.35
+		gasb_t.append(gl * Transform3D(Basis(Vector3.FORWARD, PI / 2).scaled(Vector3(0.6, 1, 1)), Vector3(gx - signf(gx) * 0.3, y, 0.32)))
+	meter_t.append(gl * Transform3D(Basis(), Vector3(gx - signf(gx) * 0.45, 1.25, 0.28)))
+	down_t.append(gl * Transform3D(Basis().scaled(Vector3(1, h, 1)), Vector3(-gx + signf(gx) * 0.12, h / 2.0, 0.3)))
+	# residents' entrance where the shop sign leaves room
+	var sw: float = min(w - 1.0, 7.0)
+	var room := (w - sw) / 2.0
+	if room >= 1.15 and not walk_in:
+		var dx := -signf(gx) * (sw / 2.0 + room / 2.0)
+		door_t.append(gl * Transform3D(Basis(), Vector3(dx, 1.12, 0.06)))
+		canopy_t.append(gl * Transform3D(Basis(), Vector3(dx, 2.42, 0.45)))
+		plate_t.append(gl * Transform3D(Basis(), Vector3(dx + 0.62, 1.7, 0.08)))
+		var lb := Mat.label3d(n, "پلاک %d" % (12 + rng.randi() % 180), Vector3(dx + 0.62, 1.7, 0.125), 14, Color.WHITE, 0, 0)
+		lb.visibility_range_end = 25.0
 
 ## Shape-grammar terminals rendered with the Blender facade kit (asset_tools/buildings/build_facades.py):
 ## facade_<style>_<win|wide|balc|stair|crown>, one MultiMesh per module, scaled to the bay width.
@@ -2892,7 +2925,26 @@ func _has_bays() -> bool:
 	return _bays_ok == 1
 
 ## One MultiMesh per bay GLB; keeps the GLB's own materials (no override).
+## v0.16 interior mapping (shaders/interior.gdshader): rooms behind every window
+var room_mats: Array = []
+func _room_mat(mn: Vector3, mx: Vector3) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/interior.gdshader")
+	m.set_shader_parameter("room_min", mn)
+	m.set_shader_parameter("room_max", mx)
+	room_mats.append(m)
+	return m
+
+var _last_day := -1.0
+func set_daylight(df: float) -> void:
+	if absf(df - _last_day) < 0.01:
+		return
+	_last_day = df
+	for m in room_mats:
+		(m as ShaderMaterial).set_shader_parameter("daylight", df)
+
 func _flush_bays() -> void:
+	var kit_room: ShaderMaterial = null if Graphics.safe_mode else _room_mat(Vector3(-1.5, 0.05, -3.8), Vector3(1.5, 3.0, -0.12))
 	for k in bay_t:
 		var arr: Array = bay_t[k]
 		if arr.is_empty():
@@ -2908,6 +2960,12 @@ func _flush_bays() -> void:
 		inst.free()
 		if mesh == null:
 			continue
+		if kit_room != null:
+			mesh = mesh.duplicate()
+			for si in mesh.get_surface_count():
+				var sm := mesh.surface_get_material(si)
+				if sm != null and sm.resource_name == "glass":
+					mesh.surface_set_material(si, kit_room)
 		# the building body already casts the shadow; skipping bay shadows halves their cost
 		var g := Mat.multimesh_chunked(self, mesh, arr, [], null, 48.0, 150.0, false, false)
 		g.name = "Bays_" + k
@@ -2931,7 +2989,10 @@ func _mm_from_glb(glb: String, arr: Array, shadows: bool, vis_end: float) -> voi
 
 func _flush_batches() -> void:
 	_flush_bays()
-	var glass := Mat.col(Color(0.12, 0.16, 0.2), 0.08, 0.7)
+	var glass: Material = Mat.col(Color(0.12, 0.16, 0.2), 0.08, 0.7)
+	if not Graphics.safe_mode:
+		glass = _room_mat(Vector3(-1.5, -1.5, -3.5), Vector3(1.5, 1.45, 0.04))
+		win_lit_t.clear()     # rooms light themselves at night
 	Mat.multibox_chunked(self, Vector3(1.4, 1.7, 0.08), win_t, [], glass, 48.0, 170.0, false)
 	var lit := Mat.multibox_chunked(self, Vector3(1.3, 1.6, 0.02), win_lit_t, [], Mat.col(Color(1, 0.85, 0.55), 0.8, 0, Color(1, 0.78, 0.45), 1.6), 48.0, 400.0, false)
 	night_nodes.append(lit)
@@ -2947,6 +3008,25 @@ func _flush_batches() -> void:
 	_mm_from_glb("trash_can", bin_t, true, 90.0)
 	_mm_from_glb("utility_box", ubox_t, true, 100.0)
 	_mm_from_glb("manhole", manhole_t, false, 70.0)
+	# v0.16 facade life
+	var pipe := CylinderMesh.new()
+	pipe.top_radius = 0.035
+	pipe.bottom_radius = 0.035
+	pipe.height = 1.0
+	pipe.radial_segments = 6
+	var yellow := Mat.col(Color(0.95, 0.75, 0.08), 0.45, 0.2)
+	Mat.multimesh_chunked(self, pipe, gas_t, [], yellow, 48.0, 110.0, false)
+	Mat.multimesh_chunked(self, pipe, gasb_t, [], yellow, 48.0, 80.0, false)
+	var dpipe := CylinderMesh.new()
+	dpipe.top_radius = 0.05
+	dpipe.bottom_radius = 0.05
+	dpipe.height = 1.0
+	dpipe.radial_segments = 6
+	Mat.multimesh_chunked(self, dpipe, down_t, [], Mat.col(Color(0.55, 0.56, 0.58), 0.5, 0.5), 48.0, 110.0, false)
+	Mat.multibox_chunked(self, Vector3(0.5, 0.65, 0.22), meter_t, [], Mat.col(Color(0.82, 0.82, 0.8), 0.4, 0.5), 48.0, 70.0, false)
+	Mat.multibox_chunked(self, Vector3(1.15, 2.25, 0.1), door_t, [], Mat.tex("wood_floor", Color(0.6, 0.42, 0.3), 1.0, 0.6), 48.0, 90.0, false)
+	Mat.multibox_chunked(self, Vector3(1.7, 0.1, 0.9), canopy_t, [], Mat.col(Color(0.3, 0.32, 0.34), 0.35, 0.7), 48.0, 90.0)
+	Mat.multibox_chunked(self, Vector3(0.36, 0.16, 0.03), plate_t, [], Mat.col(Color(0.08, 0.25, 0.62), 0.4, 0.1), 48.0, 40.0, false)
 	var tank := CylinderMesh.new()
 	tank.top_radius = 0.55
 	tank.bottom_radius = 0.55

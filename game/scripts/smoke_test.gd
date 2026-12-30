@@ -27,7 +27,7 @@ func run(main_node, args: Array) -> void:
 			v3g = str(a)
 	var v4g := ""
 	for a in args:
-		if str(a).begins_with("v4") or str(a).begins_with("v5") or str(a).begins_with("v6") or str(a).begins_with("v7") or str(a).begins_with("v8") or str(a).begins_with("v9") or str(a).begins_with("v10") or str(a).begins_with("v11"):
+		if str(a).begins_with("v4") or str(a).begins_with("v5") or str(a).begins_with("v6") or str(a).begins_with("v7") or str(a).begins_with("v8") or str(a).begins_with("v9") or str(a).begins_with("v10") or str(a).begins_with("v11") or str(a).begins_with("v16"):
 			v4g = str(a)
 	if "netclient" in args:
 		await net_client(args)
@@ -1342,6 +1342,28 @@ func shots_v4(g: String) -> void:
 		await _view(vp, yaw, 0.12, true)
 		await wait(0.6)
 		await _snap("113_gfx_golden")
+		return
+	if g.begins_with("v16"):
+		# close looks at apartment fronts: rooms behind the windows, gas risers, doors (day + night)
+		var picks := []
+		for c in m.city.get_children():
+			if c is Node3D and c.has_meta("hlod") and c.get_child_count() > 3:
+				picks.append(c)
+		picks.sort_custom(func(a, b): return a.global_position.distance_to(Vector3(-20, 0, -20)) < b.global_position.distance_to(Vector3(-20, 0, -20)))
+		var i := 0
+		for hr in [11.0, 21.5]:
+			GameState.minutes = hr * 60.0
+			m._env_t = 0.0
+			for k in 2:
+				var b: Node3D = picks[k * 3]
+				var nrm: Vector3 = b.global_transform.basis.z
+				var pos: Vector3 = b.global_position + nrm * 8.5 + b.global_transform.basis.x * 2.0
+				pos.y = 0.2
+				var dir := -nrm
+				await _view(pos, atan2(dir.x, dir.z) + (PI if g == "v16b" else 0.0), 0.32, true)
+				await wait(0.6)
+				await _snap("13%d_facade" % i)
+				i += 1
 		return
 	if g == "v11s":
 		GameState.minutes = 11.0 * 60.0

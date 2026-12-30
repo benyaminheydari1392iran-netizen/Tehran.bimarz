@@ -728,6 +728,8 @@ func _update_gfx(delta: float) -> void:
 		kmh = player.vehicle.linear_velocity.length() * 3.6
 	var df: float = smoothstep(-0.14, 0.12, sin((GameState.minutes / 1440.0 - 0.25) * TAU))
 	Graphics.update_post(post_fx, cam, delta, kmh, df, _golden)
+	if city:
+		city.set_daylight(df)
 	if ambient_fx and cam:
 		ambient_fx.global_position = cam.global_position
 		var leaves := ambient_fx.get_node_or_null("Leaves") as CPUParticles3D
