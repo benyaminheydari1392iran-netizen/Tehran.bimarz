@@ -5,7 +5,10 @@ import bpy, bmesh, addon_utils, math, random, sys, os, json
 from mathutils import Vector, Matrix, Quaternion, Euler
 
 GENDER = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "male"
-OUT = "/workspace/work/chars/out"
+import os as _os
+HERE = _os.path.dirname(_os.path.abspath(__file__))
+OUT = _os.environ.get("TB_CHARS_OUT", _os.path.join(HERE, "out"))
+_os.makedirs(OUT, exist_ok=True)
 os.makedirs(OUT, exist_ok=True)
 random.seed(7 if GENDER == "male" else 11)
 
@@ -1133,7 +1136,7 @@ if GENDER == "male":
     bmx.to_mesh(lb.data); bmx.free()
     pieces["beard_long"] = lb
 
-exec(open("/workspace/work/chars/uniforms_part.py").read())
+exec(open(_os.path.join(HERE, "uniforms_part.py")).read())
 
 # --------------------------------------------------------- finalize meshes
 for nm in ["src_body", "src_tights", "src_skirt"]:

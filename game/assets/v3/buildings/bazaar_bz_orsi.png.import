@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://dk0bn3misti4r"
+path="res://.godot/imported/bazaar_bz_orsi.png-a20b371f77c9a072116546a62bc73587.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "958ce50d157709f771450acef6f6e21a"
+}
+
+[deps]
+
+source_file="res://assets/v3/buildings/bazaar_bz_orsi.png"
+dest_files=["res://.godot/imported/bazaar_bz_orsi.png-a20b371f77c9a072116546a62bc73587.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

@@ -5,10 +5,10 @@
       "persian_name": "آمبولانس",
       "file": "ambulance.glb",
       "style": "van",
-      "triangles": 4828,
+      "triangles": 7608,
       "dimensions_m": {
         "length_z": 5.47,
-        "width_x": 2.27,
+        "width_x": 2.268,
         "height_y": 2.597
       },
       "body_length_m": 5.4,
@@ -130,10 +130,10 @@
       "persian_name": "بیمر",
       "file": "beemer.glb",
       "style": "sedan",
-      "triangles": 5536,
+      "triangles": 10478,
       "dimensions_m": {
         "length_z": 4.77,
-        "width_x": 2.12,
+        "width_x": 2.118,
         "height_y": 1.439
       },
       "body_length_m": 4.7,
@@ -282,10 +282,10 @@
       "persian_name": "اتوبوس",
       "file": "bus.glb",
       "style": "bus",
-      "triangles": 6250,
+      "triangles": 10382,
       "dimensions_m": {
         "length_z": 12.085,
-        "width_x": 2.768,
+        "width_x": 2.766,
         "height_y": 3.167
       },
       "body_length_m": 12.0,
@@ -422,10 +422,10 @@
       "persian_name": "دنیا",
       "file": "donya.glb",
       "style": "sedan",
-      "triangles": 5416,
+      "triangles": 10108,
       "dimensions_m": {
         "length_z": 4.59,
-        "width_x": 2.02,
+        "width_x": 2.018,
         "height_y": 1.498
       },
       "body_length_m": 4.52,
@@ -574,10 +574,10 @@
       "persian_name": "هُدای",
       "file": "hodai.glb",
       "style": "sedan",
-      "triangles": 5468,
+      "triangles": 10440,
       "dimensions_m": {
         "length_z": 4.11,
-        "width_x": 2.0,
+        "width_x": 1.998,
         "height_y": 1.488
       },
       "body_length_m": 4.04,
@@ -726,10 +726,10 @@
       "persian_name": "لندر",
       "file": "lander.glb",
       "style": "suv",
-      "triangles": 5944,
+      "triangles": 11508,
       "dimensions_m": {
         "length_z": 5.185,
-        "width_x": 2.25,
+        "width_x": 2.248,
         "height_y": 1.97
       },
       "body_length_m": 4.95,
@@ -880,10 +880,10 @@
       "persian_name": "مرسده",
       "file": "mersedeh.glb",
       "style": "sedan",
-      "triangles": 5744,
+      "triangles": 11142,
       "dimensions_m": {
         "length_z": 5.07,
-        "width_x": 2.17,
+        "width_x": 2.168,
         "height_y": 1.508
       },
       "body_length_m": 5.0,
@@ -1032,7 +1032,7 @@
       "persian_name": "موتور ۱۲۵",
       "file": "motor.glb",
       "style": "bike",
-      "triangles": 3492,
+      "triangles": 5832,
       "dimensions_m": {
         "length_z": 1.86,
         "width_x": 0.695,
@@ -1101,10 +1101,10 @@
       "persian_name": "پرنده",
       "file": "parandeh.glb",
       "style": "sedan",
-      "triangles": 5032,
+      "triangles": 9232,
       "dimensions_m": {
         "length_z": 3.77,
-        "width_x": 1.87,
+        "width_x": 1.868,
         "height_y": 1.459
       },
       "body_length_m": 3.7,
@@ -1253,10 +1253,10 @@
       "persian_name": "پارس‌نو",
       "file": "pars_no.glb",
       "style": "sedan",
-      "triangles": 5172,
+      "triangles": 9488,
       "dimensions_m": {
         "length_z": 4.47,
-        "width_x": 1.96,
+        "width_x": 1.958,
         "height_y": 1.479
       },
       "body_length_m": 4.4,
@@ -1405,10 +1405,10 @@
       "persian_name": "پیکانک",
       "file": "paykanak.glb",
       "style": "sedan",
-      "triangles": 5304,
+      "triangles": 9984,
       "dimensions_m": {
         "length_z": 4.24,
-        "width_x": 1.87,
+        "width_x": 1.868,
         "height_y": 1.508
       },
       "body_length_m": 4.17,
@@ -1557,10 +1557,10 @@
       "persian_name": "پلیس",
       "file": "police.glb",
       "style": "sedan",
-      "triangles": 5428,
+      "triangles": 10250,
       "dimensions_m": {
         "length_z": 4.57,
-        "width_x": 2.0,
+        "width_x": 1.998,
         "height_y": 1.66
       },
       "body_length_m": 4.5,
@@ -1712,10 +1712,10 @@
       "persian_name": "پورچه",
       "file": "porche.glb",
       "style": "sedan",
-      "triangles": 4948,
+      "triangles": 8346,
       "dimensions_m": {
         "length_z": 4.52,
-        "width_x": 2.13,
+        "width_x": 2.128,
         "height_y": 1.329
       },
       "body_length_m": 4.45,
@@ -1832,10 +1832,10 @@
       "persian_name": "سمن",
       "file": "saman.glb",
       "style": "sedan",
-      "triangles": 5388,
+      "triangles": 10114,
       "dimensions_m": {
         "length_z": 4.57,
-        "width_x": 2.0,
+        "width_x": 1.998,
         "height_y": 1.508
       },
       "body_length_m": 4.5,
@@ -1984,10 +1984,10 @@
       "persian_name": "تاکسی",
       "file": "taxi.glb",
       "style": "sedan",
-      "triangles": 5404,
+      "triangles": 10130,
       "dimensions_m": {
         "length_z": 4.57,
-        "width_x": 2.0,
+        "width_x": 1.998,
         "height_y": 1.645
       },
       "body_length_m": 4.5,
@@ -2139,10 +2139,10 @@
       "persian_name": "وانتی",
       "file": "vanti.glb",
       "style": "pickup",
-      "triangles": 4684,
+      "triangles": 7922,
       "dimensions_m": {
         "length_z": 4.27,
-        "width_x": 1.89,
+        "width_x": 1.888,
         "height_y": 1.498
       },
       "body_length_m": 4.2,
@@ -2257,7 +2257,7 @@
       "build_seconds": 0.1
     }
   ],
-  "generated": "2026-12-16 07:26",
+  "generated": "2026-12-29 06:13",
   "units": "metres",
   "orientation": "glTF/Godot: +Y up, vehicle front faces -Z, +X = vehicle right",
   "texture": "atlas.png (256x256, embedded in each GLB)",

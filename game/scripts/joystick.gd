@@ -52,6 +52,8 @@ func owns(index: int) -> bool:
 func _draw() -> void:
 	var c := center if touch_index != -1 else _rest_center()
 	var k := knob if touch_index != -1 else c
-	draw_circle(c, radius, Color(0, 0, 0, 0.25))
-	draw_arc(c, radius, 0, TAU, 48, Color(1, 1, 1, 0.5), 3.0, true)
-	draw_circle(k, 48, Color(1, 1, 1, 0.55))
+	# resting stick is a faint hint; it lights up only while a thumb is on it
+	var on := touch_index != -1
+	draw_circle(c, radius, Color(0, 0, 0, 0.22 if on else 0.1))
+	draw_arc(c, radius, 0, TAU, 48, Color(1, 1, 1, 0.5 if on else 0.22), 3.0, true)
+	draw_circle(k, 44, Color(1, 1, 1, 0.6 if on else 0.28))

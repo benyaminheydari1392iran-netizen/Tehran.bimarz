@@ -1194,6 +1194,31 @@ def preview(spec, objs, doors):
 TILES = os.path.join(RENDERS, "tiles")
 os.makedirs(TILES, exist_ok=True)
 
+def hard_surface(objs):
+    """v0.11 hard-surface pass on the painted shell, doors, bumpers and trim: a small chamfer on
+    every edge sharper than 30 deg (1 segment, harden normals) + weighted normals, so panel
+    edges catch light like stamped steel instead of the low-poly facet look. ~2-3x the triangles,
+    still inside the mobile budget. Set TB_HARD=0 to skip."""
+    if os.environ.get("TB_HARD", "1") == "0":
+        return
+    for o in objs:
+        if o.type != "MESH" or o.name.startswith("wheel") or "glass" in o.name:
+            continue
+        names = {m.name for m in o.data.materials if m}
+        if not names & {"paint", "accent", "chrome", "trim"}:
+            continue
+        bv = o.modifiers.new("hs_bevel", "BEVEL")
+        bv.width = 0.012
+        bv.segments = 1
+        bv.limit_method = "ANGLE"
+        bv.angle_limit = math.radians(30)
+        bv.harden_normals = True
+        bv.miter_outer = "MITER_ARC"
+        wn = o.modifiers.new("hs_wn", "WEIGHTED_NORMAL")
+        wn.keep_sharp = True
+        for p in o.data.polygons:
+            p.use_smooth = True
+
 def main():
     sys.path.insert(0, HERE)
     rp = os.path.join(HERE, "cars_report.json")
@@ -1218,6 +1243,7 @@ def main():
             objs, mats, doors = build_bike(spec)
         else:
             objs, mats, doors = build_vehicle(spec)
+        hard_surface(objs)
         path = os.path.join(HERE, spec["name"] + ".glb")
         bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True,
                                   export_apply=True, use_selection=False,

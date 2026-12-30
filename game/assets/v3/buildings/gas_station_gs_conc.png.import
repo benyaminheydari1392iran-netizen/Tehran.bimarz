@@ -1,0 +1,37 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://cqdocirs6ofmq"
+path="res://.godot/imported/gas_station_gs_conc.png-ba9bfa1a60bbb10929c9d41f5ce996c6.ctex"
+metadata={
+"vram_texture": false
+}
+generator_parameters={
+"md5": "e7465aa6b0fee4db930f19cda490b90d"
+}
+
+[deps]
+
+source_file="res://assets/v3/buildings/gas_station_gs_conc.png"
+dest_files=["res://.godot/imported/gas_station_gs_conc.png-ba9bfa1a60bbb10929c9d41f5ce996c6.ctex"]
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=1

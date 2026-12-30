@@ -15,6 +15,8 @@ const SKIN_SEGS := ["b_head", "b_neck", "b_chest", "b_belly", "b_hips", "b_uarm"
 const SHORT_SLEEVE := ["tshirt", "polo", "jersey"]
 const OPEN_JACKETS := ["sport", "leather", "denimjacket", "blazer", "vest"]
 
+## metres each clothing layer is inflated (see _ready); tuned on the 53-bone Blender rig at 1.0 scale
+const LAYER_GROW := {"bottom": 0.003, "top": 0.006, "head": 0.009, "jacket": 0.013, "hat": 0.016, "shoes": 0.002, "beard": 0.002}
 var skin_mat: StandardMaterial3D
 var hair_mat: StandardMaterial3D
 var shirt_mat: StandardMaterial3D
@@ -31,6 +33,7 @@ var walk_speed := 0.0    # m/s, drives animation
 var wave := false
 var sitting := false
 var talking := false
+var airborne := false     # v0.15: in the air for a while -> fall pose
 var driving := false
 var detail := true       # kept for API compatibility
 var head: Node3D         # kept for API compatibility (the model root)
@@ -65,6 +68,14 @@ func _init() -> void:
 	eye_mat.vertex_color_use_as_albedo = true
 	for mm in [hair_mat, shirt_mat, pants_mat, jacket_mat, scarf_mat, hat_mat, shoe_mat]:
 		mm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# v0.4 clothing fit: every garment layer is pushed out along its normals a little more than the
+	# layer under it (body < trousers < top < hijab < jacket/coat < hat), so skinned layers no longer
+	# poke through each other when the character walks, sits or raises an arm.
+	for pair in [[pants_mat, LAYER_GROW.bottom], [shirt_mat, LAYER_GROW.top], [scarf_mat, LAYER_GROW.head],
+			[jacket_mat, LAYER_GROW.jacket], [hat_mat, LAYER_GROW.hat], [shoe_mat, LAYER_GROW.shoes], [beard_mat, LAYER_GROW.beard]]:
+		var gm: StandardMaterial3D = pair[0]
+		gm.grow = true
+		gm.grow_amount = float(pair[1])
 
 static func tex(name: String) -> Texture2D:
 	if name == "":
@@ -80,7 +91,17 @@ func _m(c: Color, r: float, t: String) -> StandardMaterial3D:
 	if t != "":
 		m.albedo_texture = tex(t)
 		m.uv1_scale = Vector3(6, 6, 1) if t != "skin" else Vector3(2, 2, 1)
+		# v0.11 cloth folds: tileable fold/crease normal map per fabric (asset_tools/textures/make_fold_normals.py)
+		var fold: String = FOLDS.get(t, "")
+		if fold != "" and Graphics.on("normal"):
+			m.normal_enabled = true
+			m.normal_texture = tex(fold)
+			m.normal_scale = 0.8
 	return m
+
+const FOLDS := {"weave": "fold_cotton", "jersey": "fold_cotton", "check": "fold_cotton", "plaid": "fold_cotton",
+	"stripes": "fold_cotton", "dots": "fold_cotton", "track": "fold_cotton", "camo": "fold_cotton",
+	"denim": "fold_denim", "leather": "fold_leather", "quilt": "fold_leather", "knit": "fold_knit"}
 
 func _ready() -> void:
 	if _model == null:
@@ -91,6 +112,11 @@ func _ready() -> void:
 		apply_appearance(p)
 
 func _build(g: String) -> void:
+	# v0.11 painted face + skin in the MakeHuman UV layout (asset_tools/chars/bake_skin*.py)
+	var sf = tex("skin_face_" + ("f" if g == "f" else "m"))
+	if sf:
+		skin_mat.albedo_texture = sf
+		skin_mat.uv1_scale = Vector3.ONE
 	if _model:
 		_model.queue_free()
 		_model = null
@@ -119,6 +145,8 @@ func _build(g: String) -> void:
 		for nm2 in _meshes:
 			(_meshes[nm2] as MeshInstance3D).visibility_range_end = _lod
 	if _anim:
+		# v0.15: ultra animation set built in code (foot roll, hip sway, breathing, finger curl)
+		AnimLib.install(_anim, skeleton, path, g == "f")
 		for a in _anim.get_animation_list():
 			var key := path + ":" + a
 			if not _loops_set.has(key):
@@ -415,12 +443,15 @@ func _process(_delta: float) -> void:
 	elif sitting:
 		_play("sit")
 		_anim.speed_scale = 1.0
-	elif walk_speed > 3.3:
-		_play("run", 0.15)
-		_anim.speed_scale = clamp(walk_speed / 4.4, 0.7, 1.7)
+	elif airborne:
+		_play("fall", 0.25)
+		_anim.speed_scale = 1.0
+	elif walk_speed > 3.0:
+		_play("run", 0.2)
+		_anim.speed_scale = clamp(walk_speed / 4.6, 0.8, 1.4)
 	elif walk_speed > 0.25:
-		_play("walk", 0.15)
-		_anim.speed_scale = clamp(walk_speed / 1.45, 0.6, 2.0)
+		_play("walk", 0.2)
+		_anim.speed_scale = clamp(walk_speed / 1.4, 0.6, 1.5)
 	elif wave:
 		_play("wave")
 		_anim.speed_scale = 1.0

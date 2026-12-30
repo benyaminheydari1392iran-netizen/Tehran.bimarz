@@ -1,6 +1,9 @@
 #!/bin/sh
+HERE="$(cd "$(dirname "$0")" && pwd)"
+GAME="${TB_GODOT_DIR:-$HERE/../../game}"
+GODOT="${GODOT:-godot}"
 # build both GLBs (parallel), then render uniform contact sheets
-cd /workspace/work/chars
+cd "$HERE"
 if [ "$1" != "norebuild" ]; then
   (timeout 115 blender -b --python build_char.py -- male > log_male.txt 2>&1) &
   (timeout 115 blender -b --python build_char.py -- female > log_female.txt 2>&1) &

@@ -5,7 +5,7 @@ import bpy, bmesh, math, os, json
 import numpy as np
 from mathutils import Vector, Matrix, Euler
 
-OUT = "/workspace/work/assets_v3/items"
+OUT = os.environ.get("TB_ITEMS_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "out"))
 TEXD = OUT + "/_tex"
 TILES = OUT + "/renders/tiles"
 for d in (OUT, TEXD, TILES):

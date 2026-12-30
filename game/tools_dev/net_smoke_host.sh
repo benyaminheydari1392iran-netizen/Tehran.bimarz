@@ -1,7 +1,7 @@
 #!/bin/sh
 # Listen-server test: client H hosts inside the game (plays as peer 1), client B joins it.
 cd "$(dirname "$0")/.."
-G=/workspace/tools/godot
+G=${GODOT:-godot}
 timeout 90 $G --headless res://scenes/Main.tscn -- smoke netclient nethost name=H > /tmp/net_h.log 2>&1 &
 H=$!
 sleep 4

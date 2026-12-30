@@ -1,7 +1,8 @@
+import os
 # Compose contact sheets from tiles: python3 sheet.py <category>
 import sys, json, os
 from PIL import Image, ImageDraw
-D = "/workspace/work/assets_v3/items"
+D = os.environ.get("TB_ITEMS_OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "out"))
 rep = json.load(open(f"{D}/items_report.json"))
 cat = sys.argv[1]
 items = [v for v in rep.values() if v['category'] == cat]

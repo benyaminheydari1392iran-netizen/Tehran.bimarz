@@ -132,7 +132,7 @@ func _ready() -> void:
 	_tip = _label(TIPS[_tip_i], 19, false)
 	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_center.add_child(_tip)
-	_foot = _label("نسخهٔ ۰٫۳ · طراحی تازه", 15, false)
+	_foot = _label("نسخهٔ " + str(ProjectSettings.get_setting("application/config/version", "")) + " · " + Graphics.PRESET_NAMES[clampi(Graphics.preset, 0, 3)] + " · " + Graphics.renderer_name(), 15, false)
 	_foot.modulate.a = 0.6
 	add_child(_foot)
 	resized.connect(_layout)
@@ -190,8 +190,23 @@ func _layout() -> void:
 	_foot.position = Vector2(0, vs.y - 34)
 	_foot.size = Vector2(vs.x, 24)
 
+var _stall_t := 0.0
+var _real := 0.0
+var _dbg: Label
+var _dbg_lines: Array = []
+var _ft := 0.0
+var _safe_btn: Button
+
 func set_progress(p: float, text := "") -> void:
+	if p > target or text != status_text:
+		_stall_t = 0.0
+	_real = max(_real, p)
 	target = max(target, p)
+	if text != "" and text != status_text:
+		print("[loader] %d%% %s" % [int(p), text])
+		_dbg_lines.append("%.1fs %d%% %s" % [Time.get_ticks_msec() / 1000.0, int(p), text])
+		if _dbg_lines.size() > 6:
+			_dbg_lines.pop_front()
 	if text != "":
 		status_text = text
 		_status.text = text
@@ -210,10 +225,35 @@ func reveal(hold := 1.6) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	# v0.13.1: small on-screen boot log so a screen recording shows where time goes
+	_ft = lerp(_ft, delta * 1000.0, 0.2)
+	if _dbg == null:
+		_dbg = Label.new()
+		_dbg.add_theme_font_size_override("font_size", 13)
+		_dbg.modulate = Color(1, 1, 1, 0.55)
+		_dbg.position = Vector2(12, 8)
+		add_child(_dbg)
+	_dbg.text = "frame %d ms\n%s" % [int(_ft), "\n".join(_dbg_lines)]
+	# v0.11.3: if loading makes no progress for 20 s, offer safe mode (light graphics) and say where it stopped
+	if not _revealing:
+		_stall_t += delta
+		if _stall_t > 20.0 and _safe_btn == null:
+			_safe_btn = Button.new()
+			_safe_btn.text = "گیر کرد؟ اجرای حالت امن (گرافیک سبک)"
+			_safe_btn.add_theme_font_size_override("font_size", 22)
+			_safe_btn.custom_minimum_size = Vector2(420, 64)
+			_safe_btn.position = Vector2(get_viewport_rect().size.x / 2.0 - 210, get_viewport_rect().size.y - 120)
+			_safe_btn.pressed.connect(func():
+				Graphics.enter_safe()
+				_status.text = "حالت امن روشن شد. بازی رو ببند و دوباره باز کن."
+				await get_tree().create_timer(2.5).timeout
+				get_tree().quit())
+			add_child(_safe_btn)
+			_status.text = "گیر کرده در: " + status_text
 	if progress < target:
 		progress = min(target, progress + max(0.4, (target - progress) * 0.08) * delta * 25.0)
-	elif target < 85.0:
-		target += 0.15 * delta * 25.0
+	elif target < 85.0 and progress < _real + 4.0:
+		target += 0.02 * delta * 25.0
 	var w := _bar_bg.size.x
 	_bar_fill.size = Vector2(w * progress / 100.0, 12)
 	_bar_fill.position = Vector2(w - _bar_fill.size.x, 0)     # fills right-to-left (RTL)

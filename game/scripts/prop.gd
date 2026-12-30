@@ -39,7 +39,7 @@ const GLB_IDS := {"console": "console_home"}
 var glb := false
 
 func _build() -> void:
-	var g := AssetHook.instance("item", GLB_IDS.get(kind, kind)) if kind in ["fridge", "toaster", "kettle", "tv", "console", "sofa", "bed"] else null
+	var g := AssetHook.instance("item", GLB_IDS.get(kind, kind)) if kind in ["fridge", "toaster", "kettle", "tv", "console", "sofa", "bed", "chair"] else null
 	if g:
 		glb = true
 		var holder: Node3D = self
@@ -94,6 +94,9 @@ func _build() -> void:
 			state["lever_y"] = (parts["lever"] as Node3D).position.y
 		if kind in ["fridge", "sofa", "bed", "tv", "console"]:
 			Mat.add_box_collider(self, _collider_size(), Vector3(0, _collider_size().y / 2.0, 0))
+		if kind == "chair":
+			radius = 1.1
+			seat_pos = Vector3(0, 0, 0.05)
 		_after_build()
 		if parts.has("lever"):
 			state["lever_y"] = (parts["lever"] as Node3D).position.y
@@ -112,6 +115,10 @@ func _build() -> void:
 		"gun_dealer": _b_gun_dealer()
 		"target": _b_target()
 		"kiosk": _b_kiosk()
+		"chair": _b_chair()
+		"barber_chair": _b_barber_chair()
+		"clothes_rack": radius = 1.3
+		"prayer": _b_prayer()
 	_after_build()
 
 func _collider_size() -> Vector3:
@@ -210,25 +217,79 @@ func _b_fridge() -> void:
 		parts[d[0]] = piv
 	Mat.label3d(parts["door_top"], "یخچال", Vector3(-0.375, 0.42, 0.03), 14, Color(0.3, 0.3, 0.35), 0, 0)
 
+## Local AABB of everything visible under `root` (in root's space, before scaling).
+static func node_aabb(root: Node3D) -> AABB:
+	var out := AABB()
+	var first := true
+	var stack: Array = [[root, Transform3D()]]
+	while not stack.is_empty():
+		var e: Array = stack.pop_back()
+		var nd: Node = e[0]
+		var xf: Transform3D = e[1]
+		for c in nd.get_children():
+			if c is Node3D:
+				var cx: Transform3D = xf * (c as Node3D).transform
+				if c is MeshInstance3D and (c as MeshInstance3D).mesh:
+					var bb: AABB = cx * (c as MeshInstance3D).mesh.get_aabb()
+					out = bb if first else out.merge(bb)
+					first = false
+				stack.append([c, cx])
+	return out
+
+## v0.4: food is packed shelf by shelf with real item sizes (it used to be laid out on a fixed
+## 9 cm grid, so bottles and bread intersected each other and the shelves).
+## Each shelf: [floor y, free height, item ids]. Items are scaled down to fit the shelf height and
+## placed left to right with a 2 cm gap, then in a second row behind; anything that still does not
+## fit is skipped (the count stays in GameState.fridge, only the display is capped).
 func refresh_fridge_stock() -> void:
 	var st: Node3D = _part("stock")
 	if st == null:
 		return
 	for c in st.get_children():
 		c.queue_free()
-	var x := -0.22
-	for id in ["bread", "cheese", "water", "milk", "juice", "apple"]:
-		for i in min(GameState.fridge.get(id, 0), 3):
-			var it := Items.make(id)
-			it.scale = Vector3.ONE * 1.2
-			if glb:
-				it.position = Vector3(x, 0.92 if id in ["bread", "cheese", "apple"] else 0.64, -0.02 + i * 0.05)
-			else:
-				it.position = Vector3(x, 0.47 if id in ["bread", "cheese", "apple"] else 0.1, -0.06 + i * 0.04)
-			st.add_child(it)
-			x += 0.09
-			if x > 0.26:
-				x = -0.22
+	var x_min := -0.29 if glb else -0.31
+	var x_max := 0.29 if glb else 0.31
+	var z_front := 0.27 if glb else 0.27
+	var z_back := -0.27 if glb else -0.29
+	var shelves: Array
+	if glb:
+		shelves = [[0.30, 0.30, ["water", "milk", "juice"]], [0.63, 0.25, ["cheese", "apple"]], [0.91, 0.29, ["bread"]]]
+	else:
+		shelves = [[0.09, 0.34, ["water", "milk", "juice"]], [0.46, 0.32, ["cheese", "apple"]], [0.81, 0.39, ["bread"]]]
+	for sh in shelves:
+		var y0: float = sh[0]
+		var hmax: float = sh[1] - 0.02
+		var x := x_min
+		var z_row := z_front
+		var row_depth := 0.0
+		for id in sh[2]:
+			for i in min(int(GameState.fridge.get(id, 0)), 4):
+				var it := Items.make(id)
+				var bb := node_aabb(it)
+				var sc := 1.0
+				# lay long items (sangak, bread) along x; fit height and the shelf depth
+				if bb.size.y > 0.001:
+					sc = min(1.0, hmax / bb.size.y)
+				if bb.size.z * sc > (z_front - z_back) * 0.9:
+					sc = min(sc, (z_front - z_back) * 0.9 / bb.size.z)
+				if bb.size.x * sc > (x_max - x_min):
+					sc = min(sc, (x_max - x_min) / bb.size.x)
+				var w := bb.size.x * sc
+				var d := bb.size.z * sc
+				if x + w > x_max:
+					x = x_min
+					z_row -= row_depth + 0.02
+					row_depth = 0.0
+				if z_row - d < z_back:
+					it.free()
+					break
+				it.scale = Vector3.ONE * sc
+				# put the AABB's min corner at (x, y0, z_row - d)
+				it.position = Vector3(x - bb.position.x * sc, y0 - bb.position.y * sc, z_row - d - bb.position.z * sc)
+				it.set_meta("packed_aabb", AABB(Vector3(x, y0, z_row - d), Vector3(w, bb.size.y * sc, d)))
+				st.add_child(it)
+				x += w + 0.02
+				row_depth = max(row_depth, d)
 
 func _b_toaster() -> void:
 	var chrome := Mat.col(Color(0.78, 0.8, 0.82), 0.18, 0.95)
@@ -319,6 +380,39 @@ func _b_bed() -> void:
 	Mat.box(self, Vector3(1.0, 0.7, 0.06), Vector3(0, 0.5, -1.0), Mat.tex("wood_floor", Color(0.45, 0.3, 0.2), 1.0))
 	seat_pos = Vector3(0.75, 0, 0)
 
+## v0.5: café/restaurant chair (faces +Z; the table is in front of it).
+func _b_chair() -> void:
+	radius = 1.1
+	var wood := Mat.tex("wood_floor", Color(0.5, 0.32, 0.2), 1.0, 0.6)
+	Mat.box(self, Vector3(0.45, 0.05, 0.45), Vector3(0, 0.46, 0), wood)
+	for sx in [-0.19, 0.19]:
+		for sz in [-0.19, 0.19]:
+			Mat.box(self, Vector3(0.04, 0.46, 0.04), Vector3(sx, 0.23, sz), wood)
+	Mat.box(self, Vector3(0.45, 0.45, 0.04), Vector3(0, 0.7, -0.21), wood)
+	seat_pos = Vector3(0, 0, 0.05)
+
+## v0.5: a prayer spot in the mosque: a single prayer rug with a mohr (clay tablet).
+func _b_prayer() -> void:
+	radius = 1.0
+	Mat.box(self, Vector3(0.75, 0.015, 1.2), Vector3(0, 0.045, 0), Mat.col(Color(0.2, 0.3, 0.55), 0.95))
+	Mat.box(self, Vector3(0.6, 0.016, 1.05), Vector3(0, 0.047, 0), Mat.col(Color(0.55, 0.12, 0.12), 0.95))
+	Mat.cyl(self, 0.04, 0.04, 0.012, Vector3(0, 0.06, 0.45), Mat.col(Color(0.55, 0.45, 0.35), 0.9), 10)
+	seat_pos = Vector3(0, 0, -0.2)
+
+func _b_barber_chair() -> void:
+	radius = 1.3
+	var red := Mat.col(Color(0.55, 0.08, 0.08), 0.4, 0.1)
+	var chrome := Mat.col(Color(0.8, 0.8, 0.82), 0.2, 0.9)
+	Mat.cyl(self, 0.25, 0.3, 0.06, Vector3(0, 0.03, 0), chrome)
+	Mat.cyl(self, 0.06, 0.06, 0.4, Vector3(0, 0.25, 0), chrome)
+	Mat.box(self, Vector3(0.55, 0.12, 0.55), Vector3(0, 0.5, 0), red)
+	Mat.box(self, Vector3(0.55, 0.65, 0.1), Vector3(0, 0.85, -0.25), red)
+	for sx in [-1.0, 1.0]:
+		Mat.box(self, Vector3(0.07, 0.06, 0.45), Vector3(sx * 0.3, 0.7, 0), chrome)
+	Mat.box(self, Vector3(0.4, 0.04, 0.2), Vector3(0, 0.2, 0.35), chrome)
+	Mat.add_box_collider(self, Vector3(0.6, 0.6, 0.6), Vector3(0, 0.3, 0))
+	seat_pos = Vector3(0, 0.08, 0.05)
+
 func _b_atm() -> void:
 	Mat.box(self, Vector3(0.8, 1.7, 0.6), Vector3(0, 0.85, 0), Mat.col(Color(0.08, 0.25, 0.55), 0.4, 0.4), true)
 	Mat.box(self, Vector3(0.5, 0.35, 0.02), Vector3(0, 1.25, 0.31), Mat.col(Color(0.1, 0.4, 0.3), 0.2, 0, Color(0.3, 1.0, 0.6), 1.2))
@@ -400,6 +494,8 @@ func _b_kiosk() -> void:
 
 # ------------------------------------------------------------------ interaction
 ## Context actions offered when the player is near: [[id, label], ...]; first = main button.
+const FRIDGE_IDS := ["bread", "cheese", "water", "milk", "juice", "apple"]
+
 func actions(main) -> Array:
 	match kind:
 		"fridge":
@@ -409,6 +505,12 @@ func actions(main) -> Array:
 			for id in ["bread", "cheese", "water", "milk", "juice", "apple"]:
 				if GameState.fridge.get(id, 0) > 0:
 					a.append(["take_" + id, "برداشتن " + Items.name_fa(id)])
+			var can_store := false
+			for id in FRIDGE_IDS:
+				if GameState.count(id) > 0:
+					can_store = true
+			if can_store:
+				a.append(["store", "گذاشتن خریدها در یخچال"])
 			a.append(["close", "بستن در یخچال"])
 			return a
 		"toaster":
@@ -445,6 +547,18 @@ func actions(main) -> Array:
 			return [["guns", "حرف زدن با فروشنده"]]
 		"kiosk":
 			return [["kiosk", "خرید از دکه"]]
+		"chair":
+			if GameState.held != "" and Items.def(GameState.held).has("dish"):
+				return [["eat_here", "نشستن و خوردن " + Items.name_fa(GameState.held)], ["sit", "فقط نشستن"]]
+			if GameState.held != "" and Items.is_consumable(GameState.held) and str(Items.def(GameState.held).get("kind", "")) != "med":
+				return [["eat_here", "نشستن و خوردن " + Items.name_fa(GameState.held)], ["sit", "فقط نشستن"]]
+			return [["sit", "نشستن"]]
+		"barber_chair":
+			return [["barber", "نشستن روی صندلی آرایشگاه"]]
+		"prayer":
+			return [["pray", "نماز خواندن"]]
+		"clothes_rack":
+			return [["rack", "برداشتن از رگال «" + str(state.get("label", "")) + "» و پرو"]]
 	return []
 
 func do_action(id: String, main) -> void:
@@ -454,6 +568,17 @@ func do_action(id: String, main) -> void:
 				_set_fridge(true)
 			elif id == "close":
 				_set_fridge(false)
+			elif id == "store":
+				var n := 0
+				for fid in FRIDGE_IDS:
+					while GameState.count(fid) > 0:
+						if GameState.held == fid and GameState.count(fid) == 1:
+							main.stow_item(true)
+						GameState.take(fid)
+						GameState.fridge[fid] = int(GameState.fridge.get(fid, 0)) + 1
+						n += 1
+				refresh_fridge_stock()
+				main.hud.show_toast(GameState.fa_num(n) + " قلم در یخچال گذاشتی.")
 			elif id.begins_with("take_"):
 				var it := id.substr(5)
 				if GameState.fridge.get(it, 0) > 0:
@@ -515,6 +640,17 @@ func do_action(id: String, main) -> void:
 			if link:
 				link.set_tv(true)
 			main.open_console_game(self)
+		"chair":
+			if id == "eat_here":
+				main.eat_at_table(self)
+			else:
+				main.sit_on(self)
+		"barber_chair":
+			main.open_barber(self)
+		"clothes_rack":
+			main.try_on_rack(str(state.get("slot", "top")))
+		"prayer":
+			main.pray(self)
 		"sofa", "bed":
 			if id == "sit":
 				main.sit_on(self)

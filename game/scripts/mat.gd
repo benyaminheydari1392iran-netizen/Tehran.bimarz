@@ -23,6 +23,14 @@ static func tex(name: String, tint := Color.WHITE, tile := 2.0, rough := 0.85, n
 		m.normal_texture = nt
 		m.normal_scale = normal_strength
 	m.roughness = rough
+	# v0.10: roughness + AO maps (asset_tools/textures/make_pbr_maps.py), procedural grime; the
+	# graphics menu switches each on/off (Graphics.dress_material)
+	m.set_meta("tex", name)
+	m.set_meta("nt", nt)
+	m.set_meta("rt", load("res://assets/tex/%s_rough.jpg" % name) if ResourceLoader.exists("res://assets/tex/%s_rough.jpg" % name) else null)
+	m.set_meta("at", load("res://assets/tex/%s_ao.jpg" % name) if ResourceLoader.exists("res://assets/tex/%s_ao.jpg" % name) else null)
+	m.set_meta("grime", not name.begins_with("marble"))
+	Graphics.dress_material(m)
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.uv1_scale = Vector3.ONE / tile
@@ -92,7 +100,7 @@ static func cyl(parent: Node, r_top: float, r_bot: float, h: float, pos: Vector3
 	cm.top_radius = r_top
 	cm.bottom_radius = r_bot
 	cm.height = h
-	cm.radial_segments = segs
+	cm.radial_segments = Graphics.seg(segs)
 	cm.rings = 1
 	mi.mesh = cm
 	mi.material_override = mat
@@ -105,8 +113,8 @@ static func sphere(parent: Node, r: float, pos: Vector3, mat: Material, scale :=
 	var sm := SphereMesh.new()
 	sm.radius = r
 	sm.height = r * 2.0
-	sm.radial_segments = segs
-	sm.rings = int(segs / 2.0)
+	sm.radial_segments = Graphics.seg(segs)
+	sm.rings = int(Graphics.seg(segs) / 2.0)
 	mi.mesh = sm
 	mi.material_override = mat
 	mi.position = pos
@@ -186,3 +194,60 @@ static func multimesh(parent: Node, mesh: Mesh, transforms: Array, colors: Array
 	mmi.material_override = m
 	parent.add_child(mmi)
 	return mmi
+
+## v0.11.2: spatially chunked MultiMesh. One global MultiMesh spanning the whole city can never be
+## frustum-culled and its visibility range is measured to the city centre, so every window, bay and
+## tree was drawn every frame (1.5M+ triangles: weak phones froze on the loading screen). Instances are
+## bucketed into cell x cell metre tiles; each tile culls and fades out on its own.
+static func multimesh_chunked(parent: Node, mesh: Mesh, transforms: Array, colors: Array, mat: Material,
+		cell := 48.0, vis_end := 0.0, shadows := true, override := true) -> Node3D:
+	var group := Node3D.new()
+	parent.add_child(group)
+	if transforms.is_empty():
+		return group
+	var buckets := {}
+	for i in transforms.size():
+		var o: Vector3 = (transforms[i] as Transform3D).origin
+		var k := Vector2i(floori(o.x / cell), floori(o.z / cell))
+		if not buckets.has(k):
+			buckets[k] = []
+		buckets[k].append(i)
+	var use_c := colors.size() > 0
+	var m: Material = null
+	if override and mat != null:
+		m = mat if mat is ShaderMaterial else mat.duplicate()
+		if use_c and m is StandardMaterial3D:
+			(m as StandardMaterial3D).vertex_color_use_as_albedo = true
+	for k in buckets:
+		var idx: Array = buckets[k]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = use_c
+		mm.mesh = mesh
+		mm.instance_count = idx.size()
+		# local to the tile centre, so the visibility range is measured to this tile
+		var c := Vector3((k.x + 0.5) * cell, 0.0, (k.y + 0.5) * cell)
+		for j in idx.size():
+			var t: Transform3D = transforms[idx[j]]
+			t.origin -= c
+			mm.set_instance_transform(j, t)
+			if use_c:
+				mm.set_instance_color(j, colors[idx[j]])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.position = c
+		if m != null:
+			mmi.material_override = m
+		if vis_end > 0.0:
+			mmi.visibility_range_end = vis_end
+			mmi.visibility_range_end_margin = 10.0
+		if not shadows:
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		group.add_child(mmi)
+	return group
+
+static func multibox_chunked(parent: Node, size: Vector3, transforms: Array, colors: Array, mat: Material,
+		cell := 48.0, vis_end := 0.0, shadows := true) -> Node3D:
+	var bm := BoxMesh.new()
+	bm.size = size
+	return multimesh_chunked(parent, bm, transforms, colors, mat, cell, vis_end, shadows)
