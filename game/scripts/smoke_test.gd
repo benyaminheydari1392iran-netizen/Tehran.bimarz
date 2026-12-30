@@ -27,7 +27,7 @@ func run(main_node, args: Array) -> void:
 			v3g = str(a)
 	var v4g := ""
 	for a in args:
-		if str(a).begins_with("v4") or str(a).begins_with("v5") or str(a).begins_with("v6") or str(a).begins_with("v7") or str(a).begins_with("v8") or str(a).begins_with("v9") or str(a).begins_with("v10") or str(a).begins_with("v11") or str(a).begins_with("v16"):
+		if str(a).begins_with("v4") or str(a).begins_with("v5") or str(a).begins_with("v6") or str(a).begins_with("v7") or str(a).begins_with("v8") or str(a).begins_with("v9") or str(a).begins_with("v10") or str(a).begins_with("v11") or str(a).begins_with("v16") or str(a).begins_with("v17"):
 			v4g = str(a)
 	if "netclient" in args:
 		await net_client(args)
@@ -1354,6 +1354,35 @@ func shots_v4(g: String) -> void:
 				await _snap("14%d_dusk" % j)
 				j += 1
 		return
+	if g == "v17":
+		# hiring notice on a shopfront, the job app, and a work station inside the shop
+		GameState.minutes = 11.0 * 60.0
+		m._env_t = 0.0
+		var he: Dictionary = m.jobs.hiring[0]
+		var b: Node3D = he.node
+		var nrm: Vector3 = b.global_transform.basis.z
+		var pos: Vector3 = b.global_position + nrm * 4.0
+		pos.y = 0.2
+		await _view(pos, atan2(-nrm.x, -nrm.z), 0.12, true)
+		await wait(0.6)
+		await _snap("140_hiring")
+		m.hud.toggle_phone()
+		await wait(0.3)
+		m.hud._app_jobs()
+		await wait(0.5)
+		await _snap("141_jobs_app")
+		m.jobs.apply(he)
+		m.hud._app_jobs()
+		await wait(0.5)
+		await _snap("142_jobs_app_hired")
+		m.hud.toggle_phone()
+		var cc: Dictionary = m.jobs.career()
+		GameState.employment.done_day = -1
+		GameState.minutes = float(cc.start) * 60.0 - 5.0
+		m.player.teleport(m.jobs.workplace_pos(), atan2(-nrm.x, -nrm.z))
+		await wait(1.0)
+		await _snap("143_at_work")
+		return
 	if g.begins_with("v16"):
 		# close looks at apartment fronts and shopfronts (day + night)
 		var shops := []
@@ -1945,6 +1974,50 @@ func smoke_v8() -> void:
 	var mb2: int = GameState.money
 	m.jobs.work_shift("bakery")
 	ok("v8 bakery shift pays and takes 2 hours", GameState.money == mb2 + 70000 and GameState.count("bread") > 0, str(GameState.minutes - mins))
+	# v0.17 careers: hiring notices, apply, a full on-time shift, pay + work points, lateness firing
+	ok("v17 shops put up hiring notices", m.jobs.hiring.size() >= 4, str(m.jobs.hiring.size()))
+	var he: Dictionary = {}
+	for e in m.jobs.hiring:
+		if Jobs.requirement_problem_static(Jobs.CAREERS[Jobs.career_for(str(e.id))]) == "":
+			he = e
+			break
+	ok("v17 an open job without requirements", not he.is_empty())
+	if not he.is_empty():
+		GameState.employment = {}
+		m.jobs.apply(he)
+		ok("v17 hired at the shop", m.jobs.employed() and str(GameState.employment.key) == Jobs.key_of(he))
+		var cc: Dictionary = m.jobs.career()
+		GameState.employment.done_day = -1
+		GameState.minutes = float(cc.start) * 60.0 - 10.0
+		GameState.energy = 100.0
+		m.player.teleport(m.jobs.workplace_pos(), 0.0)
+		await wait(0.4)
+		ok("v17 arriving on time starts the shift", str(m.jobs.job.get("kind", "")) == "work" and not bool(m.jobs.job.late))
+		var mb3: int = GameState.money
+		var guard := 0
+		while str(m.jobs.job.get("kind", "")) == "work" and guard < 8:
+			m.player.teleport(m.jobs.job.tasks[int(m.jobs.job.i)][0], 0.0)
+			await wait(Jobs.TASK_SECS + 0.6)
+			guard += 1
+		ok("v17 shift tasks done and paid", m.jobs.job.is_empty() and GameState.money >= mb3 + int(cc.pay), str(GameState.money - mb3))
+		ok("v17 on-time shift earns work points", int(GameState.employment.get("xp", 0)) == 10)
+		GameState.employment.xp = 39
+		GameState.employment.done_day = -1
+		GameState.minutes = float(cc.start) * 60.0
+		m.player.teleport(m.jobs.workplace_pos(), 0.0)
+		await wait(0.4)
+		guard = 0
+		while str(m.jobs.job.get("kind", "")) == "work" and guard < 8:
+			m.player.teleport(m.jobs.job.tasks[int(m.jobs.job.i)][0], 0.0)
+			await wait(Jobs.TASK_SECS + 0.6)
+			guard += 1
+		ok("v17 promotion at 40 points raises the wage", int(GameState.employment.get("rank", 0)) == 1 and m.jobs.wage() > int(cc.pay))
+		m.player.teleport(Vector3(0, 0.5, 30), 0.0)
+		for k in 3:
+			GameState.employment.done_day = -1
+			GameState.minutes = float(cc.start) * 60.0 + 100.0
+			await wait(0.2)
+		ok("v17 three absences = fired", not m.jobs.employed())
 	# metro
 	ok("v8 three metro entrances", m.city.metro_points.size() == 3)
 	m._metro_ride({"id": "1"}, 0)

@@ -654,7 +654,7 @@ func _phone_home() -> void:
 	var apps := [
 		["پیام‌ها", _app_messages, Color("#2E9D5B"), "chat", GameState.unread_count()],
 		["اسنپ", _app_snap, Color("#13B26B"), "car", 0],
-		["کار", _app_jobs, Color("#B7791F"), "job", 0],
+		["کاریابی", _app_jobs, Color("#B7791F"), "job", 0],
 		["بانک", _app_bank, Color("#2F5FB3"), "cash", 0],
 		["نقشه", _app_map, Color("#D07B22"), "map", 0],
 		["دوربین", _app_camera, Color("#3A3A44"), "camera", 0],
@@ -738,32 +738,80 @@ func _app_snap() -> void:
 	phone_content.add_child(UiKit.lbl("سفرها: " + GameState.fa_num(GameState.snap_rides) + "   درآمد: " + GameState.fa_money(GameState.snap_earned), 20))
 	phone_content.add_child(UiKit.lbl("راهنما: سوار یک ماشین شو، آنلاین شو، برو سراغ مسافر (ستون سبز)، کنارش توقف کن تا سوار شود، بعد ببرش به مقصد (ستون زرد).", 18, UiKit.CREAM_DIM))
 
-## v0.8 jobs board: courier, shifts, and a pointer to Snapp (taxi).
+## v0.17 jobs app «کاریابی»: your steady job (rank, wage, shift, warnings), the city's hiring notices
+## (you apply in person at the shop), and freelance work (courier, day shifts, Snapp).
+func _job_card(title: String, body: String, accent := Color(1, 1, 1, 0.12)) -> VBoxContainer:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UiKit.sb(Color(1, 1, 1, 0.06), 18, 14, accent, 1))
+	phone_content.add_child(card)
+	var v := UiKit.vcol(6)
+	card.add_child(v)
+	v.add_child(UiKit.lbl(title, 24, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
+	if body != "":
+		v.add_child(UiKit.lbl(body, 17, UiKit.CREAM_DIM))
+	return v
+
+func _go_workplace() -> void:
+	var wp = main.jobs.workplace_pos()
+	if wp != null:
+		main.set_target(wp, Color(0.3, 0.7, 1.0))
+	toggle_phone()
+
 func _app_jobs() -> void:
-	_clear_phone("کار و درآمد")
+	_clear_phone("کاریابی")
 	if main == null:
 		return
-	if main.jobs.active():
-		phone_content.add_child(UiKit.lbl("کار فعلی: " + main.jobs.status_text(), 22, UiKit.GOLD))
-		phone_content.add_child(UiKit.btn("لغو کار فعلی", func(): main.jobs.cancel(); _app_jobs(), 20, "red"))
+	var J: Jobs = main.jobs
+	if J.active():
+		phone_content.add_child(UiKit.lbl("الان: " + J.status_text(), 22, UiKit.GOLD))
+		phone_content.add_child(UiKit.btn("لغو کار فعلی", func(): J.cancel(); _app_jobs(), 20, "red"))
+	# my job
+	phone_content.add_child(UiKit.lbl("شغل من", 22, UiKit.GOLD))
+	if J.employed():
+		var emp: Dictionary = GameState.employment
+		var c := J.career()
+		var r := int(emp.get("rank", 0))
+		var nxt := ("امتیاز کار " + GameState.fa_num(int(emp.xp)) + " از " + GameState.fa_num(Jobs.RANK_XP[r + 1]) + " تا «" + str(c.ranks[r + 1]) + "»") if r < 3 else "بالاترین رتبه"
+		var body := str(emp.title) + "\n" + J.shift_text(c) + " — روزی " + GameState.fa_money(J.wage()) + "\n" + nxt
+		body += "\nشیفت‌ها: " + GameState.fa_num(int(emp.shifts)) + "   درآمد: " + GameState.fa_money(int(emp.earned))
+		body += "\nاخطار دیرکرد: " + GameState.fa_num(int(emp.late)) + " از " + GameState.fa_num(Jobs.MAX_LATE)
+		if int(emp.done_day) == GameState.day:
+			body += "\nاولین شیفتت از فردا است." if int(emp.shifts) == 0 else "\nشیفت امروز تمام است."
+		var v := _job_card(str(c.title) + " · " + J.rank_name(), body, UiKit.GOLD)
+		var h := UiKit.hrow(10)
+		v.add_child(h)
+		h.add_child(UiKit.btn("مسیر محل کار", _go_workplace, 20, "gold"))
+		h.add_child(UiKit.btn("استعفا", func(): confirm("از «" + str(emp.title) + "» استعفا می‌دهی؟", "استعفا", func(): J.quit_job(); _app_jobs()), 20, "outline"))
+	else:
+		phone_content.add_child(UiKit.lbl("هنوز کار ثابت نداری. مغازه‌هایی که کاغذ «به یک نفر نیرو نیازمندیم» پشت شیشه دارند استخدام می‌کنند؛ برو داخل و با فروشنده حرف بزن.", 17, UiKit.CREAM_DIM))
+	# hiring notices
+	phone_content.add_child(UiKit.lbl("آگهی‌های استخدام", 22, UiKit.GOLD))
+	var pp: Vector3 = main.player.global_position
+	var list: Array = J.hiring.duplicate()
+	list.sort_custom(func(a, b): return (a.node as Node3D).global_position.distance_to(pp) < (b.node as Node3D).global_position.distance_to(pp))
+	if list.is_empty():
+		phone_content.add_child(UiKit.lbl("فعلاً آگهی تازه‌ای نیست.", 17, UiKit.CREAM_DIM))
+	for e in list.slice(0, 8):
+		var c2: Dictionary = Jobs.CAREERS[Jobs.career_for(str(e.id))]
+		var dist := int((e.node as Node3D).global_position.distance_to(pp))
+		var req := J.requirement_problem(c2)
+		var v2 := _job_card(str(c2.title), str(e.title) + " · " + GameState.fa_num(dist) + " متر\n" + J.shift_text(c2) + " — روزی " + GameState.fa_money(int(c2.pay)) + ("\n⚠ " + req if req != "" else ""))
+		var en: Node3D = e.node
+		v2.add_child(UiKit.btn("مسیریابی تا مغازه", func(): main.set_target(en.global_transform * Vector3(0, 0.2, 2.0), Color(0.3, 0.7, 1.0)); toggle_phone(), 20, "gold"))
+	# freelance
+	phone_content.add_child(UiKit.lbl("کار آزاد و روزمزد", 22, UiKit.GOLD))
 	phone_content.add_child(UiKit.lbl("کارهای انجام‌شده: " + GameState.fa_num(GameState.jobs_done), 18, UiKit.CREAM_DIM))
 	var rows := [
 		["پیک غذا", "سفارش را از یک رستوران بگیر و سر وقت به مشتری برسان (پیاده، موتور یا ماشین). زود برسی انعام هم می‌گیری.", func(): main.jobs.start_courier(); toggle_phone()],
-		["شاگرد نانوایی", "۲ ساعت کار، ۷۰ هزار تومان + یک نان سنگک.", func(): main.jobs.start_shift("bakery"); toggle_phone()],
-		["فروشندهٔ سوپرمارکت", "۳ ساعت کار، ۹۵ هزار تومان.", func(): main.jobs.start_shift("super"); toggle_phone()],
+		["روزمزد نانوایی", "۲ ساعت کار، ۷۰ هزار تومان + یک نان سنگک.", func(): main.jobs.start_shift("bakery"); toggle_phone()],
+		["روزمزد سوپرمارکت", "۳ ساعت کار، ۹۵ هزار تومان.", func(): main.jobs.start_shift("super"); toggle_phone()],
 		["رانندهٔ اسنپ", "با ماشین مسافر جابه‌جا کن (گواهینامه لازم است).", _app_snap],
 	]
-	for r in rows:
-		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", UiKit.sb(Color(1, 1, 1, 0.06), 18, 14, Color(1, 1, 1, 0.12), 1))
-		phone_content.add_child(card)
-		var v := UiKit.vcol(6)
-		card.add_child(v)
-		v.add_child(UiKit.lbl(r[0], 24, UiKit.CREAM, HORIZONTAL_ALIGNMENT_RIGHT, true))
-		v.add_child(UiKit.lbl(r[1], 17, UiKit.CREAM_DIM))
-		var b := UiKit.btn("شروع", r[2], 20, "gold")
+	for r2 in rows:
+		var v3 := _job_card(r2[0], r2[1])
+		var b := UiKit.btn("شروع", r2[2], 20, "gold")
 		b.custom_minimum_size = Vector2(0, 50)
-		v.add_child(b)
+		v3.add_child(b)
 
 func _app_bank() -> void:
 	_clear_phone("بانک ملی · کیف پول")

@@ -26,6 +26,9 @@ const CAT := {
 	"varzeshi": "goods", "toy": "goods", "electric": "goods",
 	"mahi": "food",
 	"jaygah": "grocery",   # gas station shop (city.gd _gas_station)
+	# v0.17 more trades
+	"sabzi": "grocery", "morgh": "grocery", "kalepaz": "food", "cafe": "cafe", "lavash": "bakery",
+	"cafenet": "tech", "saat": "jewel", "abzar": "goods", "rang": "goods", "kif": "clothes", "khanegi": "goods",
 }
 
 ## Bazaar shop ids (haggling allowed; see main.gd _interact_small).
@@ -70,8 +73,11 @@ static func enterable(sid: String) -> bool:
 	return CAT.has(sid)
 
 ## Items per shop id (falls back to the category list).
+const ALIAS := {"sabzi": "mive", "morgh": "mahi", "kalepaz": "dizi", "cafe": "chaikhane", "lavash": "sangak",
+	"cafenet": "computer", "saat": "eynak", "abzar": "electric", "rang": "electric", "khanegi": "electric"}
+
 static func items(sid: String) -> Array:
-	var base := _items(sid)
+	var base := _items(str(ALIAS.get(sid, sid)))
 	if ModLoader.extra_shop.has(sid):              # v0.6: goods added by mods
 		base = base.duplicate()
 		base.append_array(ModLoader.extra_shop[sid])

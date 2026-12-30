@@ -160,6 +160,7 @@ func _ready() -> void:
 	add_child(npcs)
 	jobs = Jobs.new()
 	jobs.main = self
+	jobs.setup_hiring()
 	add_child(jobs)
 	if Graphics.safe_mode:
 		npcs.spawn(city, 7, 6)
@@ -1142,6 +1143,12 @@ func _small_title(sid: String) -> String:
 	return "کبابی حاج‌علی" if sid == "kababi_main" else ""
 
 func _interact_small(sid: String) -> void:
+	# v0.17: a shop with a hiring notice (or your own workplace) talks about the job first
+	if jobs and jobs.shop_dialog(sid, _interact_small_open.bind(sid)):
+		return
+	_interact_small_open(sid)
+
+func _interact_small_open(sid: String) -> void:
 	var c := ShopCatalog.cat(sid)
 	var title := _small_title(sid)
 	match c:

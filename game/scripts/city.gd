@@ -270,6 +270,23 @@ const CHENAR_SHOPS := [
 	["ghassabi", "قصابی حلال", Color("#991b1b"), Color("#fee2e2")],
 	["labaniat", "لبنیات محلی", Color("#a16207"), Color("#fefce8")],
 	["tamirgah", "تعمیرگاه و لوازم یدکی", Color("#3f3f46"), Color("#fde047")],
+	# v0.17 more trades
+	["sabzi", "سبزی‌فروشی سبزینه", Color("#166534"), Color("#dcfce7")],
+	["morgh", "مرغ و ماهی تازه", Color("#c2410c"), Color("#ffedd5")],
+	["kalepaz", "کله‌پزی سحرخیزان", Color("#57534e"), Color("#fde68a")],
+	["cafe", "کافه نارنج", Color("#1c1917"), Color("#fdba74")],
+	["lavash", "نانوایی لواش", Color("#9a6b3f"), Color("#fff1d6")],
+	["cafenet", "کافی‌نت آسمان", Color("#1e40af"), Color("#bfdbfe")],
+	["akasi", "آتلیه عکاسی لبخند", Color("#334155"), Color("#fef9c3")],
+	["khoshk", "خشکشویی سپید", Color("#0e7490"), Color("#ecfeff")],
+	["saat", "ساعت‌فروشی زمان", Color("#44403c"), Color("#fcd34d")],
+	["abzar", "ابزارفروشی آهن", Color("#b45309"), Color("#1c1917")],
+	["rang", "رنگ و ابزار نقاشی", Color("#7e22ce"), Color("#fae8ff")],
+	["amlak", "مشاور املاک خانه‌یاب", Color("#14532d"), Color("#fef08a")],
+	["azhans", "آژانس تاکسی تلفنی", Color("#facc15"), Color("#1f2937")],
+	["kif", "کیف و چمدان سفر", Color("#78350f"), Color("#fed7aa")],
+	["khanegi", "لوازم خانگی پارس", Color("#1e3a8a"), Color("#e0e7ff")],
+	["bime", "بیمه ایران — نمایندگی", Color("#0c4a6e"), Color("#e0f2fe")],
 ]
 ## v0.8 metro entrances: name, x, side (+1 south / -1 north). Fast travel between them.
 const METRO := [["ترمینال غرب", -45.0, 1], ["بازار تهران", 40.0, -1], ["بوستان لاله", 20.0, 1]]
@@ -492,6 +509,18 @@ const SHOPFRONT := {
 	"daru": ["alu", "lightbox", "none", "cross"], "barber": ["steel", "lightbox", "none", "pole"],
 	"salon": ["marble", "letters", "round", "none"], "chaikhane": ["tile", "tile_panel", "solid", "chairs"],
 	"dizi": ["tile", "tile_panel", "solid", "chairs"], "halim": ["tile", "board", "solid", "none"],
+	"sabzi": ["steel", "board", "stripe", "fruit"], "morgh": ["tile", "lightbox", "none", "none"],
+	"kalepaz": ["tile", "tile_panel", "solid", "chairs"], "cafe": ["brick", "letters", "round", "chairs"],
+	"lavash": ["tile", "tile_panel", "none", "bread"], "cafenet": ["alu", "lightbox", "none", "none"],
+	"akasi": ["marble", "letters", "none", "none"], "khoshk": ["alu", "lightbox", "stripe", "none"],
+	"saat": ["marble", "letters", "none", "none"], "abzar": ["steel", "board", "solid", "crates"],
+	"rang": ["steel", "lightbox", "solid", "crates"], "amlak": ["alu", "lightbox", "none", "none"],
+	"azhans": ["steel", "lightbox", "none", "none"], "kif": ["wood", "letters", "solid", "none"],
+	"khanegi": ["alu", "lightbox", "none", "none"], "bime": ["alu", "lightbox", "none", "none"],
+	"shirini": ["marble", "letters", "round", "cakes"], "labaniat": ["tile", "board", "stripe", "crates"],
+	"ghassabi": ["tile", "lightbox", "none", "none"], "mahi": ["tile", "lightbox", "stripe", "none"],
+	"electric": ["steel", "lightbox", "none", "crates"], "computer": ["alu", "lightbox", "none", "none"],
+	"khiati": ["wood", "letters", "solid", "none"], "tamirgah": ["steel", "board", "none", "crates"],
 }
 
 func _shopfront(n: Node3D, shop: Array, w: float, walk_in: bool) -> void:
@@ -632,9 +661,15 @@ func _shop_sidewalk(n: Node3D, kind: String, sw: float, sc: Color) -> void:
 				Mat.box(n, Vector3(0.56, 0.12, 0.38), Vector3(x, 0.78, z - 0.02), Mat.col(fc[i], 0.6))
 				Mat.box(n, Vector3(0.08, 0.6, 0.08), Vector3(x, 0.3, z), Mat.col(Color(0.3, 0.3, 0.3), 0.5, 0.6))
 		"bread":
-			Mat.box(n, Vector3(1.2, 1.1, 0.4), Vector3(-sw / 2.0 + 0.9, 0.55, z - 0.3), Mat.col(Color(0.55, 0.56, 0.58), 0.4, 0.8))
+			# open wire rack with flatbreads cooling on it
+			var steel := Mat.col(Color(0.6, 0.61, 0.63), 0.35, 0.85)
+			var rx := -sw / 2.0 + 0.9
+			for cx in [-0.55, 0.55]:
+				for cz in [-0.17, 0.17]:
+					Mat.box(n, Vector3(0.03, 1.1, 0.03), Vector3(rx + cx, 0.55, z - 0.3 + cz), steel)
 			for k in 3:
-				Mat.box(n, Vector3(1.1, 0.03, 0.36), Vector3(-sw / 2.0 + 0.9, 0.35 + k * 0.32, z - 0.3), Mat.col(Color(0.78, 0.55, 0.3), 0.9))
+				Mat.box(n, Vector3(1.12, 0.015, 0.36), Vector3(rx, 0.35 + k * 0.32, z - 0.3), steel)
+				Mat.box(n, Vector3(0.95, 0.025, 0.3), Vector3(rx, 0.37 + k * 0.32, z - 0.3), Mat.col(Color(0.82, 0.58, 0.32), 0.9))
 		"chairs":
 			for i in 2:
 				var x2 := sw / 2.0 - 0.9 - i * 1.4
@@ -924,7 +959,7 @@ func _small_shop(n: Node3D, shop: Array, w: float, d: float, gh: float, ext: Mat
 	(shopkeepers.back() as Humanoid).set_lod(28.0)
 	_small_interior(n, sid, cat, shop, w, depth, cpos, clen)
 	_back_wall_display(n, cat, accent, w, depth)
-	small_shops.append({"id": sid, "cat": cat, "title": shop[1], "node": n})
+	small_shops.append({"id": sid, "cat": cat, "title": shop[1], "node": n, "w": w, "depth": depth, "cpos": cpos})
 
 func _small_interior(n: Node3D, sid: String, cat: String, shop: Array, w: float, depth: float, cpos: Vector3, clen: float) -> void:
 	var accent: Color = shop[2]
