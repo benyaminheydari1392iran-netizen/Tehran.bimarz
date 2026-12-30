@@ -400,22 +400,9 @@ func _generic(pos: Vector3, yaw: float, w: float, d: float, floors: int) -> void
 	# ground floor shop front
 	var gl := n.global_transform
 	if shop.size() > 0:
-		var sc: Color = shop[2]
-		var sw: float = min(w - 1.0, 7.0)
-		Mat.box(n, Vector3(sw, 0.85, 0.2), Vector3(0, 3.15, 0.1), Mat.col(sc, 0.5, 0.0, sc, 0.25))
-		Mat.box(n, Vector3(sw + 0.1, 0.08, 0.24), Vector3(0, 3.6, 0.1), Mat.col(Color("#FDE9B5"), 0.5))
-		Mat.label3d(n, shop[1], Vector3(0, 3.15, 0.215), 46, shop[3])
-		# awning in the sign colour
-		Mat.box(n, Vector3(sw - 0.2, 0.06, 0.9), Vector3(0, 2.72, 0.5), Mat.col(sc.darkened(0.15), 0.7))
-		if walk_in:
-			pass      # real door + glazing built by _small_shop
-		elif rng.randf() < 0.35:
-			# rolled-down metal shutter
-			Mat.box(n, Vector3(sw - 0.4, 2.5, 0.06), Vector3(0, 1.4, 0.03), Mat.tex("concrete_floor_02", Color(0.55, 0.57, 0.6), 1.0, 0.5))
-		else:
-			Mat.box(n, Vector3(sw - 0.4, 2.5, 0.06), Vector3(0, 1.4, 0.03), Mat.glass(Color(0.25, 0.32, 0.35, 0.85)))
-			var inside := Mat.box(n, Vector3(sw - 0.6, 2.3, 0.02), Vector3(0, 1.4, -0.05), Mat.col(Color(0.9, 0.85, 0.6), 0.9, 0, Color(1, 0.85, 0.55), 0.6))
-			inside.visible = true
+		n.set_meta("shop", str(shop[0]))
+		n.set_meta("walk_in", walk_in)
+		_shopfront(n, shop, w, walk_in)
 	_facade_life(n, w, h, floors, shop.size() > 0 and walk_in)
 	if style != "" and not plan.is_empty():
 		_kit_facade(n, plan, style, h, d, tint)
@@ -487,24 +474,237 @@ func _generic(pos: Vector3, yaw: float, w: float, d: float, floors: int) -> void
 	for i in rng.randi_range(1, 3):
 		tank_t.append(gl * Transform3D(Basis(), Vector3(rng.randf_range(-w / 3, w / 3), h + 0.7, -rng.randf_range(2, d - 2))))
 
+## v0.16.2: every shop trade gets its own storefront: frame material, sign type, awning, a blade
+## sign, window dressing and things set out on the pavement (fruit crates, bread racks, chairs...).
+const SHOPFRONT := {
+	"sangak": ["tile", "tile_panel", "none", "bread"], "barbari": ["tile", "tile_panel", "none", "bread"],
+	"ghannadi": ["wood", "letters", "round", "cakes"], "bastani": ["tile", "tile_panel", "stripe", "chairs"],
+	"abmive": ["alu", "lightbox", "stripe", "fruit"], "kababi": ["tile", "board", "solid", "chairs"],
+	"jegaraki": ["steel", "neon", "solid", "grill"], "falafel": ["steel", "lightbox", "stripe", "none"],
+	"pizza": ["brick", "neon", "round", "none"], "sandwich": ["steel", "neon", "stripe", "none"],
+	"super": ["alu", "lightbox", "none", "crates"], "mive": ["steel", "board", "stripe", "fruit"],
+	"ajil": ["wood", "board", "solid", "sacks"], "attari": ["wood", "tile_panel", "solid", "sacks"],
+	"ketab": ["wood", "letters", "solid", "books"], "tahrir": ["wood", "lightbox", "stripe", "none"],
+	"gol": ["wood", "letters", "round", "flowers"], "mobile": ["alu", "lightbox", "none", "none"],
+	"varzeshi": ["alu", "lightbox", "solid", "none"], "pooshak": ["marble", "letters", "none", "none"],
+	"kafsh": ["marble", "letters", "solid", "none"], "eynak": ["alu", "letters", "none", "none"],
+	"tala": ["marble", "letters", "none", "none"], "toy": ["alu", "lightbox", "stripe", "none"],
+	"daru": ["alu", "lightbox", "none", "cross"], "barber": ["steel", "lightbox", "none", "pole"],
+	"salon": ["marble", "letters", "round", "none"], "chaikhane": ["tile", "tile_panel", "solid", "chairs"],
+	"dizi": ["tile", "tile_panel", "solid", "chairs"], "halim": ["tile", "board", "solid", "none"],
+}
+
+func _shopfront(n: Node3D, shop: Array, w: float, walk_in: bool) -> void:
+	var sid: String = shop[0]
+	var sc: Color = shop[2]
+	var tc: Color = shop[3]
+	var st: Array = SHOPFRONT.get(sid, ["steel", "lightbox", "solid", "none"])
+	var sw: float = min(w - 1.0, 7.0)
+	if not walk_in and w >= 9.0:
+		sw = min(w - 3.2, 7.0)            # leave room for the residents' door
+	var frame: Material
+	match st[0]:
+		"tile": frame = Mat.tex("blue_floor_tiles_01", Color(0.55, 0.85, 0.95), 1.2, 0.3)
+		"wood": frame = Mat.tex("wood_floor", Color(0.55, 0.36, 0.22), 1.0, 0.55)
+		"marble": frame = Mat.tex("marble_01", Color(0.95, 0.93, 0.9), 1.0, 0.2)
+		"alu": frame = Mat.col(Color(0.78, 0.8, 0.82), 0.25, 0.85)
+		"brick": frame = Mat.tex("brick_4", Color(1.1, 0.8, 0.6), 1.0, 0.85)
+		_: frame = Mat.col(Color(0.2, 0.21, 0.23), 0.4, 0.7)
+	# frame: two piers and a fascia around the opening
+	for sx in [-1.0, 1.0]:
+		Mat.box(n, Vector3(0.28, 3.75, 0.16), Vector3(sx * (sw / 2.0 + 0.14), 1.875, 0.08), frame)
+	# sign
+	var sy := 3.15
+	match st[1]:
+		"lightbox":
+			Mat.box(n, Vector3(sw, 0.8, 0.28), Vector3(0, sy, 0.14), Mat.col(sc, 0.4, 0.0, sc.lightened(0.2), 0.9))
+			Mat.box(n, Vector3(sw + 0.08, 0.06, 0.3), Vector3(0, sy + 0.42, 0.14), Mat.col(Color(0.85, 0.86, 0.88), 0.3, 0.8))
+			Mat.box(n, Vector3(sw + 0.08, 0.06, 0.3), Vector3(0, sy - 0.42, 0.14), Mat.col(Color(0.85, 0.86, 0.88), 0.3, 0.8))
+			Mat.label3d(n, shop[1], Vector3(0, sy, 0.285), 46, tc, 0, 6)
+		"letters":
+			Mat.box(n, Vector3(sw, 0.8, 0.12), Vector3(0, sy, 0.06), frame)
+			var lb := Mat.label3d(n, shop[1], Vector3(0, sy, 0.2), 54, tc.lerp(Color(0.95, 0.8, 0.4), 0.5), 0, 10)
+			lb.outline_modulate = sc.darkened(0.5)
+		"neon":
+			Mat.box(n, Vector3(sw, 0.8, 0.1), Vector3(0, sy, 0.05), Mat.col(Color(0.08, 0.08, 0.1), 0.5))
+			var nl := Mat.label3d(n, shop[1], Vector3(0, sy, 0.12), 50, tc, 0, 14)
+			nl.outline_modulate = Color(sc.r, sc.g, sc.b, 0.9)
+			Mat.box(n, Vector3(sw - 0.3, 0.025, 0.03), Vector3(0, sy - 0.33, 0.12), Mat.col(sc, 0.3, 0.0, sc, 2.5))
+		"tile_panel":
+			Mat.box(n, Vector3(sw, 0.85, 0.14), Vector3(0, sy, 0.07), Mat.tex("blue_floor_tiles_01", Color(0.35, 0.6, 0.85), 0.8, 0.3))
+			Mat.box(n, Vector3(sw - 0.3, 0.6, 0.02), Vector3(0, sy, 0.15), Mat.col(Color(0.06, 0.2, 0.45), 0.3))
+			Mat.label3d(n, shop[1], Vector3(0, sy, 0.17), 46, Color(1, 0.97, 0.88), 0, 4)
+		_:
+			Mat.box(n, Vector3(sw, 0.8, 0.14), Vector3(0, sy, 0.07), Mat.tex("wood_floor", sc.lightened(0.3), 1.0, 0.6))
+			Mat.box(n, Vector3(sw - 0.25, 0.6, 0.02), Vector3(0, sy, 0.15), Mat.col(sc, 0.6))
+			Mat.label3d(n, shop[1], Vector3(0, sy, 0.17), 46, tc, 0, 4)
+	# awning
+	match st[2]:
+		"stripe":
+			var nst := int(max(4, round(sw / 0.5)))
+			var stw := (sw - 0.2) / nst
+			for i in nst:
+				var aw := Mat.box(n, Vector3(stw, 0.04, 1.0), Vector3(-sw / 2.0 + 0.1 + stw * (i + 0.5), 2.55, 0.5), Mat.col(sc if i % 2 == 0 else Color(0.96, 0.95, 0.9), 0.8))
+				aw.rotation.x = 0.35
+		"round":
+			for k in 5:
+				var a := k * 0.28
+				var seg := Mat.box(n, Vector3(sw - 0.2, 0.04, 0.3), Vector3(0, 2.4 + sin(a) * 0.45, 0.15 + (1.0 - cos(a)) * 0.0 + k * 0.17), Mat.col(sc.darkened(0.1), 0.8))
+				seg.rotation.x = -0.9 + a * 1.2
+		"solid":
+			var aw2 := Mat.box(n, Vector3(sw - 0.2, 0.05, 0.95), Vector3(0, 2.6, 0.48), Mat.col(sc.darkened(0.15), 0.7))
+			aw2.rotation.x = 0.3
+			Mat.box(n, Vector3(sw - 0.2, 0.18, 0.03), Vector3(0, 2.38, 0.93), Mat.col(sc.darkened(0.15), 0.7))
+	# blade sign sticking out from the right pier
+	var bx := sw / 2.0 + 0.14
+	var blade := Node3D.new()
+	blade.position = Vector3(bx, 2.95, 0.55)
+	blade.rotation.y = PI / 2
+	n.add_child(blade)
+	Mat.box(blade, Vector3(0.75, 0.5, 0.06), Vector3.ZERO, Mat.col(sc, 0.4, 0.0, sc, 0.5))
+	Mat.box(n, Vector3(0.05, 0.05, 0.55), Vector3(bx, 3.22, 0.28), Mat.col(Color(0.2, 0.2, 0.2), 0.4, 0.8))
+	var short: String = str(shop[1]).split(" ")[0]
+	var bl := Mat.label3d(blade, short, Vector3(0, 0, 0.035), 30, tc, 0, 4)
+	bl.visibility_range_end = 45.0
+	var bl2 := Mat.label3d(blade, short, Vector3(0, 0, -0.035), 30, tc, PI, 4)
+	bl2.visibility_range_end = 45.0
+	# opening: walk-in shops build their own door + glazing (_small_shop)
+	if walk_in:
+		_shop_sidewalk(n, st[3], sw, sc)
+		return
+	# rolled-down shutter: most shops close at night (night_nodes show only after dark), a few stay
+	# closed all day
+	var night_open := ShopCatalog.cat(sid) in ["food", "cafe", "pharmacy"]
+	if rng.randf() < (0.1 if night_open else 0.65):
+		var sh := Node3D.new()
+		sh.set_meta("dynamic", true)      # keep out of the static merge (it toggles at night)
+		n.add_child(sh)
+		Mat.box(sh, Vector3(sw - 0.1, 2.5, 0.04), Vector3(0, 1.3, 0.08), Mat.tex("concrete_floor_02", Color(0.55, 0.57, 0.6), 1.0, 0.5))
+		for i in 12:
+			Mat.box(sh, Vector3(sw - 0.1, 0.015, 0.05), Vector3(0, 0.15 + i * 0.2, 0.1), Mat.col(Color(0.4, 0.42, 0.45), 0.5, 0.6))
+		if rng.randf() < 0.12:
+			_shop_sidewalk(n, "none", sw, sc)
+			return
+		sh.visible = false
+		night_nodes.append(sh)
+	# glazing with a real shop interior behind it (interior mapping, shop mode)
+	var g := Mat.box(n, Vector3(1, 1, 0.05), Vector3(0, 1.38, 0.03), _shop_room_mat(_shop_mode(sid)))
+	g.scale = Vector3(sw - 0.1, 2.46, 1.0)
+	g.set_meta("dynamic", true)           # interior mapping needs its own transform: never merged
+	Mat.box(n, Vector3(sw - 0.1, 0.06, 0.08), Vector3(0, 2.63, 0.04), Mat.col(Color(0.2, 0.2, 0.22), 0.4, 0.7))
+	Mat.box(n, Vector3(sw - 0.1, 0.18, 0.02), Vector3(0, 0.3, 0.065), Mat.col(sc, 0.6))
+	Mat.box(n, Vector3(0.06, 2.5, 0.08), Vector3(sw * 0.18, 1.38, 0.04), Mat.col(Color(0.2, 0.2, 0.22), 0.4, 0.7))
+	_shop_sidewalk(n, st[3], sw, sc)
+
+var _shop_rm := {}
+func _shop_room_mat(mode: int) -> ShaderMaterial:
+	if not _shop_rm.has(mode):
+		var m: ShaderMaterial
+		if Graphics.safe_mode:
+			m = ShaderMaterial.new()
+			m.shader = load("res://shaders/interior.gdshader")
+		else:
+			m = _room_mat(Vector3(-0.5, -0.5, -4.5), Vector3(0.5, 0.62, 0.03))
+		m.set_shader_parameter("mode", mode)
+		m.set_shader_parameter("lit_chance", 0.9)
+		_shop_rm[mode] = m
+	return _shop_rm[mode]
+
+## interior look behind a shop's glass, by trade
+func _shop_mode(sid: String) -> int:
+	match ShopCatalog.cat(sid):
+		"food", "cafe", "bakery": return 2
+		"clothes", "barber": return 3
+		"tech", "jewel", "pharmacy", "bank", "flowers": return 4
+		"books", "goods": return 5
+	return 1
+
+## things a shop sets out on the pavement, by trade
+func _shop_sidewalk(n: Node3D, kind: String, sw: float, sc: Color) -> void:
+	var z := 1.1
+	match kind:
+		"fruit":
+			var fc := [Color(0.85, 0.15, 0.1), Color(0.95, 0.6, 0.1), Color(0.95, 0.85, 0.2), Color(0.35, 0.65, 0.2)]
+			for i in 4:
+				var x := -sw / 2.0 + 0.7 + i * 0.75
+				var cr := Mat.box(n, Vector3(0.6, 0.3, 0.42), Vector3(x, 0.6, z), Mat.tex("wood_floor", Color(0.8, 0.65, 0.45), 1.0, 0.8))
+				cr.rotation.x = -0.25
+				Mat.box(n, Vector3(0.56, 0.12, 0.38), Vector3(x, 0.78, z - 0.02), Mat.col(fc[i], 0.6))
+				Mat.box(n, Vector3(0.08, 0.6, 0.08), Vector3(x, 0.3, z), Mat.col(Color(0.3, 0.3, 0.3), 0.5, 0.6))
+		"bread":
+			Mat.box(n, Vector3(1.2, 1.1, 0.4), Vector3(-sw / 2.0 + 0.9, 0.55, z - 0.3), Mat.col(Color(0.55, 0.56, 0.58), 0.4, 0.8))
+			for k in 3:
+				Mat.box(n, Vector3(1.1, 0.03, 0.36), Vector3(-sw / 2.0 + 0.9, 0.35 + k * 0.32, z - 0.3), Mat.col(Color(0.78, 0.55, 0.3), 0.9))
+		"chairs":
+			for i in 2:
+				var x2 := sw / 2.0 - 0.9 - i * 1.4
+				Mat.cyl(n, 0.32, 0.32, 0.03, Vector3(x2, 0.72, z), Mat.col(Color(0.92, 0.92, 0.9), 0.5), 14)
+				Mat.cyl(n, 0.03, 0.05, 0.72, Vector3(x2, 0.36, z), Mat.col(Color(0.92, 0.92, 0.9), 0.5), 8)
+				for sx in [-0.5, 0.5]:
+					Mat.box(n, Vector3(0.38, 0.04, 0.38), Vector3(x2 + sx, 0.42, z), Mat.col(sc.lightened(0.2), 0.6))
+					Mat.box(n, Vector3(0.38, 0.4, 0.04), Vector3(x2 + sx, 0.64, z + 0.19), Mat.col(sc.lightened(0.2), 0.6))
+		"flowers":
+			var cols := [Color(0.85, 0.1, 0.2), Color(0.98, 0.9, 0.3), Color(0.95, 0.5, 0.65), Color(0.98, 0.98, 0.95), Color(0.6, 0.3, 0.8)]
+			for i in 5:
+				var x3 := -sw / 2.0 + 0.6 + i * 0.55
+				Mat.cyl(n, 0.16, 0.13, 0.35, Vector3(x3, 0.175, z), Mat.col(Color(0.3, 0.35, 0.4), 0.4, 0.6), 10)
+				Mat.sphere(n, 0.22, Vector3(x3, 0.5, z), Mat.col(cols[i], 0.7), Vector3(1, 0.7, 1), 8)
+		"crates":
+			for i in 3:
+				Mat.box(n, Vector3(0.5, 0.3, 0.35), Vector3(-sw / 2.0 + 0.5, 0.15 + i * 0.3, z), Mat.col([Color(0.2, 0.45, 0.8), Color(0.85, 0.2, 0.15), Color(0.2, 0.6, 0.3)][i], 0.6))
+		"sacks":
+			for i in 4:
+				var x4 := -sw / 2.0 + 0.6 + i * 0.6
+				Mat.cyl(n, 0.24, 0.22, 0.5, Vector3(x4, 0.25, z), Mat.col(Color(0.82, 0.72, 0.55), 0.95), 10)
+				Mat.cyl(n, 0.21, 0.21, 0.04, Vector3(x4, 0.49, z), Mat.col([Color(0.6, 0.4, 0.2), Color(0.85, 0.65, 0.25), Color(0.75, 0.2, 0.1), Color(0.45, 0.55, 0.25)][i], 0.8), 10)
+		"books":
+			Mat.box(n, Vector3(1.4, 0.75, 0.5), Vector3(-sw / 2.0 + 1.0, 0.375, z), Mat.tex("wood_floor", Color(0.6, 0.42, 0.28), 1.0, 0.6))
+			for i in 6:
+				Mat.box(n, Vector3(0.2, 0.04, 0.28), Vector3(-sw / 2.0 + 0.45 + i * 0.22, 0.77, z), Mat.col([Color(0.7, 0.2, 0.15), Color(0.15, 0.35, 0.65), Color(0.9, 0.75, 0.3)][i % 3], 0.6))
+		"grill":
+			Mat.box(n, Vector3(1.0, 0.85, 0.45), Vector3(sw / 2.0 - 0.8, 0.425, z - 0.2), Mat.col(Color(0.25, 0.25, 0.27), 0.5, 0.7))
+			Mat.box(n, Vector3(0.95, 0.04, 0.4), Vector3(sw / 2.0 - 0.8, 0.86, z - 0.2), Mat.col(Color(1.0, 0.35, 0.1), 0.6, 0.0, Color(1.0, 0.35, 0.05), 2.0))
+		"cross":
+			var cb := Node3D.new()
+			cb.position = Vector3(-sw / 2.0 - 0.14, 3.0, 0.5)
+			n.add_child(cb)
+			var green := Mat.col(Color(0.1, 0.7, 0.3), 0.3, 0.0, Color(0.15, 1.0, 0.4), 1.8)
+			Mat.box(cb, Vector3(0.12, 0.5, 0.5), Vector3.ZERO, green)
+			Mat.box(cb, Vector3(0.12, 0.16, 0.5), Vector3.ZERO, green)
+			Mat.box(cb, Vector3(0.12, 0.5, 0.16), Vector3.ZERO, green)
+		"pole":
+			var pl := Mat.cyl(n, 0.09, 0.09, 0.8, Vector3(-sw / 2.0 - 0.14, 2.2, 0.25), Mat.col(Color(0.9, 0.9, 0.92), 0.3), 12)
+			Mat.cyl(n, 0.092, 0.092, 0.12, Vector3(-sw / 2.0 - 0.14, 2.35, 0.25), Mat.col(Color(0.85, 0.1, 0.1), 0.4), 12)
+			Mat.cyl(n, 0.092, 0.092, 0.12, Vector3(-sw / 2.0 - 0.14, 2.05, 0.25), Mat.col(Color(0.1, 0.2, 0.8), 0.4), 12)
+			pl.name = "barber_pole"
+		"cakes":
+			Mat.box(n, Vector3(1.1, 0.9, 0.5), Vector3(sw / 2.0 - 0.8, 0.45, z - 0.2), Mat.glass(Color(0.85, 0.9, 0.95, 0.35)))
+			for i in 3:
+				Mat.cyl(n, 0.12, 0.12, 0.12, Vector3(sw / 2.0 - 1.1 + i * 0.3, 0.6, z - 0.2), Mat.col([Color(0.95, 0.8, 0.85), Color(0.45, 0.25, 0.15), Color(0.98, 0.95, 0.85)][i], 0.6), 12)
+
 ## v0.16: what makes a Tehran apartment front look lived-in: the yellow gas riser climbing one edge
 ## with a branch into every floor and a meter box at the bottom, a grey rain downpipe on the other
 ## edge, and the residents' own door beside the shop (canopy, blue house-number plate, intercom).
 func _facade_life(n: Node3D, w: float, h: float, floors: int, walk_in: bool) -> void:
 	var gl := n.global_transform
-	var gx := (w / 2.0 - 0.35) * (1.0 if rng.randf() < 0.5 else -1.0)
+	# v0.16.2: one riser per building, always on the same side (neighbours never double up), starting
+	# above the shopfront so it never crosses a shop window
+	var gx := w / 2.0 - 0.2
 	var top := h - 0.4
-	gas_t.append(gl * Transform3D(Basis().scaled(Vector3(1, top - 0.2, 1)), Vector3(gx, 0.2 + (top - 0.2) / 2.0, 0.32)))
+	var y0 := 3.9
+	gas_t.append(gl * Transform3D(Basis().scaled(Vector3(1, top - y0, 1)), Vector3(gx, y0 + (top - y0) / 2.0, 0.3)))
 	for f in floors:
 		var y := 3.8 + f * 3.1 + 0.35
 		gasb_t.append(gl * Transform3D(Basis(Vector3.FORWARD, PI / 2).scaled(Vector3(0.6, 1, 1)), Vector3(gx - signf(gx) * 0.3, y, 0.32)))
-	meter_t.append(gl * Transform3D(Basis(), Vector3(gx - signf(gx) * 0.45, 1.25, 0.28)))
-	down_t.append(gl * Transform3D(Basis().scaled(Vector3(1, h, 1)), Vector3(-gx + signf(gx) * 0.12, h / 2.0, 0.3)))
+	meter_t.append(gl * Transform3D(Basis(), Vector3(gx - 0.42, 4.35, 0.26)))
+	down_t.append(gl * Transform3D(Basis().scaled(Vector3(1, h - y0, 1)), Vector3(-w / 2.0 + 0.12, y0 + (h - y0) / 2.0, 0.3)))
 	# residents' entrance where the shop sign leaves room
 	var sw: float = min(w - 1.0, 7.0)
+	if not walk_in and w >= 9.0:
+		sw = min(w - 3.2, 7.0)
 	var room := (w - sw) / 2.0
-	if room >= 1.15 and not walk_in:
-		var dx := -signf(gx) * (sw / 2.0 + room / 2.0)
+	if room >= 1.5 and not walk_in:
+		var dx := -(sw / 2.0 + 0.28 + (room - 0.28) / 2.0)
 		door_t.append(gl * Transform3D(Basis(), Vector3(dx, 1.12, 0.06)))
 		canopy_t.append(gl * Transform3D(Basis(), Vector3(dx, 2.42, 0.45)))
 		plate_t.append(gl * Transform3D(Basis(), Vector3(dx + 0.62, 1.7, 0.08)))
@@ -528,6 +728,11 @@ func _kit_facade(n: Node3D, plan: Dictionary, style: String, h: float, d: float,
 			# lit windows at night (behind the glass of window bays)
 			if plan.pattern[i] != "S" and rng.randf() < 0.3:
 				win_lit_t.append(gl * Transform3D(Basis().scaled(Vector3(sx * 0.9, 0.95, 1)), Vector3(x, 3.8 + f * 3.1 + 1.6, 0.05)))
+			# v0.16.2: split-AC units under some windows, pots on balconies
+			if plan.pattern[i] in ["W", "D"] and rng.randf() < 0.22:
+				ac_t.append(gl * Transform3D(Basis(), Vector3(x + rng.randf_range(-0.3, 0.3), 3.8 + f * 3.1 + 0.45, 0.42)))
+			elif plan.pattern[i] == "B" and rng.randf() < 0.55:
+				plant_t.append(gl * Transform3D(Basis(), Vector3(x + rng.randf_range(-0.7, 0.7), 3.8 + f * 3.1 + 0.25, 0.55)))
 	var ck := "facade_%s_crown" % style
 	if not bay_t.has(ck):
 		bay_t[ck] = []
@@ -2575,14 +2780,14 @@ const STREET_X := {-90.0: "خیابان فلسطین", -30.0: "خیابان چن
 const STREET_Z := {-60.0: "کوچه یاس", 0.0: "خیابان ولیعصر", 60.0: "کوچه نسترن"}
 
 func _street_furniture() -> void:
-	props.append(Prop.create("kiosk", self, Vector3(20.0, SLAB, 10.3), PI))
-	props.append(Prop.create("kiosk", self, Vector3(-16.0, SLAB, -10.3), 0.0))
+	props.append(Prop.create("kiosk", self, Vector3(20.0, SLAB, 9.25), PI))
+	props.append(Prop.create("kiosk", self, Vector3(-16.0, SLAB, -9.25), 0.0))
 	props.append(Prop.create("atm", self, Vector3(-40.0, SLAB, 10.0), PI))
 	props.append(Prop.create("atm", self, Vector3(16.0, SLAB, -9.8), 0.0))
 	# v0.4 pacing: something usable roughly every 50-60 m, not just around the centre
 	for d in [["kiosk", Vector3(-62.0, SLAB, -51.7), PI], ["atm", Vector3(62.0, SLAB, -51.7), PI],
 			["kiosk", Vector3(62.0, SLAB, 51.7), 0.0], ["atm", Vector3(-62.0, SLAB, 51.7), 0.0],
-			["kiosk", Vector3(78.0, SLAB, -10.3), 0.0], ["atm", Vector3(-84.0, SLAB, 10.0), PI]]:
+			["kiosk", Vector3(78.0, SLAB, -9.25), 0.0], ["atm", Vector3(-84.0, SLAB, 10.0), PI]]:
 		var spot: Vector3 = d[1]
 		if not _is_reserved(Rect2(spot.x - 1.5, spot.z - 1.5, 3.0, 3.0)):
 			props.append(Prop.create(d[0], self, spot, d[2]))
@@ -2966,9 +3171,38 @@ func _flush_bays() -> void:
 				var sm := mesh.surface_get_material(si)
 				if sm != null and sm.resource_name == "glass":
 					mesh.surface_set_material(si, kit_room)
+		# v0.16.2: not every window has a grille or a curtain: split the module into variants
+		var variants := [mesh]
+		var skip_sets := [["iron"], ["iron", "curt"]]
+		var has_opt := false
+		for si in mesh.get_surface_count():
+			var smat := mesh.surface_get_material(si)
+			if smat != null and smat.resource_name in ["iron", "curt"]:
+				has_opt = true
+		if has_opt:
+			for sk in skip_sets:
+				var vm := ArrayMesh.new()
+				for si in mesh.get_surface_count():
+					var smat2 := mesh.surface_get_material(si)
+					if smat2 != null and smat2.resource_name in sk:
+						continue
+					vm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(si))
+					vm.surface_set_material(vm.get_surface_count() - 1, smat2)
+				variants.append(vm)
+		var parts := []
+		for vi in variants.size():
+			parts.append([])
+		for t in arr:
+			var o: Vector3 = (t as Transform3D).origin
+			var hv := fposmod(sin(o.x * 12.9898 + o.y * 78.233 + o.z * 37.719) * 43758.5453, 1.0)
+			var vi2 := 0
+			if variants.size() > 1:
+				vi2 = 0 if hv < 0.3 else (1 if hv < 0.75 else 2)
+			parts[vi2].append(t)
 		# the building body already casts the shadow; skipping bay shadows halves their cost
-		var g := Mat.multimesh_chunked(self, mesh, arr, [], null, 48.0, 150.0, false, false)
-		g.name = "Bays_" + k
+		for vi in variants.size():
+			var g := Mat.multimesh_chunked(self, variants[vi], parts[vi], [], null, 48.0, 150.0, false, false)
+			g.name = "Bays_%s_%d" % [k, vi]
 
 func _mm_from_glb(glb: String, arr: Array, shadows: bool, vis_end: float) -> void:
 	if arr.is_empty():

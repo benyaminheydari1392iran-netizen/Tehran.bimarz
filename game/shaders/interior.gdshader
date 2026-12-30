@@ -8,10 +8,12 @@ uniform vec3 room_min = vec3(-1.5, 0.05, -3.6);
 uniform vec3 room_max = vec3(1.5, 3.0, 0.5);
 uniform float daylight = 1.0;      // 0 night .. 1 noon (set by main every frame)
 uniform float lit_chance = 0.38;
+uniform int mode = 0;            // 0 home, 1 shop (shelves of goods, tiles, strip lights)
 
 varying vec3 lpos;
 varying vec3 lcam;
 varying flat vec3 iorg;
+varying flat vec3 iscale;
 
 float h1(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 
@@ -20,6 +22,7 @@ void vertex() {
 	mat4 inv = inverse(MODEL_MATRIX);
 	lcam = (inv * vec4(INV_VIEW_MATRIX[3].xyz, 1.0)).xyz;
 	iorg = MODEL_MATRIX[3].xyz;
+	iscale = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 }
 
 float box2(vec2 p, vec2 c, vec2 h) { vec2 d = abs(p - c) - h; return step(max(d.x, d.y), 0.0); }
@@ -44,7 +47,74 @@ void fragment() {
 	vec3 wall = walls[int(seed * 5.99)];
 	vec3 sofa_c = mix(vec3(0.42, 0.20, 0.16), vec3(0.18, 0.26, 0.40), step(0.5, seed2));
 	vec3 col;
-	if (t == tz) {
+	if (mode >= 1) {
+		// shops (sizes in metres via the instance scale). mode 1 grocery shelves, 2 eatery (tiled walls,
+		// menu board, long counter), 3 clothes (garment rails), 4 showroom (glass cabinets, few items),
+		// 5 books/toys (wooden shelves, slim items)
+		vec3 szm = sz * iscale;
+		vec3 shelf = (mode == 5) ? vec3(0.45, 0.3, 0.18) : vec3(0.88, 0.88, 0.86);
+		if (t == tz || t == tx) {
+			float u = (t == tz) ? uvw.x * szm.x : uvw.z * szm.z;
+			float hy = uvw.y * szm.y;
+			col = wall;
+			if (mode == 1 || mode == 5) {
+				if (hy > 0.25 && hy < 2.2) {
+					float rh = (mode == 5) ? 0.33 : 0.39;
+					float cw = (mode == 5) ? 0.06 : 0.22;
+					float row = floor((hy - 0.25) / rh);
+					float ry = fract((hy - 0.25) / rh);
+					float cell = floor(u / cw);
+					float cu = fract(u / cw);
+					vec3 rnd = vec3(h1(vec3(cell, row, seed * 9.0)), h1(vec3(row, cell, 2.0 + seed)), h1(vec3(cell + 7.0, row, 5.0)));
+					vec3 good = mix(vec3(0.75), rnd, 0.55);
+					float gh = 0.45 + 0.4 * h1(vec3(cell, row, 9.0));
+					col = shelf * 0.25;
+					col = mix(col, good, step(ry, 0.08 + gh * 0.85) * step(0.1, ry) * step(0.08, cu) * step(cu, 0.94));
+					col = mix(col, shelf, step(ry, 0.08));
+				}
+			} else if (mode == 2) {
+				// white tiles to 1.6 m with a blue band, warm plaster above
+				vec2 tq = vec2(u, hy) / 0.15;
+				col = (hy < 1.6) ? vec3(0.93, 0.94, 0.95) * (0.9 + 0.1 * step(0.06, fract(tq.x)) * step(0.06, fract(tq.y))) : vec3(0.92, 0.82, 0.66);
+				col = mix(col, vec3(0.12, 0.35, 0.65), step(abs(hy - 1.45), 0.07));
+				if (t == tz && hy > 1.75 && hy < 2.4 && abs(uvw.x - 0.5) * szm.x < 1.1) {
+					col = vec3(0.08, 0.09, 0.1);
+					col = mix(col, vec3(0.95, 0.85, 0.5), step(0.55, fract(hy / 0.12)) * step(abs(uvw.x - 0.5) * szm.x, 0.9) * step(0.4, h1(vec3(floor(hy / 0.12), 3.0, seed))));
+				}
+			} else if (mode == 3) {
+				col = wall * 0.95;
+				// garment rail at 1.65 m with hanging clothes down to 0.75 m
+				if (hy > 0.75 && hy < 1.65) {
+					float cell = floor(u / 0.09);
+					vec3 rnd = vec3(h1(vec3(cell, 1.0, seed)), h1(vec3(cell, 2.0, seed)), h1(vec3(cell, 3.0, seed)));
+					vec3 cloth = mix(vec3(0.3), rnd, 0.6);
+					float len = 0.75 + 0.5 * h1(vec3(cell, 4.0, seed));
+					col = mix(col, cloth * (0.8 + 0.2 * fract(u / 0.09)), step(1.65 - hy, len * 0.9) * step(0.12, fract(u / 0.09)));
+				}
+				col = mix(col, vec3(0.7, 0.7, 0.72), step(abs(hy - 1.67), 0.02));
+			} else {
+				col = wall;
+				// glass cabinets to 1.0 m (lit) and wall cases with a few lit items
+				if (hy < 1.0) col = mix(vec3(0.85, 0.87, 0.9), vec3(0.2, 0.22, 0.25), step(hy, 0.15));
+				if (hy > 0.82 && hy < 0.98) col = vec3(0.92, 0.95, 1.0) * (0.7 + 0.6 * step(0.7, h1(vec3(floor(u / 0.25), 1.0, seed))));
+				if (hy > 1.3 && hy < 2.1) {
+					float cell = floor(u / 0.5);
+					col = mix(vec3(0.95, 0.96, 0.98), vec3(0.15), step(0.2, fract(u / 0.5)) * step(fract(u / 0.5), 0.3) * step(fract((hy - 1.3) / 0.27), 0.25));
+				}
+			}
+			if (t == tz) {
+				float cx = (uvw.x - 0.5) * szm.x;
+				float cl = (mode == 2) ? szm.x * 0.42 : min(1.2, szm.x * 0.25);
+				if (hy < 1.0 && abs(cx - szm.x * (mode == 2 ? 0.0 : 0.18)) < cl) col = mix(vec3(0.82, 0.82, 0.84), vec3(0.25, 0.26, 0.3), step(0.92, hy));
+			}
+		} else if (hp.y < (bmin.y + bmax.y) * 0.5) {
+			vec2 p = vec2(hp.x * iscale.x, hp.z * iscale.z);
+			col = (mode == 5) ? vec3(0.55, 0.38, 0.24) * (0.9 + 0.1 * step(0.03, fract(p.x * 5.0))) : vec3(0.9, 0.89, 0.86) * (0.88 + 0.12 * step(0.03, fract(p.x * 1.6)) * step(0.03, fract(p.y * 1.6)));
+		} else {
+			col = vec3(0.95, 0.95, 0.94);
+			col = mix(col, vec3(1.7, 1.7, 1.65), step(abs(fract(hp.z * iscale.z * 0.5) - 0.5), 0.05) * step(abs(hp.x * iscale.x), 0.8));
+		}
+	} else if (t == tz) {
 		// back wall: sofa, picture, shelf or wardrobe, skirting
 		vec2 p = vec2(uvw.x, hp.y - bmin.y);
 		col = wall;
@@ -94,7 +164,8 @@ void fragment() {
 	vec3 warm = mix(vec3(1.0, 0.78, 0.5), vec3(0.85, 0.92, 1.0), step(0.75, seed2));
 	float day_in = daylight * mix(0.62, 0.2, depth);
 	vec3 lamp = lit ? warm * mix(1.25, 0.8, depth) : vec3(0.03, 0.035, 0.05);
-	vec3 inside = col * (vec3(day_in) + lamp * (1.0 - daylight * 0.85));
+	if (mode >= 1) lamp = vec3(1.0, 0.98, 0.94) * mix(1.35, 1.0, depth);
+	vec3 inside = col * (vec3(day_in) + lamp * (mode >= 1 ? 0.85 : (1.0 - daylight * 0.85)));
 	ALBEDO = vec3(0.015);
 	EMISSION = inside;
 	ROUGHNESS = 0.04;

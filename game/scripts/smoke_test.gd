@@ -1355,23 +1355,27 @@ func shots_v4(g: String) -> void:
 				j += 1
 		return
 	if g.begins_with("v16"):
-		# close looks at apartment fronts: rooms behind the windows, gas risers, doors (day + night)
-		var picks := []
+		# close looks at apartment fronts and shopfronts (day + night)
+		var shops := []
+		var walk := []
 		for c in m.city.get_children():
-			if c is Node3D and c.has_meta("hlod") and c.get_child_count() > 3:
-				picks.append(c)
-		picks.sort_custom(func(a, b): return a.global_position.distance_to(Vector3(-20, 0, -20)) < b.global_position.distance_to(Vector3(-20, 0, -20)))
+			if c is Node3D and c.has_meta("shop") and absf(c.global_position.x) < 110.0:
+				if c.get_meta("walk_in"):
+					walk.append(c)
+				else:
+					shops.append(c)
+		var picks := [shops[0], shops[min(3, shops.size() - 1)], shops[min(7, shops.size() - 1)], walk[0]]
 		var i := 0
 		for hr in [11.0, 21.5]:
 			GameState.minutes = hr * 60.0
 			m._env_t = 0.0
-			for k in 2:
-				var b: Node3D = picks[k * 3]
+			for k in (picks.size() if hr < 12.0 else 2):
+				var b: Node3D = picks[k]
 				var nrm: Vector3 = b.global_transform.basis.z
-				var pos: Vector3 = b.global_position + nrm * 8.5 + b.global_transform.basis.x * 2.0
+				var pos: Vector3 = b.global_position + nrm * 5.5
 				pos.y = 0.2
 				var dir := -nrm
-				await _view(pos, atan2(dir.x, dir.z) + (PI if g == "v16b" else 0.0), 0.32, true)
+				await _view(pos, atan2(dir.x, dir.z), 0.18, true)
 				await wait(0.6)
 				await _snap("13%d_facade" % i)
 				i += 1
