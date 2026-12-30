@@ -26,7 +26,7 @@ const FEATURES := [
 	["sss", "پراکندگی زیرسطحی پوست", "پوست شخصیت‌ها زیر نور گرم‌تر و زنده‌تر (اولترا)", true],
 	["particles", "ذرات", "دود اگزوز، برگ و گردوخاک", false],
 	["volumetric", "نور حجمی", "مخروط نور زیر چراغ‌ها؛ در اولترا مه حجمی", false],
-	["motion_blur", "موشن بلر", "تاری حرکت موقع چرخش و رانندگی سریع", false],
+	["motion_blur", "موشن بلر", "تاری ملایم فقط موقع رانندگی خیلی سریع", false],
 	["grading", "اصلاح رنگ", "رنگ سینمایی و رنگ‌بندی بر اساس ساعت روز", false],
 	["aces", "تون‌مپ ACES فیلمیک", "نور و رنگ سینمایی", false],
 	["clearcoat", "کلیرکت رنگ ماشین", "لایهٔ لاک براق روی بدنهٔ ماشین‌ها", false],
@@ -495,20 +495,9 @@ static func update_post(r: ColorRect, cam: Camera3D, delta: float, speed_kmh: fl
 	var bdir := Vector2.ZERO
 	var zoom := 0.0
 	if mb and delta > 0.0:
-		var b := cam.global_transform.basis
-		if _have_basis:
-			var fw := -b.z
-			var pf := -_last_basis.z
-			var yaw := atan2(fw.cross(pf).y, fw.dot(pf))
-			var pitch := asin(clamp(fw.y, -1.0, 1.0)) - asin(clamp(pf.y, -1.0, 1.0))
-			var fovr := deg_to_rad(cam.fov)
-			bdir = Vector2(yaw, pitch) / fovr * 0.9
-			if bdir.length() < 0.004:
-				bdir = Vector2.ZERO
-			bdir = bdir.limit_length(0.05)
-		_last_basis = b
-		_have_basis = true
-		zoom = clamp((speed_kmh - 50.0) / 900.0, 0.0, 0.07)
+		# v0.15.1 (user): no blur when the camera turns (looking around must stay sharp); only a light
+		# speed blur at the screen edges when driving fast
+		zoom = clamp((speed_kmh - 80.0) / 1600.0, 0.0, 0.03)
 	sm.set_shader_parameter("blur_dir", bdir)
 	sm.set_shader_parameter("zoom_blur", zoom)
 	sm.set_shader_parameter("grading", gr)
